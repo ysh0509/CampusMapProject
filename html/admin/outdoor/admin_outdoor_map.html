@@ -27,6 +27,10 @@
       margin-top: 15px; padding-top: 10px; border-top: 1px solid var(--border-color);
       font-size: 0.85rem; font-weight: bold; color: var(--accent-primary);
     }
+    .phase-notice { margin: 0 0 14px; padding: 11px; border: 1px solid rgba(59,130,246,.3); border-radius: 9px; background: rgba(59,130,246,.1); }
+    .phase-notice strong, .phase-notice span { display: block; }
+    .phase-notice span { margin-top: 4px; color: #cbd5e1; font-size: .72rem; line-height: 1.45; }
+    .phase-notice a { display: inline-block; margin-top: 8px; color: #93c5fd; font-size: .75rem; font-weight: 800; }
 </style>
 <link rel="stylesheet" href="../admin_premium.css">
 </head>
@@ -39,6 +43,12 @@
     <div class="panel-header">
       <h3 style="font-size: 1rem;"><i class="fas fa-map"></i> Map Editor</h3>
       <button class="close-btn" id="close-panel"><i class="fas fa-times"></i></button>
+    </div>
+
+    <div class="phase-notice">
+      <strong>현재 개발 단계 · Phase 4</strong>
+      <span>이 화면은 기존 확정 데이터 편집기입니다. 자동 생성 결과는 로컬 후보 점검에서 승인한 후에만 확정 그래프로 승격합니다.</span>
+      <a href="/html/admin/local/outdoor_candidate_validation.html">실외 노드·곡선 엣지 후보 점검 열기 →</a>
     </div>
 
     <div class="instruction-list">

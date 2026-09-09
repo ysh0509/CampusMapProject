@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CAMPUS FLOW | Local DB Validation</title>
+  <link rel="icon" href="/assets/images/favicon.png" type="image/png">
+  <link rel="stylesheet" href="/css/admin/local_db_validation.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark">CF</span>
+        <div><strong>CAMPUS FLOW</strong><small>Local Operations</small></div>
+      </div>
+      <nav aria-label="로컬 검증 메뉴">
+        <a class="nav-item active" href="#overview"><span>01</span> Overview</a>
+        <a class="nav-item" href="#schema"><span>02</span> Schema</a>
+        <a class="nav-item" href="#migration"><span>03</span> Migration</a>
+        <a class="nav-item" href="#validation"><span>04</span> Validation</a>
+        <a class="nav-item" href="/html/admin/local/local_table_detail.html?table=campuses"><span>05</span> Table details</a>
+        <a class="nav-item" href="/html/admin/local/outdoor_candidate_validation.html"><span>06</span> Phase 4 outdoor</a>
+      </nav>
+      <div class="scope-card">
+        <span class="eyebrow">ENVIRONMENT</span>
+        <strong>LOCAL ONLY</strong>
+        <p>운영 Supabase와 연결되지 않습니다.</p>
+      </div>
+      <div class="sidebar-footer">PHASE 4 · OUTDOOR CANDIDATES ACTIVE</div>
+    </aside>
+
+    <div class="main-column">
+      <header class="topbar">
+        <div>
+          <span class="eyebrow">ACTIVE PROJECT</span>
+          <strong>Campus map reconstruction</strong>
+        </div>
+        <div class="topbar-actions">
+          <span id="checked-at" class="checked-at">확인 전</span>
+          <button id="refresh-btn" class="button secondary" type="button">새로고침</button>
+          <button id="run-btn" class="button primary" type="button">통합 검증 실행</button>
+        </div>
+      </header>
+
+      <main>
+        <section id="overview" class="page-heading">
+          <div>
+            <span class="eyebrow">LOCAL DATABASE CONTROL</span>
+            <h1>스키마 전환 검증 콘솔</h1>
+            <p>신규 도메인 스키마와 레거시 이관 준비 상태를 실제 로컬 PostgreSQL 기준으로 확인합니다.</p>
+          </div>
+          <div id="connection-chip" class="state-chip loading"><span></span> 연결 확인 중</div>
+        </section>
+
+        <section class="metric-grid" aria-label="로컬 DB 주요 지표">
+          <article class="metric-card"><span>DOMAIN TABLES</span><strong id="table-count">—</strong><small>목표 22</small></article>
+          <article class="metric-card"><span>CONFIRMED NODES</span><strong id="node-count">—</strong><small>승인된 Routing Node</small></article>
+          <article class="metric-card"><span>CONFIRMED EDGES</span><strong id="edge-count">—</strong><small>정적 Routing Edge</small></article>
+          <article class="metric-card"><span>REVIEW QUEUE</span><strong id="candidate-count">—</strong><small>자동 확정되지 않은 후보</small></article>
+          <article class="metric-card"><span>DYNAMIC STATES</span><strong id="dynamic-count">—</strong><small>추후 연동 예약 · 현재 비활성</small></article>
+        </section>
+
+        <div class="workspace-grid">
+          <div class="workspace-main">
+            <section id="campus-scope" class="panel campus-scope-panel">
+              <div class="panel-header">
+                <div><span class="eyebrow">ACTIVE REFERENCE DATA</span><h2>캠퍼스 운영 범위</h2></div>
+                <span class="badge safe">SEOUL ONLY</span>
+              </div>
+              <div class="scope-facts">
+                <div><span>캠퍼스</span><strong id="campus-name">—</strong><small id="campus-code">—</small></div>
+                <div><span>등록 건물</span><strong id="campus-building-count">—</strong><small>공식 캠퍼스맵 건물형 항목</small></div>
+                <div><span>외부 환경</span><strong id="campus-service-areas">—</strong><small>이외 행정동은 현재 범위 밖</small></div>
+                <div><span>DB 저장 시간</span><strong id="storage-timezone">—</strong><small>timestamptz 기준</small></div>
+                <div><span>표시·입력 시간</span><strong id="display-timezone">—</strong><small>대한민국 서울</small></div>
+              </div>
+              <p class="scope-note">실시간 혼잡도는 현재 구현 범위에서 제외하며, 추후 승인된 데이터 공급자를 연결할 수 있는 인터페이스만 유지합니다.</p>
+            </section>
+
+            <section id="schema" class="panel">
+              <div class="panel-header">
+                <div><span class="eyebrow">DATABASE INVENTORY</span><h2>신규 스키마 상태</h2></div>
+                <span id="schema-state" class="badge neutral">확인 중</span>
+              </div>
+              <div class="inventory-grid">
+                <div><span>PostgreSQL</span><strong id="postgres-version">—</strong></div>
+                <div><span>PostGIS</span><strong id="postgis-version">—</strong></div>
+                <div><span>Enum</span><strong id="enum-count">—</strong></div>
+                <div><span>Functions</span><strong id="function-count">—</strong></div>
+                <div><span>Triggers</span><strong id="trigger-count">—</strong></div>
+                <div><span>Audit events</span><strong id="audit-count">—</strong></div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>테이블</th><th>현재 행</th><th>역할</th></tr></thead>
+                  <tbody id="schema-table-body"></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section id="migration" class="panel">
+              <div class="panel-header">
+                <div><span class="eyebrow">LEGACY TRANSITION</span><h2>Supabase 레거시 이관 준비도</h2></div>
+                <div class="segmented" role="group" aria-label="이관 범위">
+                  <button class="segment active" data-plan="core" type="button">Routing Core</button>
+                  <button class="segment" data-plan="operations" type="button">Operations</button>
+                </div>
+              </div>
+              <div class="migration-summary">
+                <div><strong id="mapping-total">—</strong><span>검토 대상</span></div>
+                <div><strong id="mapping-ready">—</strong><span>매핑 가능</span></div>
+                <div><strong id="mapping-blocked">—</strong><span>정책 필요</span></div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Legacy source</th><th>New target</th><th>상태</th><th>판단 근거</th></tr></thead>
+                  <tbody id="migration-table-body"></tbody>
+                </table>
+              </div>
+              <div class="locked-action">
+                <div><strong>실데이터 Migration 실행</strong><p>레거시 행 데이터와 단위 검증이 없어 아직 실행할 수 없습니다.</p></div>
+                <button type="button" disabled title="레거시 데이터와 좌표·축척 단위 검증 필요">잠김 · 승인 필요</button>
+              </div>
+            </section>
+
+            <section id="validation" class="panel">
+              <div class="panel-header">
+                <div><span class="eyebrow">INTEGRATION CONTRACT</span><h2>로컬 검증 실행 기록</h2></div>
+                <span class="badge safe">ROLLBACK SAFE</span>
+              </div>
+              <div id="validation-empty" class="empty-state">아직 이 서버 세션에서 실행한 검증이 없습니다.</div>
+              <div class="table-wrap">
+                <table id="validation-table" hidden>
+                  <thead><tr><th>실행 시각</th><th>결과</th><th>검사</th><th>소요 시간</th></tr></thead>
+                  <tbody id="validation-table-body"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <aside class="status-rail" aria-label="검증 상태">
+            <section class="rail-panel">
+              <span class="eyebrow">CURRENT STATE</span>
+              <h2>Phase Gate</h2>
+              <ol class="phase-list">
+                <li class="done"><span>01</span><div><strong>Domain schema</strong><small>로컬 스키마 검증 완료</small></div></li>
+                <li class="done"><span>02</span><div><strong>Local runtime</strong><small>PostGIS 통합 검증 완료</small></div></li>
+                <li class="done"><span>03</span><div><strong>Routing baseline</strong><small>A* / Dijkstra 계약 완료</small></div></li>
+                <li class="active"><span>04</span><div><strong>Outdoor candidates</strong><small><a href="/html/admin/local/outdoor_candidate_validation.html">로컬 기능 점검 열기</a></small></div></li>
+                <li class="blocked"><span>05</span><div><strong>Indoor reconstruction</strong><small>Phase 4 승인 후 진행</small></div></li>
+              </ol>
+            </section>
+            <section class="rail-panel risk-panel">
+              <span class="eyebrow">RISK REGISTER</span>
+              <div class="risk-item high"><strong>HIGH</strong><p>Node 혼잡도를 Edge 비용으로 변환하는 규칙이 없습니다.</p></div>
+              <div class="risk-item medium"><strong>MEDIUM</strong><p>Indoor distance와 px_distance 단위 확인이 필요합니다.</p></div>
+              <div class="risk-item medium"><strong>MEDIUM</strong><p>기존 is_confirmed 값을 신규 승인으로 승계할 수 없습니다.</p></div>
+            </section>
+            <section class="rail-panel compact">
+              <span class="eyebrow">GUARDRAILS</span>
+              <ul class="guard-list">
+                <li>Loopback API only</li>
+                <li>Remote Supabase blocked</li>
+                <li>Validation transaction rollback</li>
+                <li>Append-only decisions</li>
+              </ul>
+            </section>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/js/admin/local/local_db_validation.js"></script>
+</body>
+</html>

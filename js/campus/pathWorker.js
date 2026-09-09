@@ -3,14 +3,32 @@ pathWorker.js
 해당 js는 웹 워커로서, 경로 탐색 알고리즘을 실행하는 역할 수행
 */
 
-import { findPath } from './pathfinder.js';
+import { findRoute, findRoutes } from './pathfinder.js';
+
+let activeGraph = null;
 
 self.onmessage = function (e) {
-  const { graphObj, start, end, mode } = e.data;
+  const { type, graphObj, start, end, mode, modes, algorithm, requestId } = e.data;
   try {
-    const path = findPath(graphObj, start, end, mode);
-    self.postMessage({ path, mode });
+    if (type === 'init') {
+      activeGraph = graphObj;
+      self.postMessage({ type: 'ready' });
+      return;
+    }
+
+    if (type === 'route-batch') {
+      if (!activeGraph) throw new Error('Routing graph is not initialized.');
+      const results = findRoutes(activeGraph, start, end, modes, { algorithm })
+        .map(result => ({ ...result, mode: result.profile }));
+      self.postMessage({ type: 'route-batch-result', requestId, results });
+      return;
+    }
+
+    // Backward-compatible single route request.
+    const result = findRoute(graphObj || activeGraph, start, end, mode, { algorithm });
+    self.postMessage({ ...result, mode: result.profile });
   } catch (err) {
-    self.postMessage({ path: [], mode, error: err.message });
+    self.postMessage({ type: type === 'route-batch' ? 'route-batch-result' : type, requestId,
+      path: [], mode, results: [], error: err.message });
   }
 };

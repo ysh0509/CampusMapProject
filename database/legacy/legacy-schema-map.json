@@ -1,0 +1,35 @@
+{
+  "source": "Supabase schema context supplied 2026-08-11",
+  "core": [
+    { "sourceTable": "buildings", "target": "buildings", "status": "NEEDS_CONTEXT", "reason": "campus_id와 안정적인 building code가 필요합니다." },
+    { "sourceTable": "floors", "target": "floors + floor_plans + spatial_scales", "status": "NEEDS_AUDIT", "reason": "map_image_url과 덮어쓴 scale을 버전 데이터로 분해해야 합니다." },
+    { "sourceTable": "indoor_nodes", "target": "routing_nodes", "status": "READY_WITH_MAPPING", "reason": "레거시 정수 ID와 좌표 원본을 별도 매핑으로 보존합니다." },
+    { "sourceTable": "outdoor_nodes", "target": "routing_nodes", "status": "READY_WITH_MAPPING", "reason": "WGS84 좌표와 elevation을 보존할 수 있습니다." },
+    { "sourceTable": "indoor_edges", "target": "routing_edges", "status": "NEEDS_AUDIT", "reason": "distance와 px_distance 단위 검증이 필요합니다." },
+    { "sourceTable": "outdoor_edges", "target": "routing_edges", "status": "NEEDS_AUDIT", "reason": "path_points 형식과 elevation_diff 방향 검증이 필요합니다." },
+    { "sourceTable": "transfer_edges", "target": "entrances + routing_edges", "status": "READY_WITH_MAPPING", "reason": "실내외 endpoint를 검증한 뒤 Transfer Edge로 변환합니다." },
+    { "sourceTable": "indoor_room_spaces", "target": "spaces", "status": "READY_WITH_MAPPING", "reason": "room_polygon 원본 좌표를 유지합니다." },
+    { "sourceTable": "indoor_obstacle_maps", "target": "processing_jobs + candidates", "status": "NEEDS_REVIEW", "reason": "is_confirmed 값을 신규 승인 기록으로 간주하지 않습니다." },
+    { "sourceTable": "indoor_spatial_spaces", "target": "spaces metadata", "status": "NEEDS_REVIEW", "reason": "navigation_elements 의존성을 먼저 해소해야 합니다." },
+    { "sourceTable": "occupancy_events", "target": "congestion_observations", "status": "DEFERRED", "reason": "실시간 혼잡도 고도화 제외 대상이며 추후 연동 경계만 유지합니다." },
+    { "sourceTable": "node_status", "target": "route_edge_state", "status": "DEFERRED", "reason": "동적 상태 연동은 후속 승인 단계까지 비활성화합니다." }
+  ],
+  "operations": [
+    { "sourceTable": "admin_users", "target": "admin_principals", "status": "NEEDS_AUTH_MAPPING", "reason": "auth.users UUID와 역할 값을 로컬 인증 정책에 맞춰야 합니다." },
+    { "sourceTable": "admin_logs", "target": "audit_events", "status": "READY_WITH_MAPPING", "reason": "before_data와 after_data를 보존합니다." },
+    { "sourceTable": "navigation_elements", "target": "legacy ID bridge", "status": "NEEDS_REWRITE", "reason": "source_table 문자열 결합을 명시적 UUID 매핑으로 교체합니다." },
+    { "sourceTable": "camera_profiles + camera_node_map", "target": "Phase 2 extension", "status": "DEFERRED", "reason": "Routing 이관 후 카메라 대상 매핑을 재연결합니다." },
+    { "sourceTable": "hardware_profiles + device_logs", "target": "Phase 2 extension", "status": "DEFERRED", "reason": "하드웨어 도메인은 Routing 핵심 스키마와 분리합니다." }
+  ],
+  "excluded": [
+    "notices",
+    "units",
+    "agents",
+    "workflows",
+    "workflow_nodes",
+    "workflow_edges",
+    "requests",
+    "task_runs",
+    "audit_logs"
+  ]
+}

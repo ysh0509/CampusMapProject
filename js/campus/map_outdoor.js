@@ -24,7 +24,8 @@ const state = {
   end: { type: null, id: null },
   routes: [],
   activeRoute: 0,
-  markers: [],
+  markerByNodeId: new Map(),
+  outdoorPathSet: null,
   lines: [],
   indoorNodes: [],
   buildings: [],
@@ -32,6 +33,9 @@ const state = {
 };
 
 const COST_ORDER = ['optimal', 'fastest', 'stairs_avoid'];
+let routeWorker = null;
+let routeRequestId = 0;
+let graphReloadTimer = null;
 
 // DOM 요소 참조
 const startToggle = document.getElementById('startToggle');
@@ -69,16 +73,23 @@ init();
 
 async function init() {
   try {
-    const [graph, indoorRes, buildingRes, statusRes] = await Promise.all([
+    const [graph, buildingRes, statusRes] = await Promise.all([
       loadGraph(),
-      supabase.from('indoor_nodes').select('id,name,building_id,floor_id'),
-      supabase.from('buildings').select('*'),
+      supabase.from('buildings').select('id,name'),
       supabase.from('node_status').select('node_id,node_scope,last_congestion_level')
     ]);
 
     state.graph = graph;
-    state.indoorNodes = indoorRes.data || [];
+    state.indoorNodes = [...graph.nodeMap.values()]
+      .filter(node => node.type === 'indoor')
+      .map(node => ({
+        id: node.raw_id,
+        name: node.name,
+        building_id: node.building_id,
+        floor_id: node.floor_id
+      }));
     state.buildings = buildingRes.data || [];
+    initializeRouteWorker(graph);
     
     // 초기 혼잡도 데이터 로드
     if (statusRes.data) {
@@ -97,6 +108,13 @@ async function init() {
     console.error('Initialization Error:', e);
     setStatus('초기화 실패');
   }
+}
+
+function initializeRouteWorker(graph) {
+  if (!routeWorker) {
+    routeWorker = new Worker('/js/campus/pathWorker.js', { type: 'module' });
+  }
+  routeWorker.postMessage({ type: 'init', graphObj: graph });
 }
 
 // 3. UI 이벤트 바인딩
@@ -279,48 +297,45 @@ async function runRoute() {
   state.lines = [];
   state.routes = [];
 
-  const worker = new Worker('/js/campus/pathWorker.js', { type: 'module' });
-  const routeMap = new Map();
-  let finishedCount = 0;
+  if (!routeWorker) initializeRouteWorker(state.graph);
+  const requestId = ++routeRequestId;
+  runBtn.disabled = true;
 
-  worker.onmessage = (e) => {
-    const { path, mode, error } = e.data;
-    if (error || !path) {
-      routeMap.set(mode, { type: mode, disabled: true });
-    } else {
-      routeMap.set(mode, {
-        type: mode,
-        path,
-        time: calcTime(path),
-        disabled: false
-      });
+  routeWorker.onmessage = (e) => {
+    if (e.data.type !== 'route-batch-result' || e.data.requestId !== requestId) return;
+    runBtn.disabled = false;
+    if (e.data.error) {
+      setStatus('경로 계산 실패');
+      return;
     }
 
-    finishedCount++;
-    if (finishedCount === COST_ORDER.length) {
-      state.routes = COST_ORDER.map(t => routeMap.get(t) || { type: t, disabled: true });
-      state.activeRoute = 0;
-      
-      if (state.routes[0] && !state.routes[0].disabled) {
-        setActive(0);
-        const indoorSegs = splitPathByType(state.routes[0].path, state.graph.nodeMap).filter(s => s.type === 'indoor');
-        if (indoorSegs.length) localStorage.setItem('indoorRoute', JSON.stringify(indoorSegs));
-        if (indoorBtn) indoorBtn.disabled = false;
-      }
-      
-      renderRoutes();
-      setStatus('경로 탐색 완료');
-      worker.terminate();
+    const routeMap = new Map((e.data.results || []).map(result => [result.mode, result]));
+    state.routes = COST_ORDER.map(type => {
+      const result = routeMap.get(type);
+      return result?.found && result.path?.length
+        ? { type, path: result.path, time: calcTime(result.path), disabled: false }
+        : { type, disabled: true };
+    });
+    state.activeRoute = 0;
+
+    if (!state.routes[0].disabled) {
+      setActive(0);
+      const indoorSegs = splitPathByType(state.routes[0].path, state.graph.nodeMap)
+        .filter(segment => segment.type === 'indoor');
+      if (indoorSegs.length) localStorage.setItem('indoorRoute', JSON.stringify(indoorSegs));
+      if (indoorBtn) indoorBtn.disabled = false;
     }
+
+    renderRoutes();
+    setStatus('경로 탐색 완료');
   };
 
-  COST_ORDER.forEach(type => {
-    worker.postMessage({
-      graphObj: state.graph,
-      start: state.start.id,
-      end: state.end.id,
-      mode: type
-    });
+  routeWorker.postMessage({
+    type: 'route-batch',
+    requestId,
+    start: state.start.id,
+    end: state.end.id,
+    modes: COST_ORDER
   });
 }
 
@@ -394,38 +409,50 @@ function splitPathByType(path, nodeMap) {
 }
 
 function renderOutdoor(pathSet = null) {
-  clearMarkers();
   if (!state.graph) return;
+  state.outdoorPathSet = pathSet;
   state.graph.nodeMap.forEach(n => {
     if (n.type !== 'outdoor') return;
     const isStart = state.start.id === n.id;
     const isEnd = state.end.id === n.id;
+    const shouldShow = !pathSet || pathSet.has(n.id) || isStart || isEnd;
+    let marker = state.markerByNodeId.get(n.id);
 
-    if (pathSet && !pathSet.has(n.id) && !isStart && !isEnd) return;
+    if (!marker) {
+      marker = L.circleMarker([n.lat, n.lng]);
+      marker.on('click', () => {
+        if (state.start.type === 'outdoor' && !state.start.id) {
+          state.start.id = n.id;
+          setStatus('출발지 선택 완료');
+        } else if (state.end.type === 'outdoor' && !state.end.id) {
+          state.end.id = n.id;
+          setStatus('도착지 선택 완료');
+        }
+        renderOutdoor(state.outdoorPathSet);
+      });
+      state.markerByNodeId.set(n.id, marker);
+    }
 
-    const m = L.circleMarker([n.lat, n.lng], {
-      radius: isStart || isEnd ? 9 : 6,
+    marker.setRadius(isStart || isEnd ? 9 : 6);
+    marker.setStyle({
       color: isStart ? '#10b981' : isEnd ? '#f59e0b' : '#2563eb',
       weight: isStart || isEnd ? 3 : 2
-    }).addTo(map);
-
-    m.on('click', () => {
-      if (state.start.type === 'outdoor' && !state.start.id) {
-        state.start.id = n.id;
-        setStatus('출발지 선택 완료');
-      } else if (state.end.type === 'outdoor' && !state.end.id) {
-        state.end.id = n.id;
-        setStatus('도착지 선택 완료');
-      }
-      renderOutdoor(pathSet);
     });
-    state.markers.push(m);
+    if (shouldShow && !map.hasLayer(marker)) marker.addTo(map);
+    if (!shouldShow && map.hasLayer(marker)) map.removeLayer(marker);
   });
 }
 
 function clearMarkers() {
-  state.markers.forEach(m => map.removeLayer(m));
-  state.markers = [];
+  state.markerByNodeId.forEach(marker => {
+    if (map.hasLayer(marker)) map.removeLayer(marker);
+  });
+  state.outdoorPathSet = null;
+}
+
+function invalidateMarkers() {
+  clearMarkers();
+  state.markerByNodeId.clear();
 }
 
 function fillBuildingSelect() {
@@ -490,8 +517,14 @@ function subscribeRealtime() {
   // 1. 엣지 변경 시 그래프 재로드
   supabase.channel('edges-update')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'outdoor_edges' }, async () => {
-      state.graph = await loadGraph();
-      if(state.start.id && state.end.id) runRoute();
+      clearTimeout(graphReloadTimer);
+      graphReloadTimer = setTimeout(async () => {
+        state.graph = await loadGraph();
+        initializeRouteWorker(state.graph);
+        invalidateMarkers();
+        if (state.start.type === 'outdoor' || state.end.type === 'outdoor') renderOutdoor();
+        if (state.start.id && state.end.id) runRoute();
+      }, 300);
     })
     .subscribe();
 

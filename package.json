@@ -1,0 +1,16 @@
+{
+  "name": "campus-flow-local-tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "npm run test:schema && npm run test:routing && npm run test:phase4",
+    "local:validation": "node server/local-validation-server.mjs",
+    "local:validation:docker": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-local-validation.ps1",
+    "test:schema": "node database/tests/run-contract-tests.mjs",
+    "test:routing": "node database/tests/routing-engine-contract.test.mjs && node database/tests/image-location-and-route-metrics.test.mjs",
+    "test:phase4": "node database/tests/phase4-outdoor-generator.test.mjs"
+  },
+  "dependencies": {
+    "pg": "8.23.0"
+  }
+}

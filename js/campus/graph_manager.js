@@ -72,25 +72,30 @@ export async function loadGraph() {
 
     supabase
       .from('outdoor_nodes')
-      .select('*'),
+      .select('id,name,lat,lng,elevation'),
 
     supabase
       .from('indoor_nodes')
-      .select('*'),
+      .select('id,name,x,y,building_id,floor_id'),
 
     supabase
       .from('outdoor_edges')
-      .select('*'),
+      .select('id,from_node,to_node,distance,path_points,type,direction,elevation_diff'),
 
     supabase
       .from('indoor_edges')
-      .select('*'),
+      .select('id,from_node,to_node,distance,type,direction'),
 
     supabase
       .from('transfer_edges')
-      .select('*')
+      .select('id,outdoor_node_id,indoor_node_id,type,direction')
 
   ]);
+
+  const failedResult = res.find(result => result.error);
+  if (failedResult) {
+    throw new Error(`그래프 데이터 조회 실패: ${failedResult.error.message}`);
+  }
 
   const outN = res[0].data || [];
   const inN  = res[1].data || [];

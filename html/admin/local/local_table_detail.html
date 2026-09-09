@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CAMPUS FLOW | Table Detail</title>
+  <link rel="icon" href="/assets/images/favicon.png" type="image/png">
+  <link rel="stylesheet" href="/css/admin/local_db_validation.css">
+  <link rel="stylesheet" href="/css/admin/local_table_detail.css">
+</head>
+<body>
+  <div class="app-shell table-detail-shell">
+    <aside class="sidebar table-sidebar">
+      <div class="brand">
+        <span class="brand-mark">CF</span>
+        <div><strong>CAMPUS FLOW</strong><small>Local Data Explorer</small></div>
+      </div>
+      <a class="back-link" href="/html/admin/local/local_db_validation.html#schema">← DB 검증 콘솔</a>
+      <div class="table-nav-heading"><span class="eyebrow">DOMAIN TABLES</span><small>로컬 테이블 22개</small></div>
+      <nav id="table-nav" class="table-nav" aria-label="도메인 테이블"></nav>
+      <div class="scope-card">
+        <span class="eyebrow">ACCESS POLICY</span>
+        <strong>READ ONLY</strong>
+        <p>상세 화면에서는 데이터를 수정하거나 삭제할 수 없습니다.</p>
+      </div>
+    </aside>
+
+    <div class="main-column">
+      <header class="topbar">
+        <div><span class="eyebrow">ACTIVE PROJECT</span><strong>Dongguk University · Seoul</strong></div>
+        <div class="topbar-actions">
+          <span class="state-chip ready"><span></span> LOCAL DB</span>
+          <button id="reload-btn" class="button secondary" type="button">새로고침</button>
+        </div>
+      </header>
+
+      <main class="table-detail-main">
+        <section class="detail-heading">
+          <div>
+            <div class="breadcrumb"><a href="/html/admin/local/local_db_validation.html#schema">Schema</a><span>/</span><code id="breadcrumb-table">—</code></div>
+            <span id="table-domain" class="eyebrow">TABLE DETAIL</span>
+            <h1 id="table-title">테이블 확인 중</h1>
+            <p id="table-description">로컬 데이터베이스에서 컬럼과 실제 행을 읽고 있습니다.</p>
+          </div>
+          <span id="table-state" class="badge neutral">LOADING</span>
+        </section>
+
+        <section class="detail-metrics" aria-label="테이블 지표">
+          <article><span>TOTAL ROWS</span><strong id="row-count">—</strong><small>실제 count 기준</small></article>
+          <article><span>COLUMNS</span><strong id="column-count">—</strong><small>현재 스키마</small></article>
+          <article><span>ACCESS</span><strong>READ ONLY</strong><small>쓰기 API 없음</small></article>
+          <article><span>DISPLAY TIME</span><strong>Asia/Seoul</strong><small>DB 저장은 UTC</small></article>
+        </section>
+
+        <div class="detail-workspace">
+          <div class="detail-primary">
+            <section class="panel">
+              <div class="panel-header">
+                <div><span class="eyebrow">LIVE ROWS</span><h2>현재 데이터</h2></div>
+                <span id="page-label" class="badge neutral">—</span>
+              </div>
+              <div id="row-empty" class="empty-state" hidden>현재 등록된 행이 없습니다. 스키마는 준비되어 있으며 데이터 입력을 기다리고 있습니다.</div>
+              <div id="row-table-wrap" class="table-wrap detail-table-wrap">
+                <table class="data-table">
+                  <thead><tr id="row-table-head"></tr></thead>
+                  <tbody id="row-table-body"></tbody>
+                </table>
+              </div>
+              <div class="pagination">
+                <button id="prev-btn" class="button secondary" type="button">이전</button>
+                <button id="next-btn" class="button secondary" type="button">다음</button>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-header">
+                <div><span class="eyebrow">COLUMN CONTRACT</span><h2>컬럼 정의</h2></div>
+                <span class="badge safe">DATABASE SOURCE</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>컬럼</th><th>타입</th><th>NULL</th><th>기본값·보호 상태</th></tr></thead>
+                  <tbody id="column-table-body"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <aside class="record-inspector" aria-label="선택 행 상세">
+            <section class="rail-panel inspector-panel">
+              <span class="eyebrow">RECORD INSPECTOR</span>
+              <h2>선택 행 전체 필드</h2>
+              <p id="inspector-empty" class="inspector-empty">행을 선택하면 모든 필드가 여기에 표시됩니다.</p>
+              <dl id="record-fields" hidden></dl>
+            </section>
+            <section class="rail-panel compact">
+              <span class="eyebrow">GUARDRAILS</span>
+              <ul class="guard-list">
+                <li>Local database only</li>
+                <li>Read-only endpoint</li>
+                <li>Protected fields masked</li>
+                <li>Geometry rendered as GeoJSON</li>
+              </ul>
+            </section>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/js/admin/local/local_table_detail.js"></script>
+</body>
+</html>

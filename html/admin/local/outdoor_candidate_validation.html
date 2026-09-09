@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CAMPUS FLOW | Phase 4 실외 경로 후보</title>
+  <link rel="icon" href="/assets/images/favicon.png" type="image/png">
+  <link rel="stylesheet" href="/css/admin/outdoor_candidate_validation.css">
+</head>
+<body>
+  <header class="admin-map-header">
+    <a class="admin-brand" href="/html/admin/local/local_db_validation.html"><span class="brand-mark">CF</span><strong>ADMIN LOCAL</strong></a>
+    <nav aria-label="관리자 개발 메뉴">
+      <a href="/html/admin/local/local_db_validation.html">DB 검증</a>
+      <a class="active" href="/html/admin/local/outdoor_candidate_validation.html">실외 후보</a>
+      <a href="/html/admin/outdoor/admin_outdoor_map.html">기존 실외 편집기</a>
+      <a class="locked" href="#" aria-disabled="true" title="Phase 5에서 활성화됩니다.">실내 재구축 <small>LOCKED</small></a>
+    </nav>
+    <div class="header-state"><span id="connection-chip" class="connection-chip loading"><i></i> 연결 확인 중</span><span class="phase-chip">PHASE 4</span></div>
+  </header>
+
+  <main class="map-workspace">
+    <div id="map-stage" class="map-stage" aria-label="실외 후보 지도">
+      <div id="tile-layer" class="tile-layer" aria-hidden="true"></div>
+      <svg id="candidate-map" role="img" aria-label="OpenStreetMap 위 실외 노드 및 엣지 후보"></svg>
+      <div class="map-controls" aria-label="지도 제어">
+        <button id="zoom-in" type="button" title="확대">+</button>
+        <button id="zoom-out" type="button" title="축소">−</button>
+        <button id="zoom-fit" type="button" title="전체 후보 맞춤">⌖</button>
+      </div>
+      <div class="map-attribution">© OpenStreetMap contributors</div>
+      <div class="map-coordinate"><span id="cursor-coordinate">37.5585, 126.9980</span><span id="zoom-level">Z17</span></div>
+      <div id="map-empty" class="map-empty"><strong>표시할 운영 후보가 없습니다.</strong><span>보행 경로 Geometry를 입력하면 교차점이 자동 후보화됩니다. 입력 경로 위를 더블클릭해 노드 후보를 추가할 수도 있습니다.</span></div>
+    </div>
+
+    <aside class="map-control-panel">
+      <div class="panel-title-row"><div><span class="eyebrow">OUTDOOR ROUTING GRAPH</span><h1>실외 경로 후보 편집기</h1></div><span class="live-dot" title="로컬 DB 연결됨"></span></div>
+      <div class="phase-notice"><strong>현재 개발 단계 · Phase 4</strong><p>경로 교차점과 관리자 지정 지점을 노드 후보로 만듭니다. 승인 전에는 길찾기 그래프에 반영되지 않습니다.</p></div>
+
+      <div class="metrics">
+        <div><span>노드 후보</span><strong id="node-count">0</strong></div>
+        <div><span>엣지 후보</span><strong id="edge-count">0</strong></div>
+        <div><span>검토 대기</span><strong id="pending-count">0</strong></div>
+      </div>
+      <div id="bulk-selection" class="bulk-selection" hidden>
+        <div><span>영역 선택</span><strong id="bulk-selection-count">0개</strong><small id="bulk-selection-detail">검토 대기 후보</small></div>
+        <button id="bulk-approve-btn" type="button">선택 후보 일괄 승인</button>
+        <button id="bulk-clear-btn" type="button" aria-label="영역 선택 해제">×</button>
+      </div>
+
+      <div class="workflow-stack" aria-label="실외 그래프 작업 순서">
+        <section class="workflow-step"><div><span>01 · SOURCE</span><strong>OSM 경로 준비</strong></div><button id="load-osm-btn" class="button primary" type="button">미수집 경로 확인</button><small>현재 지도 범위의 DB 캐시를 우선 사용합니다.</small></section>
+        <section class="workflow-step"><div><span>02 · NODES</span><strong>교차점 후보 생성</strong></div><button id="generate-node-btn" class="button primary" type="button">노드 후보 생성</button><small>전체 경로를 분석하며 진행률을 표시합니다.</small></section>
+        <section class="workflow-step"><div><span>03 · EDGES</span><strong>승인 노드 연결</strong></div><div class="workflow-actions"><button id="connect-adjacent-btn" class="button success" type="button" disabled title="저장 경로에서 서로 인접한 승인 노드를 자동 연결합니다.">저장 경로 자동 연결</button><button id="generate-edge-btn" class="button secondary" type="button" disabled title="승인되어 승격된 노드가 2개 이상 필요합니다.">수동 연속 연결</button></div><small id="edge-action-hint">승인된 노드가 2개 이상 필요합니다.</small></section>
+        <section class="workflow-step review-step"><div><span>04 · REVIEW</span><strong>후보 검토 및 확정</strong></div><button id="open-review-btn" class="button secondary" type="button">검토함 열기 <span id="review-count-badge">0</span></button><small>대기 후보부터 순서대로 검토합니다.</small></section>
+      </div>
+      <section id="edge-builder" class="edge-builder" hidden>
+        <div class="edge-builder-heading"><strong>연속 엣지 연결</strong><span id="edge-selection-count">0 / 2</span></div>
+        <p>첫 노드 → 두 번째 노드를 선택하면 저장되고, 두 번째 노드부터 다음 연결을 계속합니다. Esc로 종료합니다.</p>
+        <div class="edge-endpoints"><span id="edge-from-node">FROM · 선택 전</span><span id="edge-to-node">TO · 선택 전</span></div>
+        <label>경로 형상
+          <select id="edge-geometry-mode">
+            <option value="DIRECT">직접 연결 · Ctrl+클릭 경유점</option>
+            <option value="OSM_PATH">공유 OSM 경로 구간 사용</option>
+          </select>
+        </label>
+        <div class="edge-builder-actions"><button id="cancel-edge-btn" class="button secondary" type="button">연결 종료 · Esc</button><button id="create-edge-btn" class="button success" type="button" disabled>현재 구간 저장</button></div>
+      </section>
+      <section id="generation-progress" class="generation-progress" aria-live="polite" hidden>
+        <div class="progress-heading"><strong id="generation-stage">작업 준비 중</strong><span id="generation-percent">0%</span></div>
+        <div class="progress-track" role="progressbar" aria-label="경로 교차 후보 생성 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="generation-progress-bar"></i></div>
+        <p id="generation-message">경로 데이터를 확인하고 있습니다.</p>
+        <small><span id="generation-elapsed">경과 0초</span><span id="generation-remaining">예상 시간 계산 중</span></small>
+      </section>
+
+      <details class="panel-details"><summary>지도 레이어 및 표시 설정</summary><div class="legend"><span class="source">입력 경로</span><span class="pending">대기</span><span class="approved">승인</span><span class="rejected">거절</span></div><div class="layer-switches" aria-label="지도 레이어"><label><input id="layer-source" type="checkbox" checked> 원본 경로</label><label><input id="layer-pending" type="checkbox" checked> 검토 대기</label><label><input id="layer-approved" type="checkbox" checked> 승인 결과</label><label><input id="layer-rejected" type="checkbox"> 거절 결과</label></div></details>
+      <details class="panel-details"><summary>고급 설정 및 지도 조작</summary><button id="open-source-btn" class="button secondary full-button" type="button">Geometry 직접 확인</button><div class="guard-box"><span>지도 조작</span><strong>이동: 드래그 · 영역 선택: Shift+드래그</strong><p>엣지 연결 중 Ctrl+클릭은 수동 경유점을 추가합니다. 경로 위 더블클릭은 노드 후보를 추가합니다.</p></div></details>
+      <p id="hidden-sample-count" class="hidden-sample-count" hidden></p>
+      <div class="panel-footer"><span id="checked-at">확인 전</span><button id="refresh-btn" type="button">새로고침</button></div>
+    </aside>
+
+    <aside id="review-drawer" class="review-drawer" aria-label="후보 검토함">
+      <div class="review-sticky">
+        <div class="drawer-header"><div><span class="eyebrow">APPEND-ONLY REVIEW</span><h2>후보 검토함</h2><p>대기 후보를 확인한 뒤 승인 또는 거절하십시오.</p></div><button id="close-review-btn" type="button" aria-label="검토함 닫기">×</button></div>
+        <div class="review-summary"><span>대기 <strong id="drawer-pending-count">0</strong></span><span>승인 <strong id="approved-count">0</strong></span><span>거절 <strong id="rejected-count">0</strong></span></div>
+        <div class="segmented" aria-label="후보 종류"><button class="segment active" data-filter="ALL" type="button">전체</button><button class="segment" data-filter="NODE" type="button">노드</button><button class="segment" data-filter="EDGE" type="button">엣지</button></div>
+        <div class="review-tools"><input id="review-search" type="search" placeholder="ID, 신호, 경로 검색" aria-label="후보 검색"><select id="review-status-filter" aria-label="검토 상태"><option value="CANDIDATE">검토 대기 우선</option><option value="ALL">모든 상태</option><option value="APPROVED">승인 완료</option><option value="REJECTED">거절 완료</option></select></div>
+        <div class="review-result-row"><span id="review-result-count">0건</span><button id="review-clear-filters" type="button">필터 초기화</button></div>
+      </div>
+      <div id="candidate-body" class="candidate-list"></div>
+      <div id="candidate-empty" class="empty-state">운영 후보가 없습니다.</div>
+      <button id="load-more-candidates" class="load-more" type="button" hidden>후보 더 보기</button>
+      <details class="jobs-section"><summary>최근 생성 작업</summary><div id="job-list" class="job-list"></div></details>
+    </aside>
+
+    <dialog id="source-dialog" class="source-dialog">
+      <form method="dialog">
+        <div class="drawer-header"><div><span class="eyebrow">GENERATOR INPUT</span><h2>보행 경로 Geometry 설정</h2></div><button value="cancel" aria-label="닫기">×</button></div>
+        <p class="dialog-note">OSM 조회 결과를 확인하는 고급 기능입니다. 정상 운영에서는 JSON을 직접 입력할 필요가 없습니다.</p>
+        <label for="path-input">경로 JSON</label><textarea id="path-input" spellcheck="false" placeholder='[{"id":"PATH-001","coordinates":[[126.99,37.55],[127.00,37.56]]}]'></textarea>
+        <div class="field-pair"><input id="turn-threshold" type="hidden" value="24"><label>교차점 병합 거리<input id="merge-distance" type="number" min="1" max="20" step="1" value="4"><small>metres</small></label></div>
+        <div class="dialog-actions"><button value="cancel" class="button secondary">취소</button><button id="apply-source-btn" value="cancel" class="button primary">지도에 적용</button></div>
+      </form>
+    </dialog>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/js/admin/local/outdoor_candidate_validation.js"></script>
+</body>
+</html>
