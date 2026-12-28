@@ -31,7 +31,7 @@ export async function floorReplacementCommand(pool,actor,body,authenticated=fals
    const counts=(await c.query(`select
     (select count(*)::int from campus_flow.routing_nodes where floor_id=$1 and is_active) nodes,
     (select count(*)::int from campus_flow.routing_edges e join campus_flow.routing_nodes a on a.id=e.from_node_id join campus_flow.routing_nodes b on b.id=e.to_node_id where e.is_active and (a.floor_id=$1 or b.floor_id=$1)) edges,
-    (select count(*)::int from campus_geo.floor_reconstructions rr join campus_geo.walkable_areas wa on wa.reconstruction_id=rr.id join campus_geo.current_walkable_area_reviews wr on wr.area_id=wa.id and wr.state='OPEN' where rr.source_plan_id=$2 and rr.is_active) areas,
+    (select count(*)::int from campus_geo.floor_reconstructions rr join campus_geo.walkable_areas wa on wa.reconstruction_id=rr.id join campus_geo.current_walkable_area_reviews wr on wr.area_id=wa.id where rr.source_plan_id=$2 and rr.is_active) areas,
     (select count(*)::int from campus_geo.current_room_reviews v join campus_geo.floor_reconstructions rr on rr.id=v.reconstruction_id where rr.source_plan_id=$2 and rr.is_active) room_labels,
     (select count(*)::int from campus_geo.current_facility_reviews v join campus_geo.floor_reconstructions rr on rr.id=v.reconstruction_id where rr.source_plan_id=$2 and rr.is_active) facility_labels`,[r.floor_id,r.prior_plan_id])).rows[0];
    // An active graph must not silently disappear. A separate fully bound
