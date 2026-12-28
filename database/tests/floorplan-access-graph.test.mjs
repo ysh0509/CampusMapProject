@@ -1,0 +1,11 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {expandRoomAccessGraph} from '../../server/floorplan-access-graph.mjs';
+const nodes=[{id:'a',point:[0,10],kind:'WAYPOINT'},{id:'b',point:[100,50],kind:'WAYPOINT'}];
+const edges=[{id:'e',from:'a',to:'b',points:[[0,10],[100,10],[100,50]],lengthPx:140,confidence:.68,evidence:['observed']}];
+const room=(id,x)=>({kind:'ROOM_BOUNDARY',evidence:{sourceId:id},points:[[x-6,20],[x+6,20],[x+6,35],[x-6,35],[x-6,20]]});
+const door=(id,x)=>({kind:'DOOR',evidence:{sourceId:id},points:[[x-2,20],[x+2,20]]});
+const features=[room('r1',20),door('d1',20),room('r2',70),door('d2',70),room('r3',20),door('d3',20)];
+const access=(id,r,d,x)=>({id,roomId:r,doorId:d,toEdge:'e',sourceSegment:0,points:[[x,20],[x,10]],confidence:.35});
+const call=a=>expandRoomAccessGraph({nodes,edges,features,accessCandidates:a,width:200});
+test('split exact multi-segment corridor, preserve length and original intermediate point',()=>{const g=call([access('x1','r1','d1',20),access('x2','r2','d2',70)]);assert.equal(g.accepted.length,2);assert.equal(g.nodes.length,6);const split=g.edges.filter(x=>x.evidence?.method==='EXACT_SOURCE_EDGE_SUBDIVISION');assert.equal(split.length,3);assert.equal(split.reduce((n,x)=>n+x.lengthPx,0),140);assert.deepEqual(split.at(-1).points,[[70,10],[100,10],[100,50]]);assert.equal(g.edges.filter(x=>x.evidence?.method==='ROOM_ACCESS_PROPOSAL').length,2);assert.ok(g.nodes.filter(n=>n.kind==='ROOM_DOOR').every(n=>n.evidence.reviewOnly));assert.deepEqual(edges[0].points,[[0,10],[100,10],[100,50]]);});
+test('same corridor junction reused, duplicate doors rejected, no chord shortcut',()=>{const g=call([access('x1','r1','d1',20),access('x3','r3','d3',20),access('xdup','r1','d1',20),{...access('bad','r2','d2',70),points:[[70,20],[70,38]]}]);assert.equal(g.accepted.length,2);assert.equal(g.accepted[0].junctionNodeKey,g.accepted[1].junctionNodeKey);assert.equal(g.rejected.length,2);assert.equal(g.edges.filter(x=>x.evidence?.method==='EXACT_SOURCE_EDGE_SUBDIVISION').reduce((n,x)=>n+x.lengthPx,0),140);});
+test('missing or mismatched room geometry must not change graph',()=>{const g=call([{...access('bad','r2','d2',70),roomId:'r1'}]);assert.equal(g.accepted.length,0);assert.equal(g.rejected.length,1);assert.deepEqual(g.edges,edges);assert.deepEqual(g.nodes,nodes);});

@@ -559,6 +559,146 @@ def inspect_spaces(dark,valid,route,openings=()):
     return ls,regions,corridors
 
 
+def observed_corridor_ribbons(edges,dark,known_regions):
+    """Drawing-only corridor strips supported by two observed side walls.
+
+    Evacuation arrows identify a centreline but not the corridor's width. Cast
+    normal rays, retain only continuous bilateral support, and never permit
+    a strip to enter a room polygon, affect the graph, or bridge missing
+    route sections. The original observed wall/route data remains unchanged.
+    """
+    h,w=dark.shape
+    room_mask=np.zeros((h,w),np.uint8)
+    for room in known_regions:
+        cv2.fillPoly(room_mask,[np.asarray(room["points"],np.int32)],1)
+    ink=cv2.dilate(dark,np.ones((3,3),np.uint8))>0
+    limit=max(20,min(100,round(w*.065)))
+    output=[]
+    for edge in edges:
+        for seg,(pa,pb) in enumerate(zip(edge["points"],edge["points"][1:])):
+            a,b=np.asarray(pa,float),np.asarray(pb,float);length=float(np.linalg.norm(b-a))
+            if length<25:continue
+            tangent=(b-a)/length;normal=np.array([-tangent[1],tangent[0]])
+            positions=np.linspace(4,length-4,max(4,round(length/5)))
+            centers=a+positions[:,None]*tangent
+            distances=np.arange(5,limit)
+            found_sides=[]
+            for side in (1,-1):
+                probes=np.rint(centers[:,None,None,:]+distances[None,:,None,None]*normal*side+np.arange(-2,3)[None,None,:,None]*tangent).astype(np.int32)
+                xx,yy=probes[...,0],probes[...,1]
+                valid=((xx>=0)&(xx<w)&(yy>=0)&(yy<h)).all(axis=2)
+                sample=ink[np.clip(yy,0,h-1),np.clip(xx,0,w-1)]
+                bilateral=valid&(np.count_nonzero(sample,axis=2)>=4)
+                found_sides.append([int(distances[row.argmax()]) if row.any() else None for row in bilateral])
+            hits=list(zip(centers,*found_sides))
+            supported=[(l,r) for _,l,r in hits if l is not None and r is not None]
+            if len(supported)<max(4,len(hits)*.60):continue
+            left,right=np.median(supported,axis=0)
+            if min(left,right)<6 or (left+right)>limit*1.6 or max(left,right)>3.5*min(left,right):continue
+            measured=[]
+            for center,l,r in hits:
+                measured.append((min(l,left*1.12)-2,min(r,right*1.12)-2) if l is not None and r is not None and .50*left<=l<=1.7*left and .50*right<=r<=1.7*right else None)
+            good=[i for i,v in enumerate(measured) if v is not None]
+            # Interpolate a short display-only width gap (e.g. an observed
+            # door opening) within ONE contiguous source edge. Never cross
+            # an occluding marker or connect separate graph components.
+            estimates=list(measured)
+            for lidx,ridx in zip(good,good[1:]):
+                if ridx-lidx<=1 or positions[ridx]-positions[lidx]>max(18,min(40,w*.024)):continue
+                for j in range(lidx+1,ridx):
+                    t=(positions[j]-positions[lidx])/(positions[ridx]-positions[lidx])
+                    estimates[j]=tuple((1-t)*a+t*b for a,b in zip(measured[lidx],measured[ridx]))
+            runs=[];run=[]
+            for j,(center,_,_) in enumerate(hits):
+                if estimates[j] is not None:run.append((center,*estimates[j],measured[j] is None))
+                else:
+                    if len(run)>=4:runs.append(run)
+                    run=[]
+            if len(run)>=4:runs.append(run)
+            for ri,run in enumerate(runs):
+                if sum(v[3] for v in run)/len(run)>.28:continue
+                side1=[center+normal*l for center,l,r,estimated in run]
+                side2=[center-normal*r for center,l,r,estimated in reversed(run)]
+                poly=np.rint(np.array(side1+side2)).astype(np.int32)
+                # Exclude overlapping recognised room interiors and keep
+                # independent wall evidence rather than invented extents.
+                x,y,ww,hh=cv2.boundingRect(poly)
+                if x<0 or y<0 or x+ww>w or y+hh>h:continue
+                local=np.zeros((hh,ww),np.uint8);cv2.fillPoly(local,[poly-np.array([x,y])],1)
+                if np.count_nonzero(local)<100 or np.count_nonzero(local&room_mask[y:y+hh,x:x+ww])/np.count_nonzero(local)>.03:continue
+                simp=cv2.approxPolyDP(poly.reshape(-1,1,2),2.0,True).reshape(-1,2)
+                if len(simp)<3:continue
+                points=simp.tolist();points.append(points[0])
+                output.append({"id":f"corridor-strip-{edge['id']}-{seg}-{ri}","kind":"UNCONFIRMED_CORRIDOR","geometryType":"Polygon","points":points,"confidence":.44,"reviewOnly":True,"evidence":["observed-route-centreline","bilateral-wall-ray-support","drawing-only-not-routing","no-room-overlap"],"supportFraction":round(len(supported)/len(hits),3),"interpolatedWidthFraction":round(sum(v[3] for v in run)/len(run),3)})
+                if len(output)>=200:return output
+    return output
+
+
+def classify_supplemental_walls(walls,rooms,shape):
+    """Drawing layer only: retain exact original walls, but distinguish marks
+    redundant with a semantic room outline from supplemental structure."""
+    h,w=shape;boundary=np.zeros((h,w),np.uint8)
+    symbol=np.zeros((h,w),np.uint8)
+    for room in rooms:
+        poly=np.asarray(room.get("displayPoints",room["points"]),np.int32)
+        cv2.polylines(boundary,[poly],True,1,2)
+        cv2.fillPoly(symbol,[poly],1)
+    radius=max(5,min(12,round(w*.006)))
+    covered=cv2.dilate(boundary,np.ones((radius*2+1,radius*2+1),np.uint8))>0
+    inside=cv2.erode(symbol,np.ones((radius*2+1,radius*2+1),np.uint8))>0
+    for wall in walls:
+        yes=interior=total=0
+        length=0.
+        for a,b in zip(wall["points"],wall["points"][1:]):
+            xx,yy=line_pixels(a,b)
+            valid=(xx>=0)&(xx<w)&(yy>=0)&(yy<h);xx=xx[valid];yy=yy[valid]
+            yes+=int(np.count_nonzero(covered[yy,xx]));interior+=int(np.count_nonzero(inside[yy,xx]));total+=len(xx)
+            length+=math.dist(a,b)
+        fraction=yes/max(1,total);inner=interior/max(1,total)
+        wall["drawRole"]="REDUNDANT_SEMANTIC_BOUNDARY" if fraction>=.80 else ("INTERIOR_DETAIL" if inner>=.80 or length<max(14,w*.013) else "SUPPLEMENTAL_STRUCTURE")
+        wall["drawEvidence"]={"semanticBoundarySupport":round(fraction,3),"interiorFraction":round(inner,3),"drawingOnly":True}
+    return walls
+
+
+def semantic_space_geometry(item, shape):
+    """Conservative drawing-only simplification with original geometry retained.
+
+    Small door-swing notches and linework artifacts should not appear as holes
+    in a room wall. Bound the change with raster symmetric-difference and
+    maximum boundary displacement. This never changes graph evidence.
+    """
+    h,w=shape
+    pts=np.asarray(item["points"],np.int32)
+    x,y,ww,hh=cv2.boundingRect(pts)
+    k=max(3,min(19,round(min(ww,hh)*.14)|1));pad=k+2
+    x0=max(0,x-pad);y0=max(0,y-pad);x1=min(w,x+ww+pad);y1=min(h,y+hh+pad)
+    local=pts-np.array([x0,y0],np.int32)
+    mask=np.zeros((y1-y0,x1-x0),np.uint8)
+    cv2.fillPoly(mask,[local],1)
+    if np.count_nonzero(mask)<300:return
+    smooth=cv2.morphologyEx(mask,cv2.MORPH_CLOSE,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(k,k)))
+    contours=cv2.findContours(smooth,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_SIMPLE)[-2]
+    if len(contours)!=1:return
+    contour=contours[0]
+    per=cv2.arcLength(contour,True)
+    for factor in (1.,.7,.4):
+        epsilon=max(1.4,min(6.0,per*.006))*factor
+        simplified=cv2.approxPolyDP(contour,epsilon,True).reshape(-1,2)
+        if len(simplified)<3 or len(simplified)>len(pts)-1:continue
+        proposal=np.zeros_like(mask);cv2.fillPoly(proposal,[simplified],1)
+        changed=np.count_nonzero(mask!=proposal)/max(1,np.count_nonzero(mask))
+        if changed>.035:continue
+        original_boundary=mask^cv2.erode(mask,np.ones((3,3),np.uint8))
+        proposed_boundary=proposal^cv2.erode(proposal,np.ones((3,3),np.uint8))
+        displacement=max(float(cv2.distanceTransform(1-original_boundary,cv2.DIST_L2,5)[proposed_boundary>0].max()),float(cv2.distanceTransform(1-proposed_boundary,cv2.DIST_L2,5)[original_boundary>0].max()))
+        if displacement>max(5,min(12,min(ww,hh)*.12)):continue
+        output=(simplified+np.array([x0,y0])).astype(int).tolist()
+        output.append(output[0])
+        item["displayPoints"]=output
+        item["displayEvidence"]={"method":"bounded-semantic-contour-regularization","areaChangeFraction":round(changed,4),"maximumDisplacementPx":round(displacement,3),"originalVertexCount":len(pts),"displayVertexCount":len(output),"drawingOnly":True}
+        return
+
+
 def doorway_candidates(openings,labels,rooms,corridors,dark):
     output=[];used=set()
     for o in openings:
@@ -683,22 +823,23 @@ def room_access_hypotheses(doors,rooms,edges,dark):
         if len(adjacent)>1 and adjacent[1][0]-adjacent[0][0]<2.5:continue
         best=None
         for e in edges:
-            a=np.array(e["points"][0],float);b=np.array(e["points"][-1],float)
-            v=b-a;norm=float(np.dot(v,v))
-            if norm==0:continue
-            t=max(0.,min(1.,float(np.dot(p-a,v)/norm)))
-            q=a+t*v;dist=float(np.linalg.norm(q-p))
-            if not 4<=dist<=max(35,w*.055):continue
-            xx,yy=line_pixels(p,q)
-            if len(xx)<7:continue
-            # First pixels may be printed door symbol; beyond that, observed
-            # dark strokes are a conservative obstruction hypothesis.
-            if np.mean(dark[yy[5:],xx[5:]]>0)>.08:continue
-            if best is None or dist<best[0]:best=(dist,e,q)
+            for seg,(pa,pb) in enumerate(zip(e["points"],e["points"][1:])):
+                a=np.array(pa,float);b=np.array(pb,float)
+                v=b-a;norm=float(np.dot(v,v))
+                if norm==0:continue
+                t=max(0.,min(1.,float(np.dot(p-a,v)/norm)))
+                q=a+t*v;dist=float(np.linalg.norm(q-p))
+                if not 4<=dist<=max(35,w*.055):continue
+                xx,yy=line_pixels(p,q)
+                if len(xx)<7:continue
+                # Skip printed door symbol, but retain conservative obstacle
+                # clearance along the exact observed polyline projection.
+                if np.mean(dark[yy[5:],xx[5:]]>0)>.08:continue
+                if best is None or dist<best[0]:best=(dist,e,q,seg,t)
         if best:
-            dist,e,q=best
-            a=np.rint(p).astype(int).tolist();b=np.rint(q).astype(int).tolist()
-            output.append({"id":f"access{i+1}","doorId":door["id"],"roomId":rooms[adjacent[0][1]]["id"],"toEdge":e["id"],"points":[a,b],"lengthPx":round(math.dist(a,b),3),"confidence":.35,"evidence":["review-only-door-candidate","nearest-observed-corridor-line","sampled-dark-stroke-clearance"],"reviewOnly":True})
+            dist,e,q,seg,t=best
+            a=np.rint(p).astype(int).tolist();b=[round(float(v),6) for v in q]
+            output.append({"id":f"access{i+1}","doorId":door["id"],"roomId":rooms[adjacent[0][1]]["id"],"toEdge":e["id"],"sourceSegment":seg,"sourceFraction":round(t,9),"points":[a,b],"lengthPx":round(math.dist(a,b),3),"confidence":.35,"evidence":["review-only-door-candidate","nearest-observed-corridor-line","sampled-dark-stroke-clearance"],"reviewOnly":True})
     return output
 
 def ocr_room_labels(frame,labels,room_pairs):
@@ -766,11 +907,11 @@ def ocr_room_labels(frame,labels,room_pairs):
             if p90-p10<8:continue
             norm=np.clip((up.astype(float)-p10)*255/max(1,p90-p10),0,255).astype(np.uint8)
             # A distinct second image normalization confirms the string.
-            binary=cv2.normalize(up,None,0,255,cv2.NORM_MINMAX)
-            binary=cv2.GaussianBlur(binary,(3,3),0)
+            binary=cv2.threshold(up,0,255,cv2.THRESH_BINARY+cv2.THRESH_OTSU)[1]
             yc,xc=int(y+(gy+gb)/2),int(x+(gx+gr)/2)
             if not (0<=xc<labels.shape[1] and 0<=yc<labels.shape[0] and 0<=xc-x<w and 0<=yc-y<h and interior[yc-y,xc-x]):continue
-            tiles.append((rid,[xc,yc],norm,binary))
+            rank=abs(xc-(x+w/2))/max(w,1)+abs(yc-(y+h/2))/max(h,1)+(.12 if len(group)<3 else 0)
+            tiles.append((rid,[xc,yc],norm,binary,rank))
     if not tiles:return {"available":True,"tested":0,"matched":0}
     # Bound OCR workload; first candidate from each region then further
     # candidates. OCR each compact tile separately so sparse-sheet layout
@@ -778,14 +919,15 @@ def ocr_room_labels(frame,labels,room_pairs):
     from concurrent.futures import ThreadPoolExecutor
     unique=defaultdict(list)
     for v in tiles:unique[v[0]].append(v)
+    for values in unique.values():values.sort(key=lambda v:v[4])
     tiles=[]
-    for round_no in range(3):
+    for round_no in range(6):
         for rid in sorted(unique):
             if len(unique[rid])>round_no:tiles.append(unique[rid][round_no])
-            if len(tiles)>=48:break
-        if len(tiles)>=48:break
+            if len(tiles)>=72:break
+        if len(tiles)>=72:break
     regex=re.compile(r"^[A-Z]?[0-9]{2,4}(?:-[0-9]{1,2})?$")
-    def token_from_tile(image):
+    def token_from_tile(image,psm="6"):
         # Crop background while keeping a clear white border for single-line mode.
         ys,xs=np.where(image<220)
         if not len(xs):return None
@@ -794,7 +936,7 @@ def ocr_room_labels(frame,labels,room_pairs):
         ok,encoded=cv2.imencode(".png",tile)
         if not ok:return None
         try:
-            proc=subprocess.run([exe,"stdin","stdout","--psm","7","-l","eng","-c","tessedit_char_whitelist=ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-","tsv"],input=encoded.tobytes(),capture_output=True,timeout=2,check=False,env={**__import__("os").environ,"OMP_THREAD_LIMIT":"1"})
+            proc=subprocess.run([exe,"stdin","stdout","--psm",psm,"-l","eng","-c","tessedit_char_whitelist=ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-","tsv"],input=encoded.tobytes(),capture_output=True,timeout=2,check=False,env={**__import__("os").environ,"OMP_THREAD_LIMIT":"1"})
         except (subprocess.TimeoutExpired,OSError):return None
         if proc.returncode:return None
         valid=[]
@@ -808,10 +950,15 @@ def ocr_room_labels(frame,labels,room_pairs):
         token,conf=valid[0]
         return (token,conf) if conf>=65 and regex.fullmatch(token) else None
     def pair(tile):
-        first=token_from_tile(tile[2])
-        if first is None:return None
-        second=token_from_tile(tile[3])
-        if not second or first[0]!=second[0] or max(first[1],second[1])<78:return None
+        first=token_from_tile(tile[2],"6")
+        second=token_from_tile(tile[3],"6")
+        if first and second and first[0]==second[0] and max(first[1],second[1])>=78:
+            return first[0],min(first[1],second[1])
+        if not first and not second:return None
+        # Alternate layout mode only when both distinct renderings agree.
+        first=token_from_tile(tile[2],"7")
+        second=token_from_tile(tile[3],"7")
+        if not first or not second or first[0]!=second[0] or max(first[1],second[1])<78:return None
         return first[0],min(first[1],second[1])
     candidates=defaultdict(dict)
     with ThreadPoolExecutor(max_workers=3) as pool:
@@ -958,11 +1105,15 @@ def component_count(nodes,edges):
 def vector_svg(result):
     from html import escape
     p=result["plan"];w,h=p["width"],p["height"]
-    coords=lambda v:" ".join(f"{int(x)},{int(y)}" for x,y in v["points"])
+    coords=lambda v:" ".join(f"{int(x)},{int(y)}" for x,y in v.get("displayPoints",v["points"]))
     lines=[f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" role="img" aria-label="Unverified vector floor-plan proposal">',f'<rect width="{w}" height="{h}" fill="#fbfcfd"/>','<g fill="#edf1f7" stroke="#bac5d3" stroke-width="1.2">']
     for v in p["regions"]:lines.append(f'<polygon points="{coords(v)}"/>')
+    for v in p.get("corridorRegions",[]):lines.append(f'<polygon points="{coords(v)}" fill="#f7f4e9" stroke="#d7cfae"/>')
     lines.append('</g><g fill="none" stroke="#475569" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">')
-    for v in p["walls"]:lines.append(f'<polyline points="{coords(v)}"/>')
+    for v in p["walls"]:
+        if v.get("drawRole")=="REDUNDANT_SEMANTIC_BOUNDARY":continue
+        opacity=".24" if v.get("drawRole")=="INTERIOR_DETAIL" else ".85"
+        lines.append(f'<polyline points="{coords(v)}" stroke-opacity="{opacity}"/>')
     lines.append('</g><g fill="none" stroke="#2563eb" stroke-opacity=".75" stroke-width="2.5" stroke-linecap="round">')
     for v in result["edges"]:lines.append(f'<polyline points="{coords(v)}"/>')
     lines.append('</g><g fill="none" stroke="#0d9488" stroke-width="2.5" stroke-dasharray="5 3">')
@@ -1023,6 +1174,15 @@ def analyse(path,roi=None,quad=None):
         room_pairs.append((f"sealed-{rid}",rec))
     ocr=ocr_room_labels(frame,labels,room_pairs)
     rooms=[rec["item"] for rid,rec in room_pairs]
+    corridor_regions=[{**rec["item"],"id":f"corridor-region-{i}","kind":"UNCONFIRMED_CORRIDOR","geometryType":"Polygon"} for i,rec in observed_corridors.items() if rec["routeOverlap"]>20 or (not np.any(mask) and rec["slender"]>=3)]
+    for rid,rec in corridor_items.items():
+        if rec["routeOverlap"]<20:continue
+        x,y,ww,hh=rec["rect"];local=labels[y:y+hh,x:x+ww]==rid
+        covered=observed_labels[y:y+hh,x:x+ww][local]
+        ids,counts=np.unique(covered,return_counts=True)
+        if any(int(k) in observed_corridors and count/max(1,covered.size)>.6 for k,count in zip(ids,counts)):continue
+        corridor_regions.append({**rec["item"],"id":f"corridor-seal-{rid}","kind":"UNCONFIRMED_CORRIDOR","geometryType":"Polygon"})
+    for region in rooms+corridor_regions:semantic_space_geometry(region,dark.shape)
     for i,region in enumerate(rooms):
         region["kind"]="UNCONFIRMED_SPACE";region["id"]=f"room{i+1}"
     doors=door_swing_candidates(rooms,mask,dark,np.isin(labels,list(corridor_items)),doors)
@@ -1047,6 +1207,8 @@ def analyse(path,roi=None,quad=None):
         strong_plain=strong_plain and float(np.mean(hs[:,:,1][valid>0]>35))<.02
         # Pure architectural lines can represent furniture and closed rooms.
         warnings.append("UNVERIFIED_CORRIDOR_INFERENCE; verify region type and opening connectivity")
+    corridor_regions.extend(observed_corridor_ribbons(edges,dark,rooms))
+    walls=classify_supplemental_walls(walls,rooms,dark.shape)
     access_candidates=room_access_hypotheses(doors,rooms,edges,dark)
     components=component_count(nodes,edges)
     potential_crossings=crossing_candidates(dark,edges) if evidence=="red-route-marking" else []
@@ -1067,6 +1229,8 @@ def analyse(path,roi=None,quad=None):
     if method=="whole-image":issue("FULL_FRAME_ASSUMPTION","도면 영역을 확인하지 못해 전체 이미지를 분석했습니다.")
     if not edges:issue("NO_ROUTE_EVIDENCE","지원되는 경로가 검출되지 않았습니다.","ERROR","복도와 벽선이 끊기지 않고 선명하게 보이는 전체 평면도를 다시 올려 주세요.")
     if not walls:issue("NO_WALL_EVIDENCE","지원되는 벽선이 검출되지 않았습니다.","ERROR","벽선과 방 경계가 선명한 고해상도 평면도를 다시 올려 주세요.")
+    if not rooms and len(walls)>=20:issue("ROOM_GEOMETRY_INCOMPLETE","여러 벽선이 검출되었으나 닫힌 공간 윤곽을 복원하지 못했습니다.","ERROR","벽과 문 개구부, 호실 경계가 선명한 도면을 다시 제공하거나 공간 후보를 직접 보정하십시오.")
+    if rooms and ocr.get("matched",0)==0 and len(rooms)>=4 and method=="evacuation-header-crop":issue("ROOM_LABELS_UNREADABLE","공간 후보의 호실 번호를 판독할 수 없습니다.","ERROR","호실 번호가 선명한 정면 사진 또는 원본 PDF를 제공하십시오.")
     if potential_crossings:issue("POTENTIAL_WALL_CROSSING","경로 후보와 교차하는 양쪽 어두운 선분이 있습니다. 벽인지 계단 표현인지 관리자가 확인해야 합니다.","ERROR","경로와 벽·문·계단의 관계를 확인할 수 있는 깨끗한 도면을 올리거나 재도면 후보를 수정해 주세요.")
     if gaps:issue("OCCLUDED_LINK_CANDIDATE","표식 양쪽의 관찰된 일직선 경로를 참고하여 별도 연결 후보를 생성했습니다. 검토 전 실제 엣지에 포함하지 않습니다.")
     if components>1:issue("DISCONNECTED_GRAPH","독립된 경로 성분 사이의 연결 근거가 부족합니다.","ERROR","현재 위치 표식·반사광·잘림으로 가려진 경로를 확인할 수 있는 다른 도면 또는 정면 사진을 올려 주세요.")
@@ -1081,7 +1245,7 @@ def analyse(path,roi=None,quad=None):
     # extracted geometry, not the removed legend. Preserve the full coordinate
     # transform and update *all* numeric geometry in lockstep.
     if method=="evacuation-header-crop" and walls and edges:
-        all_points=[pt for v in walls+edges+gaps+rooms+doors+access_candidates for pt in v["points"]]
+        all_points=[pt for v in walls+edges+gaps+rooms+doors+access_candidates+corridor_regions for pt in v["points"]]
         margin=max(12,round(max(w,h)*.015))
         x0=max(0,min(pt[0] for pt in all_points)-margin)
         y0=max(0,min(pt[1] for pt in all_points)-margin)
@@ -1090,7 +1254,9 @@ def analyse(path,roi=None,quad=None):
         if x1-x0>=64 and y1-y0>=64:
             H=np.array([[1,0,-x0],[0,1,-y0],[0,0,1]],np.float64)@H
             for n in nodes:n["point"]=[n["point"][0]-x0,n["point"][1]-y0]
-            for v in walls+edges+gaps+rooms+doors+access_candidates:v["points"]=[[a-x0,b-y0] for a,b in v["points"]]
+            for v in walls+edges+gaps+rooms+doors+access_candidates+corridor_regions:
+                v["points"]=[[a-x0,b-y0] for a,b in v["points"]]
+                if "displayPoints" in v:v["displayPoints"]=[[a-x0,b-y0] for a,b in v["displayPoints"]]
             for region in rooms:
                 if "labelPosition" in region:region["labelPosition"]=[region["labelPosition"][0]-x0,region["labelPosition"][1]-y0]
             markers=[[a-x0,b-y0,r] for a,b,r in markers]
@@ -1104,9 +1270,9 @@ def analyse(path,roi=None,quad=None):
             w,h=x1-x0,y1-y0
         else:excluded_final=excluded
     else:excluded_final=excluded
-    corridors=[{"points":e["points"],"confidence":e["confidence"],"evidence":e["evidence"]} for e in edges]
+    corridors=[{"id":e["id"],"points":e["points"],"confidence":e["confidence"],"evidence":e["evidence"]} for e in edges]
     quality={"issues":quality_issues,"resubmitRequired":bool(resubmit),"resubmitReasons":resubmit,"rectification":{"manual-perspective":"MANUAL_PERSPECTIVE","manual-roi":"CROP_ONLY","evacuation-header-crop":"CROP_ONLY","whole-image":"WHOLE_IMAGE"}[method],"graphComponents":components,"wallCandidateCount":len(walls),"detailLaplacianVariance":round(sharp,2),"potentialConflictEdgeIds":potential_crossings,"strongMonochromeGeometry":strong_plain,"adjacentRoomCount":adjacent_rooms,"graphFreeSpaceSupport":round(graph_ink_support,4)}
-    result={"schemaVersion":VERSION,"status":status,"quality":quality,"identityHints":[] ,"source":{"sha256":sha,"width":ow,"height":oh,"transform":H.tolist(),"method":method,"excludedLegendRects":excluded_final,"legendMaskDetected":bool(excluded),"annotationMasks":markers},"plan":{"width":w,"height":h,"coordinateSpace":"FLOOR_IMAGE","walls":walls,"corridors":corridors,"doors":doors,"regions":rooms},"nodes":nodes,"edges":edges,"gapCandidates":gaps,"accessCandidates":access_candidates,"warnings":warnings,"metrics":{"components":components,"elapsedMs":round((time.monotonic()-start)*1000,1),"routeMaskPixels":int(np.count_nonzero(mask)),"wallStrokeCount":len(walls),"routeMethod":evidence,"wallCleanup":wall_cleanup,"roomCandidateCount":len(rooms),"doorCandidateCount":len(doors),"roomAccessCandidateCount":len(access_candidates),"roomLabelOcr":ocr}}
+    result={"schemaVersion":VERSION,"status":status,"quality":quality,"identityHints":[] ,"source":{"sha256":sha,"width":ow,"height":oh,"transform":H.tolist(),"method":method,"excludedLegendRects":excluded_final,"legendMaskDetected":bool(excluded),"annotationMasks":markers},"plan":{"width":w,"height":h,"coordinateSpace":"FLOOR_IMAGE","walls":walls,"corridors":corridors,"corridorRegions":corridor_regions,"doors":doors,"regions":rooms},"nodes":nodes,"edges":edges,"gapCandidates":gaps,"accessCandidates":access_candidates,"warnings":warnings,"metrics":{"components":components,"elapsedMs":round((time.monotonic()-start)*1000,1),"routeMaskPixels":int(np.count_nonzero(mask)),"wallStrokeCount":len(walls),"routeMethod":evidence,"wallCleanup":wall_cleanup,"roomCandidateCount":len(rooms),"doorCandidateCount":len(doors),"roomAccessCandidateCount":len(access_candidates),"roomLabelOcr":ocr}}
     result["svg"]=vector_svg(result)
     return result
 

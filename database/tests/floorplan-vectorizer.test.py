@@ -94,6 +94,43 @@ class VectorizerTests(unittest.TestCase):
         self.assertEqual(d["metrics"]["components"],1)
         self.assertFalse(d["quality"]["resubmitRequired"])
 
+    def test_room_doors_and_exact_access_proposals(self):
+        im=self.corridor()
+        cv2.line(im,(130,300),(770,300),(0,0,220),7)
+        for x in (180,410,690):
+            for y in (270,330):cv2.line(im,(x,y),(x+12,y),(255,255,255),7)
+        d=self.run_plan(im)
+        self.assertEqual(d["status"],"REVIEW_REQUIRED")
+        self.assertEqual(len(d["plan"]["regions"]),6)
+        self.assertGreaterEqual(len(d["plan"]["doors"]),6)
+        self.assertGreaterEqual(len(d["accessCandidates"]),6)
+        self.assertGreater(len(d["plan"]["corridorRegions"]),0)
+        self.assertTrue(all(v["reviewOnly"] for v in d["accessCandidates"]))
+        for r in d["plan"]["regions"]:
+            if "displayPoints" in r:
+                self.assertLessEqual(r["displayEvidence"]["areaChangeFraction"],.035)
+                self.assertTrue(r["displayEvidence"]["drawingOnly"])
+
+    def test_unresolved_room_geometry_holds(self):
+        im=self.corridor()
+        cv2.line(im,(130,300),(770,300),(0,0,220),7)
+        for x in (180,410,690):
+            for y in (270,330):cv2.line(im,(x,y),(x+20,y),(255,255,255),7)
+        d=self.run_plan(im)
+        self.assertEqual(d["status"],"HOLD")
+        self.assertIn("ROOM_GEOMETRY_INCOMPLETE",{v["code"] for v in d["quality"]["resubmitReasons"]})
+
+    def test_local_printed_room_label_recovery(self):
+        import shutil
+        if not shutil.which("tesseract"):self.skipTest("local OCR unavailable")
+        im=self.corridor();cv2.line(im,(130,300),(770,300),(0,0,220),7)
+        labels=("P201","P202","P204","P205","P206","P207")
+        for (x,y),token in zip([(150,200),(365,200),(650,200),(150,420),(365,420),(650,420)],labels):
+            cv2.putText(im,token,(x,y),cv2.FONT_HERSHEY_SIMPLEX,.43,(0,0,0),1,cv2.LINE_AA)
+        d=self.run_plan(im)
+        actual={r.get("label") for r in d["plan"]["regions"]}
+        self.assertTrue(set(labels).issubset(actual),actual)
+
     def test_blank(self):
         d=self.run_plan(np.full((600,900,3),255,np.uint8))
         self.assertEqual(d["status"],"HOLD")
