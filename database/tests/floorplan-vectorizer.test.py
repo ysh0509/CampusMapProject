@@ -143,6 +143,20 @@ class VectorizerTests(unittest.TestCase):
         self.assertEqual(q["conflicts"],1)
         self.assertNotIn("label",room["item"])
 
+    def test_facility_pictograms_are_review_only(self):
+        im=self.corridor();cv2.line(im,(130,300),(770,300),(0,0,220),7)
+        cv2.rectangle(im,(90,283),(106,299),(60,140,50),-1)
+        cv2.rectangle(im,(95,286),(99,296),(255,255,255),-1)
+        cv2.rectangle(im,(785,343),(805,363),(180,85,35),-1)
+        cv2.rectangle(im,(792,347),(795,359),(255,255,255),-1)
+        cv2.rectangle(im,(580,390),(587,406),(180,85,35),-1)
+        cv2.rectangle(im,(615,390),(622,406),(130,45,160),-1)
+        d=self.run_plan(im)
+        symbols=d["plan"]["facilities"]
+        self.assertEqual(sorted(v["kind"] for v in symbols),["ELEVATOR","EXIT","RESTROOM","RESTROOM"])
+        self.assertTrue(all(v["reviewOnly"] for v in symbols))
+        self.assertFalse(any(n["kind"] in ("ELEVATOR","EXIT","STAIR") for n in d["nodes"]))
+
     def test_blank(self):
         d=self.run_plan(np.full((600,900,3),255,np.uint8))
         self.assertEqual(d["status"],"HOLD")

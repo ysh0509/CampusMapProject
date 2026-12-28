@@ -56,6 +56,24 @@ try{
   assert.deepEqual(rooms.filter(v=>v.candidate_label).map(v=>v.candidate_label).sort(),['P501','P502','P503','P504','P505','P506']);
   mark('selected vector PDF page, source hashes and six native room labels, no public source');
  }
+ if(process.env.CAMPUS_FACILITY_PLAN_FILE){
+  const building=data.buildings.find(v=>v.id!==b.id);
+  const floor=(await call(api,{action:'create_floor',buildingId:building.id,floorKey:'FACILITY',label:'SYNTHETIC FACILITY'})).j;
+  const r=(await call(api,{action:'upload_and_analyze',floorId:floor.id,base64:(await readFile(process.env.CAMPUS_FACILITY_PLAN_FILE)).toString('base64')})).j;
+  assert.equal(r.analysis.status,'REVIEW_REQUIRED');const id=r.analysis.id;
+  assert.ok(r.analysis.quality.metrics.facilityCandidateCount>=4);
+  const state=(await call(api)).j;const symbols=state.facilities.filter(v=>v.reconstruction_id===id);assert.deepEqual(symbols.map(v=>v.kind).sort(),['ELEVATOR','EXIT','RESTROOM','RESTROOM']);
+  const exit=symbols.find(v=>v.kind==='EXIT');
+  const params={action:'review_facility',reconstructionId:id,featureOrdinal:exit.ordinal,decision:'APPROVED',facilityType:'EXIT',label:'SYNTHETIC VERIFIED EXIT'};
+  await call(api,params,409);
+  await call(api,{action:'review_redraw',reconstructionId:id,decision:'APPROVED'});
+  const image=await(await fetch(root+`/api/campus/floor-redraw/${id}`)).text();assert.doesNotMatch(image,/비상구 표식|SYNTHETIC VERIFIED EXIT/);
+  await call(api,params);
+  const newImage=await(await fetch(root+`/api/campus/floor-redraw/${id}`)).text();assert.match(newImage,/SYNTHETIC VERIFIED EXIT/);assert.doesNotMatch(newImage,/승강기 표식/);
+  await call(api,{...params,decision:'REJECTED'});
+  const rejected=await(await fetch(root+`/api/campus/floor-redraw/${id}`)).text();assert.doesNotMatch(rejected,/SYNTHETIC VERIFIED EXIT/);
+  mark('facility pictograms review independently, public SVG hides unapproved and rejected symbols');
+ }
  // User-provided photo paths may be passed privately. Test additional supplied examples without publishing.
  const files=(process.env.CAMPUS_PRIVATE_PLAN_FILES||'').split('|').filter(Boolean);const outcomes=[];for(let i=0;i<files.length;i++){const b=data.buildings[i+1];const f=(await call(api,{action:'create_floor',buildingId:b.id,floorKey:'QA'+i,label:'PRIVATE QUALITY TEST'})).j;const r=(await call(api,{action:'upload_and_analyze',floorId:f.id,base64:(await readFile(files[i])).toString('base64')})).j;outcomes.push({status:r.analysis.status,nodes:r.analysis.nodeCount??0,edges:r.analysis.edgeCount??0,resubmitReasons:r.analysis.quality?.resubmitReasons?.map(v=>v.code??String(v))||[]});assert.equal(r.analysis.status,'HOLD');assert.equal(r.analysis.generatedCandidates,0);if(r.analysis.id)await call(api,{action:'review_redraw',reconstructionId:r.analysis.id,decision:'APPROVED'},409);}
  if(files.length)mark('all supplied photo quality holds preserve analysis only');

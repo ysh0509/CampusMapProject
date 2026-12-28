@@ -8,7 +8,7 @@ with plans as (
   select distinct on (p.floor_id) p.floor_id,p.id,coalesce(r.width,p.pixel_width) pixel_width,coalesce(r.height,p.pixel_height) pixel_height,r.id as reconstruction_id
   from campus_flow.floor_plans p left join campus_geo.floor_reconstructions r on r.source_plan_id=p.id and r.is_active and r.status='APPROVED' where p.is_current order by p.floor_id,p.version desc
 ), nodes as (
-  select n.id,coalesce((select string_agg(rv.label,' / ' order by rv.label) from campus_geo.current_room_reviews rv where rv.door_node_id=n.id),n.name) as name,n.name as base_name,n.scope::text, n.kind::text, n.building_id, n.floor_id,
+  select n.id,coalesce((select string_agg(rv.label,' / ' order by rv.label) from campus_geo.current_room_reviews rv where rv.door_node_id=n.id),(select string_agg(fv.label,' / ' order by fv.label) from campus_geo.current_facility_reviews fv where fv.node_id=n.id),n.name) as name,n.name as base_name,n.scope::text, n.kind::text, n.building_id, n.floor_id,
          n.coordinate_space::text, n.elevation_m,
          case when n.scope = 'OUTDOOR' then st_x(n.position)
               when n.coordinate_space = 'FLOOR_IMAGE' and p.pixel_width > 0

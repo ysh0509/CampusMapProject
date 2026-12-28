@@ -978,6 +978,85 @@ def ocr_room_labels(frame,labels,room_pairs):
         matched+=1
     return {"available":True,"tested":len(tiles),"matched":matched,"complete":True}
 
+def facility_symbol_candidates(frame,valid,annotation,route,edges):
+    """Colour and shape evidence from printed pictograms only. Semantic type
+    and real-world accessibility remain explicit review decisions."""
+    h,w=frame.shape[:2];hsv=cv2.cvtColor(frame,cv2.COLOR_BGR2HSV);hh,ss,vv=cv2.split(hsv)
+    blue,green,red=frame.astype(np.int16).transpose(2,0,1)
+    allowed=(valid>0)&(annotation==0)
+    masks=[
+      ("green",((hh>=27)&(hh<=95)&(ss>=17)&(vv>=40)&(green-red>=6)&(green-blue>=2))),
+      ("blue",((hh>=88)&(hh<=135)&(ss>=22)&(vv>=40)&(blue-red>=9))),
+      ("magenta",((hh>=135)&(hh<=179)&(ss>=24)&(vv>=40)&(red-green>=8)&(blue-green>=4)&(route==0)))]
+    output=[]
+    for color,raw in masks:
+        raw=(raw&allowed).astype(np.uint8)
+        kernel=9 if color=="green" else 3
+        mask=cv2.morphologyEx(raw,cv2.MORPH_CLOSE,np.ones((kernel,kernel),np.uint8))
+        _,_,stats,_=cv2.connectedComponentsWithStats(mask,8)
+        for x,y,ww,tt,area in stats[1:]:
+            x,y,ww,tt,area=map(int,(x,y,ww,tt,area))
+            if max(ww,tt)>max(25,w*.034) or min(ww,tt)<max(5,w*.003) or area<max(45,w*.055):continue
+            aspect=ww/max(1,tt);fill=np.count_nonzero(raw[y:y+tt,x:x+ww])/(ww*tt)
+            if color=="green":
+                if not .55<=aspect<=1.65 or fill<.20:continue
+                kind="EXIT";label="비상구 표식"
+            elif color=="blue":
+                if .75<=aspect<=1.4 and fill>=.56:
+                    kind="ELEVATOR";label="승강기 표식"
+                elif .32<=aspect<=.78 and fill>=.43 and area>=max(70,w*.075):
+                    kind="RESTROOM";label="남성 화장실 표식"
+                else:continue
+            else:
+                if not .28<=aspect<=.85 or fill<.40 or area<max(55,w*.065):continue
+                kind="RESTROOM";label="여성 화장실 표식"
+            center=[x+ww/2,y+tt/2]
+            output.append({"id":f"facility-{len(output)+1}","kind":kind,"points":[center],"symbolBox":[x,y,ww,tt],"label":label,"confidence":.54 if kind=="EXIT" else .48,"evidence":[f"compact-{color}-pictogram","observed-coloured-print","review-only-semantic-hypothesis"],"reviewOnly":True})
+            if len(output)>=80:return output
+    return output
+
+
+def stair_symbol_candidates(walls,facilities,shape):
+    """Repeated parallel tread strokes near a printed exit are stair-like
+    candidates only, distinct from elevator/exit review and cross-floor links."""
+    h,w=shape;segments=[];grid={};cell=max(20,w*.065)
+    exits=[f["points"][0] for f in facilities if f["kind"]=="EXIT"]
+    if not exits:return []
+    for a in walls:
+        p,q=np.asarray(a["points"],float);delta=q-p;L=float(np.linalg.norm(delta))
+        if not max(9,w*.006)<L<max(35,w*.06):continue
+        t=delta/L
+        if t[0]<0 or (abs(t[0])<1e-6 and t[1]<0):t=-t
+        mid=(p+q)/2;idx=len(segments);segments.append((p,q,mid,t,L));grid.setdefault((int(mid[0]//cell),int(mid[1]//cell)),[]).append(idx)
+    parent=list(range(len(segments)))
+    def root(i):
+        while parent[i]!=i:parent[i]=parent[parent[i]];i=parent[i]
+        return i
+    for i,(_,_,a,t,L) in enumerate(segments):
+        gx,gy=int(a[0]//cell),int(a[1]//cell);nor=np.array([-t[1],t[0]])
+        for x in range(gx-1,gx+2):
+            for y in range(gy-1,gy+2):
+                for j in grid.get((x,y),()):
+                    if j>=i:continue
+                    _,_,b,s,M=segments[j];d=b-a
+                    if abs(np.dot(t,s))<.98 or not .55<=L/M<=1.85:continue
+                    along=abs(np.dot(d,t));across=abs(np.dot(d,nor))
+                    if along<min(L,M)*.38 and max(2,w*.0015)<across<max(8,w*.009):parent[root(i)]=root(j)
+    groups={}
+    for i in range(len(segments)):groups.setdefault(root(i),[]).append(i)
+    output=[]
+    for group in groups.values():
+        if len(group)<7:continue
+        pts=np.vstack([np.array(segments[i][:2]) for i in group]);x,y,ww,hh=cv2.boundingRect(pts.astype("float32"))
+        if min(ww,hh)<8 or max(ww,hh)>w*.13 or not .24<=ww/hh<=4.1:continue
+        center=[x+ww/2,y+hh/2]
+        if min(math.dist(center,q) for q in exits)>w*.19:continue
+        if any(f["kind"]!="EXIT" and math.dist(center,f["points"][0])<max(ww,hh)*.65 for f in facilities):continue
+        output.append({"id":f"stairs-{len(output)+1}","kind":"STAIR","points":[center],"symbolBox":[x,y,ww,hh],"label":"계단 표식","confidence":.42,"evidence":["repeated-parallel-observed-tread-strokes","near-printed-exit","review-only-semantic-hypothesis"],"reviewOnly":True})
+        if len(output)>=30:break
+    return output
+
+
 def attach_pdf_native_labels(room_pairs,tokens,transform):
     """Match original PDF text boxes to exactly one observed bounded space.
     Token names are extracted by the local PDF renderer, not generated;
@@ -1159,6 +1238,10 @@ def vector_svg(result):
     for v in p["regions"]:
         if not v.get("label") or not v.get("labelPosition"):continue
         x,y=v["labelPosition"];lines.append(f'<text x="{int(x)}" y="{int(y)}">{escape(v["label"])}?</text>')
+    lines.append('</g><g font-family="sans-serif" text-anchor="middle" font-size="10">')
+    for v in p.get("facilities",[]):
+        x,y=v["points"][0];color={"EXIT":"#16a34a","ELEVATOR":"#2563eb","STAIR":"#7c3aed","RESTROOM":"#0f766e"}.get(v["kind"],"#64748b")
+        lines.append(f'<circle cx="{x}" cy="{y}" r="5" fill="{color}"><title>{escape(v.get("label",v["kind"]))}?</title></circle>')
     lines.append('</g></svg>')
     return "\n".join(lines)
 
@@ -1244,6 +1327,8 @@ def analyse(path,roi=None,quad=None,source_tokens=None):
     corridor_regions.extend(observed_corridor_ribbons(edges,dark,rooms))
     walls=classify_supplemental_walls(walls,rooms,dark.shape)
     access_candidates=room_access_hypotheses(doors,rooms,edges,dark)
+    facilities=facility_symbol_candidates(frame,valid,annotation,mask,edges)
+    facilities.extend(stair_symbol_candidates(walls,facilities,dark.shape))
     components=component_count(nodes,edges)
     potential_crossings=crossing_candidates(dark,edges) if evidence=="red-route-marking" else []
     gaps=marker_gap_candidates(nodes,edges,markers) if evidence=="red-route-marking" else []
@@ -1280,18 +1365,19 @@ def analyse(path,roi=None,quad=None,source_tokens=None):
     # extracted geometry, not the removed legend. Preserve the full coordinate
     # transform and update *all* numeric geometry in lockstep.
     if method=="evacuation-header-crop" and walls and edges:
-        all_points=[pt for v in walls+edges+gaps+rooms+doors+access_candidates+corridor_regions for pt in v["points"]]
+        all_points=[pt for v in walls+edges+gaps+rooms+doors+access_candidates+corridor_regions+facilities for pt in v["points"]]
         margin=max(12,round(max(w,h)*.015))
-        x0=max(0,min(pt[0] for pt in all_points)-margin)
-        y0=max(0,min(pt[1] for pt in all_points)-margin)
-        x1=min(w,max(pt[0] for pt in all_points)+margin+1)
-        y1=min(h,max(pt[1] for pt in all_points)+margin+1)
+        x0=max(0,math.floor(min(pt[0] for pt in all_points))-margin)
+        y0=max(0,math.floor(min(pt[1] for pt in all_points))-margin)
+        x1=min(w,math.ceil(max(pt[0] for pt in all_points))+margin+1)
+        y1=min(h,math.ceil(max(pt[1] for pt in all_points))+margin+1)
         if x1-x0>=64 and y1-y0>=64:
             H=np.array([[1,0,-x0],[0,1,-y0],[0,0,1]],np.float64)@H
             for n in nodes:n["point"]=[n["point"][0]-x0,n["point"][1]-y0]
-            for v in walls+edges+gaps+rooms+doors+access_candidates+corridor_regions:
+            for v in walls+edges+gaps+rooms+doors+access_candidates+corridor_regions+facilities:
                 v["points"]=[[a-x0,b-y0] for a,b in v["points"]]
                 if "displayPoints" in v:v["displayPoints"]=[[a-x0,b-y0] for a,b in v["displayPoints"]]
+                if "symbolBox" in v:v["symbolBox"]=[v["symbolBox"][0]-x0,v["symbolBox"][1]-y0,*v["symbolBox"][2:]]
             for region in rooms:
                 if "labelPosition" in region:region["labelPosition"]=[region["labelPosition"][0]-x0,region["labelPosition"][1]-y0]
             markers=[[a-x0,b-y0,r] for a,b,r in markers]
@@ -1307,7 +1393,7 @@ def analyse(path,roi=None,quad=None,source_tokens=None):
     else:excluded_final=excluded
     corridors=[{"id":e["id"],"points":e["points"],"confidence":e["confidence"],"evidence":e["evidence"]} for e in edges]
     quality={"issues":quality_issues,"resubmitRequired":bool(resubmit),"resubmitReasons":resubmit,"rectification":{"manual-perspective":"MANUAL_PERSPECTIVE","manual-roi":"CROP_ONLY","evacuation-header-crop":"CROP_ONLY","whole-image":"WHOLE_IMAGE"}[method],"graphComponents":components,"wallCandidateCount":len(walls),"detailLaplacianVariance":round(sharp,2),"potentialConflictEdgeIds":potential_crossings,"strongMonochromeGeometry":strong_plain,"adjacentRoomCount":adjacent_rooms,"graphFreeSpaceSupport":round(graph_ink_support,4)}
-    result={"schemaVersion":VERSION,"status":status,"quality":quality,"identityHints":[] ,"source":{"sha256":sha,"width":ow,"height":oh,"transform":H.tolist(),"method":method,"excludedLegendRects":excluded_final,"legendMaskDetected":bool(excluded),"annotationMasks":markers},"plan":{"width":w,"height":h,"coordinateSpace":"FLOOR_IMAGE","walls":walls,"corridors":corridors,"corridorRegions":corridor_regions,"doors":doors,"regions":rooms},"nodes":nodes,"edges":edges,"gapCandidates":gaps,"accessCandidates":access_candidates,"warnings":warnings,"metrics":{"components":components,"elapsedMs":round((time.monotonic()-start)*1000,1),"routeMaskPixels":int(np.count_nonzero(mask)),"wallStrokeCount":len(walls),"routeMethod":evidence,"wallCleanup":wall_cleanup,"roomCandidateCount":len(rooms),"doorCandidateCount":len(doors),"roomAccessCandidateCount":len(access_candidates),"roomLabelOcr":ocr,"nativePdfText":native_text}}
+    result={"schemaVersion":VERSION,"status":status,"quality":quality,"identityHints":[] ,"source":{"sha256":sha,"width":ow,"height":oh,"transform":H.tolist(),"method":method,"excludedLegendRects":excluded_final,"legendMaskDetected":bool(excluded),"annotationMasks":markers},"plan":{"width":w,"height":h,"coordinateSpace":"FLOOR_IMAGE","walls":walls,"corridors":corridors,"corridorRegions":corridor_regions,"doors":doors,"regions":rooms,"facilities":facilities},"nodes":nodes,"edges":edges,"gapCandidates":gaps,"accessCandidates":access_candidates,"warnings":warnings,"metrics":{"components":components,"elapsedMs":round((time.monotonic()-start)*1000,1),"routeMaskPixels":int(np.count_nonzero(mask)),"wallStrokeCount":len(walls),"routeMethod":evidence,"wallCleanup":wall_cleanup,"roomCandidateCount":len(rooms),"doorCandidateCount":len(doors),"roomAccessCandidateCount":len(access_candidates),"roomLabelOcr":ocr,"nativePdfText":native_text,"facilityCandidateCount":len(facilities)}}
     result["svg"]=vector_svg(result)
     return result
 
