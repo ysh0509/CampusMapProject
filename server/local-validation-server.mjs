@@ -276,7 +276,7 @@ async function startOutdoorNodeCandidateJob(body){
   await client.query(`update campus_flow.processing_jobs set status='FAILED',started_at=coalesce(started_at,created_at),completed_at=now(),error_code='INTERRUPTED_OWNER_LOST',error_message='Prior process connection was lost; staged input preserved.' where job_type='OUTDOOR_NODE_CANDIDATE_GENERATION' and status in ('QUEUED','RUNNING')`);
   await ensurePhase4Generators(client);
   const job=await client.query(`insert into campus_flow.processing_jobs(job_type,status,generator_version_id,input_version,input_payload,output_summary) values('OUTDOOR_NODE_CANDIDATE_GENERATION','QUEUED',$1,$2,$3::jsonb,'{"progress":0}'::jsonb) returning id`,[PHASE4_GENERATORS.node.id,PHASE4_GENERATORS.node.version,JSON.stringify({pathCount:paths.length,coordinateCount:paths.reduce((sum,path)=>sum+path.coordinates.length,0),options:body.options||{}})]);
-  const jobId=job.rows[0].id;await stagePathOrigins(client,jobId,paths);await client.query('commit');open=false;
+  const jobId=job.rows[0].id;const campus=(await client.query("select id from campus_flow.campuses where code='DGU-SEOUL'")).rows[0];if(!campus)throw new Error('DGU-SEOUL 로컬 기준 데이터가 없습니다.');await stagePathOrigins(client,jobId,paths,campus.id);await client.query('commit');open=false;
   setOutdoorNodeJobProgress(jobId,{status:'QUEUED',progress:0,stage:'QUEUED',message:'작업 대기 중'});handedOff=true;setImmediate(()=>runOutdoorNodeCandidateJob(jobId,paths,body.options||{},client));return {jobId,state:'QUEUED',progress:0};
  }catch(e){if(open)await client.query('rollback').catch(()=>{});throw e;}
  finally{if(!handedOff){if(locked)await client.query(`select pg_advisory_unlock(hashtext($1))`,[NODE_JOB_LOCK]).catch(()=>{});client.release();}}
