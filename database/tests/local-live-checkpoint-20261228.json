@@ -166,5 +166,16 @@
     "secondRunSameManifest": true,
     "publishedRows": 0
   },
-  "originalSqlIntegration": "PASS unchanged 23-domain-table original test; map revision registry moved to campus_ops rather than weakening the original count"
+  "originalSqlIntegration": "PASS unchanged 23-domain-table original test; map revision registry moved to campus_ops rather than weakening the original count",
+  "extraBrowser": {
+    "mobileRoute": true,
+    "integratedIndoorRoute": true,
+    "outdoorCandidateConsole": true,
+    "pageErrors": [],
+    "externalOSMStubbed": true
+  },
+  "npmTests": {
+    "pass": 53,
+    "fail": 0
+  }
 }
