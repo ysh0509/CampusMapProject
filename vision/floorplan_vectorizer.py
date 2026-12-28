@@ -978,6 +978,39 @@ def ocr_room_labels(frame,labels,room_pairs):
         matched+=1
     return {"available":True,"tested":len(tiles),"matched":matched,"complete":True}
 
+def attach_pdf_native_labels(room_pairs,tokens,transform):
+    """Match original PDF text boxes to exactly one observed bounded space.
+    Token names are extracted by the local PDF renderer, not generated;
+    conflicting OCR or multiple room labels are withheld for review.
+    """
+    import re
+    found={};conflicts=0;matched=0
+    if not isinstance(tokens,list):return {"tested":0,"matched":0,"conflicts":0}
+    for token in tokens[:256]:
+        if not isinstance(token,dict) or token.get("evidence")!="LOCAL_PDF_NATIVE_TEXT_BOX":continue
+        text=token.get("token");point=token.get("point")
+        if not isinstance(text,str) or not re.fullmatch(r"[A-Z]?[0-9]{2,4}(?:-[0-9]{1,2})?",text) or not isinstance(point,list) or len(point)!=2 or not all(isinstance(v,(int,float)) and math.isfinite(v) for v in point):continue
+        q=transform@np.array([*point,1.],np.float64)
+        if abs(q[2])<1e-9:continue
+        xy=(float(q[0]/q[2]),float(q[1]/q[2]))
+        hits=[rid for rid,rec in room_pairs if cv2.pointPolygonTest(np.asarray(rec["item"]["points"],np.float32),xy,True)>=1.5]
+        if len(hits)==1:found.setdefault(hits[0],{})[text]=[round(v,3) for v in xy]
+    for rid,rec in room_pairs:
+        choices=found.get(rid,{})
+        if not choices:continue
+        item=rec["item"]
+        if len(choices)!=1 or (item.get("label") and item["label"] not in choices):
+            item["labelConflict"]={"nativeTokens":sorted(choices),"ocrToken":item.get("label")}
+            for field in ("label","labelConfidence","labelPosition","labelEvidence"):item.pop(field,None)
+            conflicts+=1;continue
+        text,point=next(iter(choices.items()))
+        item["label"]=text;item["labelPosition"]=point
+        item["labelConfidence"]=.98
+        item["labelEvidence"]=["local-pdf-native-text-box","source-to-derived-coordinate-transform","unique-bounded-space-association"]
+        matched+=1
+    return {"tested":min(len(tokens),256),"matched":matched,"conflicts":conflicts}
+
+
 def crossing_candidates(dark,edges):
     """Potential contradictory dark stroke crossing: flag, never interpret as a verified wall."""
     if not edges:return []
@@ -1130,7 +1163,7 @@ def vector_svg(result):
     return "\n".join(lines)
 
 
-def analyse(path,roi=None,quad=None):
+def analyse(path,roi=None,quad=None,source_tokens=None):
     start=time.monotonic()
     cv2.setNumThreads(2)
     im,sha=read_image(Path(path))
@@ -1173,6 +1206,7 @@ def analyse(path,roi=None,quad=None):
                 continue
         room_pairs.append((f"sealed-{rid}",rec))
     ocr=ocr_room_labels(frame,labels,room_pairs)
+    native_text=attach_pdf_native_labels(room_pairs,source_tokens,H)
     rooms=[rec["item"] for rid,rec in room_pairs]
     corridor_regions=[{**rec["item"],"id":f"corridor-region-{i}","kind":"UNCONFIRMED_CORRIDOR","geometryType":"Polygon"} for i,rec in observed_corridors.items() if rec["routeOverlap"]>20 or (not np.any(mask) and rec["slender"]>=3)]
     for rid,rec in corridor_items.items():
@@ -1230,7 +1264,8 @@ def analyse(path,roi=None,quad=None):
     if not edges:issue("NO_ROUTE_EVIDENCE","지원되는 경로가 검출되지 않았습니다.","ERROR","복도와 벽선이 끊기지 않고 선명하게 보이는 전체 평면도를 다시 올려 주세요.")
     if not walls:issue("NO_WALL_EVIDENCE","지원되는 벽선이 검출되지 않았습니다.","ERROR","벽선과 방 경계가 선명한 고해상도 평면도를 다시 올려 주세요.")
     if not rooms and len(walls)>=20:issue("ROOM_GEOMETRY_INCOMPLETE","여러 벽선이 검출되었으나 닫힌 공간 윤곽을 복원하지 못했습니다.","ERROR","벽과 문 개구부, 호실 경계가 선명한 도면을 다시 제공하거나 공간 후보를 직접 보정하십시오.")
-    if rooms and ocr.get("matched",0)==0 and len(rooms)>=4 and method=="evacuation-header-crop":issue("ROOM_LABELS_UNREADABLE","공간 후보의 호실 번호를 판독할 수 없습니다.","ERROR","호실 번호가 선명한 정면 사진 또는 원본 PDF를 제공하십시오.")
+    if rooms and not any(r.get("label") for r in rooms) and len(rooms)>=4 and method=="evacuation-header-crop":issue("ROOM_LABELS_UNREADABLE","공간 후보의 호실 번호를 판독할 수 없습니다.","ERROR","호실 번호가 선명한 정면 사진 또는 원본 PDF를 제공하십시오.")
+    if native_text["conflicts"]:issue("ROOM_LABEL_CONFLICT","PDF 문자 데이터와 이미지 판독 또는 공간 내부 호실 표기가 상충합니다.","ERROR","상충 호실의 실제 명칭과 구분 경계를 확인하십시오.")
     if potential_crossings:issue("POTENTIAL_WALL_CROSSING","경로 후보와 교차하는 양쪽 어두운 선분이 있습니다. 벽인지 계단 표현인지 관리자가 확인해야 합니다.","ERROR","경로와 벽·문·계단의 관계를 확인할 수 있는 깨끗한 도면을 올리거나 재도면 후보를 수정해 주세요.")
     if gaps:issue("OCCLUDED_LINK_CANDIDATE","표식 양쪽의 관찰된 일직선 경로를 참고하여 별도 연결 후보를 생성했습니다. 검토 전 실제 엣지에 포함하지 않습니다.")
     if components>1:issue("DISCONNECTED_GRAPH","독립된 경로 성분 사이의 연결 근거가 부족합니다.","ERROR","현재 위치 표식·반사광·잘림으로 가려진 경로를 확인할 수 있는 다른 도면 또는 정면 사진을 올려 주세요.")
@@ -1272,7 +1307,7 @@ def analyse(path,roi=None,quad=None):
     else:excluded_final=excluded
     corridors=[{"id":e["id"],"points":e["points"],"confidence":e["confidence"],"evidence":e["evidence"]} for e in edges]
     quality={"issues":quality_issues,"resubmitRequired":bool(resubmit),"resubmitReasons":resubmit,"rectification":{"manual-perspective":"MANUAL_PERSPECTIVE","manual-roi":"CROP_ONLY","evacuation-header-crop":"CROP_ONLY","whole-image":"WHOLE_IMAGE"}[method],"graphComponents":components,"wallCandidateCount":len(walls),"detailLaplacianVariance":round(sharp,2),"potentialConflictEdgeIds":potential_crossings,"strongMonochromeGeometry":strong_plain,"adjacentRoomCount":adjacent_rooms,"graphFreeSpaceSupport":round(graph_ink_support,4)}
-    result={"schemaVersion":VERSION,"status":status,"quality":quality,"identityHints":[] ,"source":{"sha256":sha,"width":ow,"height":oh,"transform":H.tolist(),"method":method,"excludedLegendRects":excluded_final,"legendMaskDetected":bool(excluded),"annotationMasks":markers},"plan":{"width":w,"height":h,"coordinateSpace":"FLOOR_IMAGE","walls":walls,"corridors":corridors,"corridorRegions":corridor_regions,"doors":doors,"regions":rooms},"nodes":nodes,"edges":edges,"gapCandidates":gaps,"accessCandidates":access_candidates,"warnings":warnings,"metrics":{"components":components,"elapsedMs":round((time.monotonic()-start)*1000,1),"routeMaskPixels":int(np.count_nonzero(mask)),"wallStrokeCount":len(walls),"routeMethod":evidence,"wallCleanup":wall_cleanup,"roomCandidateCount":len(rooms),"doorCandidateCount":len(doors),"roomAccessCandidateCount":len(access_candidates),"roomLabelOcr":ocr}}
+    result={"schemaVersion":VERSION,"status":status,"quality":quality,"identityHints":[] ,"source":{"sha256":sha,"width":ow,"height":oh,"transform":H.tolist(),"method":method,"excludedLegendRects":excluded_final,"legendMaskDetected":bool(excluded),"annotationMasks":markers},"plan":{"width":w,"height":h,"coordinateSpace":"FLOOR_IMAGE","walls":walls,"corridors":corridors,"corridorRegions":corridor_regions,"doors":doors,"regions":rooms},"nodes":nodes,"edges":edges,"gapCandidates":gaps,"accessCandidates":access_candidates,"warnings":warnings,"metrics":{"components":components,"elapsedMs":round((time.monotonic()-start)*1000,1),"routeMaskPixels":int(np.count_nonzero(mask)),"wallStrokeCount":len(walls),"routeMethod":evidence,"wallCleanup":wall_cleanup,"roomCandidateCount":len(rooms),"doorCandidateCount":len(doors),"roomAccessCandidateCount":len(access_candidates),"roomLabelOcr":ocr,"nativePdfText":native_text}}
     result["svg"]=vector_svg(result)
     return result
 
@@ -1282,6 +1317,7 @@ def main():
     p.add_argument("--input",required=True)
     p.add_argument("--output",required=True)
     p.add_argument("--svg")
+    p.add_argument("--text-tokens",help="Local extracted PDF native text token JSON; no external inquiry")
     group=p.add_mutually_exclusive_group()
     group.add_argument("--roi",help="x,y,width,height in source pixels")
     group.add_argument("--quad",help="TLx,TLy,TRx,TRy,BRx,BRy,BLx,BLy in source pixels")
@@ -1291,7 +1327,8 @@ def main():
         quad=tuple(map(float,a.quad.split(","))) if a.quad else None
         if roi is not None and len(roi)!=4:raise ValueError("INVALID_ROI")
         if quad is not None and len(quad)!=8:raise ValueError("INVALID_QUAD")
-        result=analyse(a.input,roi,quad)
+        tokens=json.loads(Path(a.text_tokens).read_text(encoding="utf-8")) if a.text_tokens else None
+        result=analyse(a.input,roi,quad,tokens)
         Path(a.output).write_text(json.dumps(result,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
         if a.svg:Path(a.svg).write_text(result["svg"],encoding="utf-8")
     except Exception as e:

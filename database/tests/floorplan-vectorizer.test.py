@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
-from vision.floorplan_vectorizer import analyse, VERSION
+from vision.floorplan_vectorizer import analyse, VERSION, attach_pdf_native_labels
 
 
 class VectorizerTests(unittest.TestCase):
@@ -130,6 +130,18 @@ class VectorizerTests(unittest.TestCase):
         d=self.run_plan(im)
         actual={r.get("label") for r in d["plan"]["regions"]}
         self.assertTrue(set(labels).issubset(actual),actual)
+
+    def test_pdf_text_association_and_conflict(self):
+        room={"item":{"points":[[20,20],[80,20],[80,80],[20,80],[20,20]]}}
+        tokens=[{"token":"P204","point":[15,15],"evidence":"LOCAL_PDF_NATIVE_TEXT_BOX"}]
+        transform=np.diag([2.,2.,1.])
+        q=attach_pdf_native_labels([("room",room)],tokens,transform)
+        self.assertEqual(q["matched"],1)
+        self.assertEqual(room["item"]["label"],"P204")
+        self.assertEqual(room["item"]["labelPosition"],[30.0,30.0])
+        q=attach_pdf_native_labels([("room",room)],[{"token":"P205","point":[15,15],"evidence":"LOCAL_PDF_NATIVE_TEXT_BOX"}],transform)
+        self.assertEqual(q["conflicts"],1)
+        self.assertNotIn("label",room["item"])
 
     def test_blank(self):
         d=self.run_plan(np.full((600,900,3),255,np.uint8))

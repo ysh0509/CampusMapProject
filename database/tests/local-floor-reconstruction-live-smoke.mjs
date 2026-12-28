@@ -6,11 +6,16 @@ const api='/api/local/indoor';async function call(uri,body,expected=200){const r
 try{
  cookie=(await call('/api/campus/auth/login',{email:'synthetic-admin@example.invalid',password:'synthetic-local-only-2026'})).cookie;const data=(await call(api)).j;assert.equal(data.floorCatalog.length,32);const b=data.buildings.find(v=>v.code==='DGU-SEOUL-B021');assert.ok(b);const f=(await call(api,{action:'create_floor',buildingId:b.id,floorKey:'3M',label:'SYNTHETIC 3M'})).j;assert.equal(f.floor_key,'3M');mark('official registry and manual non-integer floor key');
  const sourceBytes=await readFile(process.env.CAMPUS_AUTO_PLAN_PNG);const uploaded=(await call(api,{action:'upload_and_analyze',floorId:f.id,base64:sourceBytes.toString('base64')})).j;const {plan,analysis}=uploaded;assert.equal(analysis.status,'REVIEW_REQUIRED',JSON.stringify(analysis));assert.ok(analysis.nodeCount>=2&&analysis.edgeCount>=1);assert.ok(analysis.generatedCandidates>=3);mark('actual CV upload auto vector + graph candidates');
+ const display=(await pool.query(`select count(*) filter(where display_geometry is not null)::int as valid, count(*) filter(where display_geometry is not null and campus_geo.validated_display_geometry(geometry,display_geometry) is null)::int as invalid from campus_geo.floor_vector_features where reconstruction_id=$1`,[analysis.id])).rows[0];assert.ok(display.valid>=1);assert.equal(display.invalid,0);const far=(await pool.query(`select campus_geo.validated_display_geometry(st_geomfromtext('POLYGON((0 0,10 0,10 10,0 10,0 0))'),st_geomfromtext('POLYGON((100 100,110 100,110 110,100 110,100 100))')) is null as rejected`)).rows[0];assert.ok(far.rejected);
  const privateSvg=await fetch(root+`/api/local/indoor/redraw/${analysis.id}`,{headers:{Cookie:cookie}});const draft=await privateSvg.text();assert.equal(privateSvg.status,200);assert.match(draft,/<polyline/);assert.doesNotMatch(draft,/<image|data:image|<script/i);assert.equal((await fetch(root+`/api/campus/floor-redraw/${analysis.id}`)).status,404);assert.equal((await fetch(root+`/api/campus/floor-image/${plan.id}`)).status,404);mark('private redraw preview and no source/photo public exposure');
  const pending=(await call(api)).j.candidates.filter(c=>c.original_payload.reconstructionId===analysis.id);const nodes=pending.filter(c=>c.entity_kind==='NODE');const edges=pending.filter(c=>c.entity_kind==='EDGE');assert.equal(pending.length,analysis.generatedCandidates);await call(api,{action:'review',candidateId:nodes[0].id,decision:'APPROVED'},409);mark('candidate approval blocked until redraw approval');
  await call(api,{action:'review_redraw',reconstructionId:analysis.id,decision:'APPROVED'});await call(api,{action:'review_redraw',reconstructionId:analysis.id,decision:'APPROVED'},409);const image=await fetch(root+`/api/campus/floor-redraw/${analysis.id}`);assert.equal(image.status,200);assert.match(image.headers.get('Content-Type'),/image\/svg\+xml/);assert.doesNotMatch(await image.text(),/<image|data:image/i);mark('approved independently rendered SVG only');
  const rooms=(await call(api)).j.rooms.filter(r=>r.reconstruction_id===analysis.id);if(process.env.CAMPUS_EXPECT_ROOMS==='1'){assert.ok(rooms.length>=6);assert.match(draft,/<polygon/);assert.match(draft,/미확인 공간/);await call(api,{action:'review_room_label',reconstructionId:analysis.id,featureOrdinal:rooms[0].ordinal,decision:'APPROVED',label:'SYNTHETIC ROOM A'});const reviewed=await (await fetch(root+`/api/campus/floor-redraw/${analysis.id}`)).text();assert.match(reviewed,/SYNTHETIC ROOM A/);assert.doesNotMatch(reviewed,/미확인 공간/);mark('room polygon and independently reviewed public room label');}
  await call(api,{action:'review',candidateId:edges[0].id,decision:'APPROVED'},409);for(const n of nodes)await call(api,{action:'review',candidateId:n.id,decision:'APPROVED'});await call(api,{action:'review',candidateId:edges[0].id,decision:'APPROVED'},409);mark('automatic edge requires endpoints and approved physical scale');
+ if(process.env.CAMPUS_EXPECT_ACCESS==='1'){
+  const state=(await call(api)).j;const door=state.candidates.find(v=>v.original_payload.reconstructionId===analysis.id&&v.original_payload.kind==='ROOM_DOOR'&&v.promoted_node_id);
+  await call(api,{action:'review_room_label',reconstructionId:analysis.id,featureOrdinal:door.original_payload.roomFeatureOrdinal,decision:'APPROVED',label:'DISCONNECTED ROOM',doorNodeId:door.promoted_node_id},409);
+ }
  await call(api,{action:'approve_scale',planId:plan.id,a:[0,0],b:[analysis.quality.metrics?.routeMaskPixels?10:10,0],metres:1});for(const edge of edges)await call(api,{action:'review',candidateId:edge.id,decision:'APPROVED'});const snap=(await call('/api/campus/snapshot')).j;const floor=snap.tables.floors.find(v=>v.id===f.id);assert.equal(floor.map_image_url,`/api/campus/floor-redraw/${analysis.id}`);const published=snap.tables.indoor_nodes.filter(v=>v.floor_id===f.id);assert.equal(published.length,nodes.length);const graph=await loadGraph(snap);assert.ok(findPath(graph,'in_'+published[0].id,'in_'+published.at(-1).id)?.length>=2);mark('auto graph, explicit scale and vector floor publish together');
  if(process.env.CAMPUS_EXPECT_ACCESS==='1'){
   assert.ok(analysis.quality.accessGraph.accepted.length>=1);
@@ -18,6 +23,7 @@ try{
   const doorCands=state.candidates.filter(v=>v.original_payload.reconstructionId===analysis.id&&v.original_payload.kind==='ROOM_DOOR'&&v.promoted_node_id);
   assert.equal(doorCands.length,6);
   assert.equal(new Set(doorCands.map(v=>v.original_payload.roomFeatureOrdinal)).size,6);
+  await call(api,{action:'review_room_label',reconstructionId:analysis.id,featureOrdinal:doorCands[1].original_payload.roomFeatureOrdinal,decision:'APPROVED',label:'WRONG ROOM',doorNodeId:doorCands[0].promoted_node_id},409);
   for(let i=0;i<doorCands.length;i++){
    const doorCand=doorCands[i];const ordinal=doorCand.original_payload.roomFeatureOrdinal;
    assert.ok(Number.isInteger(ordinal));
@@ -32,6 +38,23 @@ try{
    assert.equal((await pool.query('select source_kind::text from campus_flow.routing_nodes where id=$1',[dest.id])).rows[0].source_kind,'FLOOR_PLAN');
   }
   mark('automatically split exact corridor and route to reviewed lecture-room door');
+ }
+ if(process.env.CAMPUS_PDF_PLAN_FILE){
+  const building=data.buildings.find(v=>v.id!==b.id);
+  const pdfFloor=(await call(api,{action:'create_floor',buildingId:building.id,floorKey:'PDF2',label:'SYNTHETIC PDF PAGE 2'})).j;
+  const pdfBytes=await readFile(process.env.CAMPUS_PDF_PLAN_FILE);
+  const base64=pdfBytes.toString('base64');
+  await call(api,{action:'upload_and_analyze',floorId:pdfFloor.id,base64,pageNumber:3},400);
+  const r=(await call(api,{action:'upload_and_analyze',floorId:pdfFloor.id,base64,pageNumber:2})).j;
+  assert.equal(r.plan.document.page,2);assert.equal(r.plan.document.pageCount,2);assert.equal(r.plan.document.textTokenCount,6);assert.equal(r.analysis.status,'REVIEW_REQUIRED');
+  assert.equal(r.analysis.quality.metrics.nativePdfText.matched,6);
+  const record=(await pool.query('select dp.*,d.private_object_key,d.page_count,p.checksum_sha256 from campus_geo.floor_plan_document_pages dp join campus_geo.floor_plan_documents d using(document_sha256) join campus_flow.floor_plans p on p.id=dp.plan_id where dp.plan_id=$1',[r.plan.id])).rows[0];
+  assert.equal(record.rendered_sha256,record.checksum_sha256);assert.equal(record.page_number,2);
+  assert.equal((await fetch(root+'/'+record.private_object_key)).status,404);
+  assert.equal((await fetch(root+`/api/campus/floor-image/${r.plan.id}`)).status,404);
+  const rooms=(await call(api)).j.rooms.filter(x=>x.reconstruction_id===r.analysis.id);
+  assert.deepEqual(rooms.filter(v=>v.candidate_label).map(v=>v.candidate_label).sort(),['P501','P502','P503','P504','P505','P506']);
+  mark('selected vector PDF page, source hashes and six native room labels, no public source');
  }
  // User-provided photo paths may be passed privately. Test additional supplied examples without publishing.
  const files=(process.env.CAMPUS_PRIVATE_PLAN_FILES||'').split('|').filter(Boolean);const outcomes=[];for(let i=0;i<files.length;i++){const b=data.buildings[i+1];const f=(await call(api,{action:'create_floor',buildingId:b.id,floorKey:'QA'+i,label:'PRIVATE QUALITY TEST'})).j;const r=(await call(api,{action:'upload_and_analyze',floorId:f.id,base64:(await readFile(files[i])).toString('base64')})).j;outcomes.push({status:r.analysis.status,nodes:r.analysis.nodeCount??0,edges:r.analysis.edgeCount??0,resubmitReasons:r.analysis.quality?.resubmitReasons?.map(v=>v.code??String(v))||[]});assert.equal(r.analysis.status,'HOLD');assert.equal(r.analysis.generatedCandidates,0);if(r.analysis.id)await call(api,{action:'review_redraw',reconstructionId:r.analysis.id,decision:'APPROVED'},409);}
