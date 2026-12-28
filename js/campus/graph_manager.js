@@ -1,5 +1,6 @@
 /** Build the common directed graph from an approved campus snapshot. */
 import { loadCampusSnapshot } from './local-data.js';
+import {expandWalkableAreas} from './walkable-areas.js';
 
 function pathLength(pathPoints) {
   if (!pathPoints?.length) return null;
@@ -19,6 +20,7 @@ function physicalEdgeId(edge) {
 }
 
 export function buildRoutingGraph(tables, {indoorOnly=false,snapshotRevision=null}={}) {
+  tables=expandWalkableAreas(tables);
   const nodeMap = new Map(), graph = new Map(), edgeMap = new Map(), arcMap = new Map();
   // Store arrays only for ambiguous pairs; the adjacency/arcMap already
   // describe unique pairs without another array allocation.
@@ -29,8 +31,8 @@ export function buildRoutingGraph(tables, {indoorOnly=false,snapshotRevision=nul
     const id=(indoor?'in_':'out_')+n.id;
     if (nodeMap.has(id)) throw new Error('Duplicate routing node identity');
     nodeMap.set(id,indoor
-      ? {id,raw_id:n.id,name:n.name,type:'indoor',x:Number(n.x),y:Number(n.y),building_id:n.building_id,floor_id:n.floor_id,coordinate_space:n.coordinate_space,coordinate_unit:n.coordinate_unit}
-      : {id,raw_id:n.id,name:n.name,type:'outdoor',lat:Number(n.lat),lng:Number(n.lng),elevation:n.elevation??0});
+      ? {id,raw_id:n.id,name:n.name,type:'indoor',x:Number(n.x),y:Number(n.y),building_id:n.building_id,floor_id:n.floor_id,coordinate_space:n.coordinate_space,coordinate_unit:n.coordinate_unit,virtual:n.virtual===true}
+      : {id,raw_id:n.id,name:n.name,type:'outdoor',lat:Number(n.lat),lng:Number(n.lng),elevation:n.elevation??null});
   }
   if (!indoorOnly) for(const n of tables.outdoor_nodes||[]) addNode(n,false);
   for(const n of tables.indoor_nodes||[]) addNode(n,true);
@@ -67,11 +69,11 @@ export function buildRoutingGraph(tables, {indoorOnly=false,snapshotRevision=nul
       distance:rawDistance!=null?Number(rawDistance):(pathLength(e.path_points)??1),
       congestion:e.congestion??null,restriction_penalty:e.restriction_penalty??0,
       direction,path_points:type==='transfer'?null:(e.path_points??null),
-      elevation_diff:e.elevation_diff??((typeof fromNode.elevation==='number'&&typeof toNode.elevation==='number')?toNode.elevation-fromNode.elevation:0),
+      elevation_diff:e.elevation_diff??((typeof fromNode.elevation==='number'&&typeof toNode.elevation==='number')?toNode.elevation-fromNode.elevation:null),slope_ratio:e.slope_ratio??null,
       accessible:e.accessible
     };
     addArc(edge);
-    if(bidirectional||direction==='bidirectional')addArc({...edge,arcId:edgeId+':R',from:to,to:from,elevation_diff:-(edge.elevation_diff||0),path_points:edge.path_points?edge.path_points.slice().reverse():null});
+    if(bidirectional||direction==='bidirectional')addArc({...edge,arcId:edgeId+':R',from:to,to:from,elevation_diff:edge.elevation_diff==null?null:-edge.elevation_diff,slope_ratio:edge.slope_ratio==null?null:-Number(edge.slope_ratio),path_points:edge.path_points?edge.path_points.slice().reverse():null});
   }
   if(!indoorOnly)for(const e of tables.outdoor_edges||[])addEdge(e,'outdoor');
   for(const e of tables.indoor_edges||[])addEdge(e,'indoor');
@@ -104,7 +106,7 @@ export function makeRoutingWorkerGraph(graphObj) {
   for(const [from,neighbors] of graphObj.graph){
     graph.set(from,neighbors.map(({to,edge})=>({to,edge:{
       arcId:edge.arcId,from:edge.from,to:edge.to,
-      distance:edge.distance,elevation_diff:edge.elevation_diff,edgeType:edge.edgeType,
+      distance:edge.distance,elevation_diff:edge.elevation_diff,slope_ratio:edge.slope_ratio,edgeType:edge.edgeType,
       congestion:edge.congestion,restriction_penalty:edge.restriction_penalty
     }})));
   }

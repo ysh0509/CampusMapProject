@@ -112,7 +112,8 @@ function normalizedCongestion(edge) {
 function edgeCost(edge, profileKey) {
   const distance = normalizedDistance(edge);
   const elevation = Number(edge?.elevation_diff) || 0;
-  const slope = distance > 0 ? elevation / distance : 0;
+  const explicitSlope=edge?.slope_ratio==null?NaN:Number(edge.slope_ratio);
+  const slope=Number.isFinite(explicitSlope)?explicitSlope:(distance > 0 ? elevation / distance : 0);
   const edgeType = String(edge?.edgeType || 'walk').toLowerCase();
   const congestion = normalizedCongestion(edge);
   const rawPenalty=Number(edge?.restriction_penalty);

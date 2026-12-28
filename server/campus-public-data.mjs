@@ -43,13 +43,19 @@ select jsonb_build_object(
  'floors', coalesce((select jsonb_agg(jsonb_build_object('id',f.id,'building_id',f.building_id,'floor_number',f.floor_number,'floor_key',f.floor_key,'name',f.label,
   'plan_id',p.id,'reconstruction_id',p.reconstruction_id) order by f.id) from campus_flow.floors f left join plans p on p.floor_id=f.id join campus_flow.buildings b on b.id=f.building_id where b.campus_id=$1), '[]'::jsonb),
  'nodes', coalesce((select jsonb_agg(to_jsonb(nodes) order by id) from nodes),'[]'::jsonb),
- 'edges', coalesce((select jsonb_agg(to_jsonb(edges) order by id) from edges),'[]'::jsonb)
+ 'edges', coalesce((select jsonb_agg(to_jsonb(edges) order by id) from edges),'[]'::jsonb),
+ 'walkable_areas', coalesce((select jsonb_agg(jsonb_build_object('id',a.id,'name',a.name,'floor_id',p.floor_id,'building_id',f.building_id,'polygon',st_asgeojson(a.polygon)::jsonb,'pixels_per_metre',s.pixels_per_metre,'pixel_width',p.pixel_width,'pixel_height',p.pixel_height,'congestion',ar.congestion,'portals',q.portals) order by a.id)
+  from campus_geo.walkable_areas a join campus_geo.current_walkable_area_reviews ar on ar.area_id=a.id and ar.state='OPEN'
+  join plans p on p.reconstruction_id=a.reconstruction_id join campus_flow.floors f on f.id=p.floor_id join campus_flow.buildings b on b.id=f.building_id and b.campus_id=$1
+  join campus_flow.spatial_scales s on s.id=a.scale_id and s.approved_at is not null and s.approved_by is not null
+  join lateral(select jsonb_agg(jsonb_build_object('id',n.id,'point',st_asgeojson(rn.position)::jsonb->'coordinates') order by n.id) as portals,count(*) as count from campus_geo.walkable_area_portals ap join nodes n on n.id=ap.node_id join campus_flow.routing_nodes rn on rn.id=n.id where ap.area_id=a.id and st_coveredby(rn.position,a.polygon)) q on q.count>=2 and q.count=(select count(*) from campus_geo.walkable_area_portals ap where ap.area_id=a.id)
+  where not exists(select 1 from campus_flow.spatial_scales later where later.reconstruction_id=a.reconstruction_id and later.approved_at is not null and later.approved_by is not null and later.version>s.version)),'[]'::jsonb)
 ) as snapshot, (select version::text from campus_ops.map_revision where singleton) as revision, least((select min(effective_until) from campus_ops.current_route_reviews),(select min(effective_from) from campus_ops.route_reviews where effective_from>now())) as next_expiry`;
 
 function kind(value) { return String(value || 'WALK').toLowerCase(); }
 function safeMediaKey(key) { return typeof key === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,180}\.(?:png|jpe?g)$/i.test(key) && !key.includes('..'); }
 export function projectSnapshot(raw) {
-  const tables = {buildings:raw.buildings, floors:[], indoor_nodes:[], outdoor_nodes:[], indoor_edges:[], outdoor_edges:[], transfer_edges:[], node_status:[]};
+  const tables = {buildings:raw.buildings, floors:[], indoor_nodes:[], outdoor_nodes:[], indoor_edges:[], outdoor_edges:[], transfer_edges:[], node_status:[],walkable_areas:raw.walkable_areas||[]};
   tables.floors = raw.floors.map(({plan_id, reconstruction_id,object_key,...floor})=>({...floor,reconstruction_id:reconstruction_id??null,map_image_url:reconstruction_id ? `/api/campus/floor-redraw/${encodeURIComponent(reconstruction_id)}` : null}));
   for (const n of raw.nodes) {
     const common={id:n.id,name:n.name,type:kind(n.kind)};
@@ -57,7 +63,7 @@ export function projectSnapshot(raw) {
     else tables.indoor_nodes.push({...common,x:n.x,y:n.y,building_id:n.building_id,floor_id:n.floor_id});
   }
   for (const e of raw.edges) {
-    const common={id:e.id,from_node:e.from_node_id,to_node:e.to_node_id,distance:e.distance_m,type:kind(e.kind),direction:e.direction==='BIDIRECTIONAL'?'bidirectional':'forward',elevation_diff:e.elevation_diff,congestion:e.congestion??0,restriction_penalty:e.restriction_penalty??0};
+    const common={id:e.id,from_node:e.from_node_id,to_node:e.to_node_id,distance:e.distance_m,type:kind(e.kind),direction:e.direction==='BIDIRECTIONAL'?'bidirectional':'forward',elevation_diff:e.elevation_diff,slope_ratio:e.slope_ratio??null,congestion:e.congestion??0,restriction_penalty:e.restriction_penalty??0};
     if(e.scope==='OUTDOOR') tables.outdoor_edges.push({...common,path_points:e.coordinates?.map(([lng,lat])=>[lat,lng])??null});
     else if(e.scope==='INDOOR') tables.indoor_edges.push({...common,path_points:e.coordinates?.map(([x,y])=>[x*1000/e.pixel_width,1000-y*1000/e.pixel_height])??null,is_bidirectional:common.direction==='bidirectional'});
     else tables.transfer_edges.push({...common,outdoor_node_id:e.from_scope==='OUTDOOR'?e.from_node_id:e.to_node_id,indoor_node_id:e.from_scope==='INDOOR'?e.from_node_id:e.to_node_id,cost:e.distance_m,direction:common.direction==='bidirectional'?'bidirectional':e.from_scope==='INDOOR'?'indoor_to_outdoor':'outdoor_to_indoor'});

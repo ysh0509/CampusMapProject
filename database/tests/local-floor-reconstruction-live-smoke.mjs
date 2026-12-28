@@ -74,6 +74,22 @@ try{
   const rejected=await(await fetch(root+`/api/campus/floor-redraw/${id}`)).text();assert.doesNotMatch(rejected,/SYNTHETIC VERIFIED EXIT/);
   mark('facility pictograms review independently, public SVG hides unapproved and rejected symbols');
  }
+ if(process.env.CAMPUS_EXPECT_HYBRID==='1'){
+  const a=(await call(api,{action:'propose_node',planId:plan.id,name:'SYNTHETIC LOBBY PORTAL A',kind:'WAYPOINT',point:[110,180]})).j;
+  const z=(await call(api,{action:'propose_node',planId:plan.id,name:'SYNTHETIC LOBBY PORTAL B',kind:'WAYPOINT',point:[280,180]})).j;
+  const ap=(await call(api,{action:'review',candidateId:a.id,decision:'APPROVED'})).j.promotedId;
+  const zp=(await call(api,{action:'review',candidateId:z.id,decision:'APPROVED'})).j.promotedId;
+  const before=await loadGraph((await call('/api/campus/snapshot')).j);assert.equal(findPath(before,'in_'+ap,'in_'+zp).length,0);
+  const body={action:'create_walkable_area',reconstructionId:analysis.id,name:'SYNTHETIC OPEN LOBBY',rings:[[[100,140],[290,140],[290,250],[100,250],[100,140]],[[175,155],[205,155],[205,205],[175,205],[175,155]]],portalNodeIds:[ap,zp],confirmReviewedArea:true};
+  await call(api,{...body,confirmReviewedArea:false},400);
+  const result=(await call(api,body)).j;
+  const raw=(await call('/api/campus/snapshot')).j;assert.equal(raw.tables.walkable_areas.length,1);
+  const g=await loadGraph(raw);const route=findPath(g,'in_'+ap,'in_'+zp);assert.ok(route.length>=4);assert.ok(route.some(k=>k.includes('area-')));
+  assert.equal((await pool.query('select count(*)::int n from campus_flow.routing_edges where (from_node_id=$1 and to_node_id=$2) or (from_node_id=$2 and to_node_id=$1)',[ap,zp])).rows[0].n,0);
+  await call(api,{action:'review_walkable_area',areaId:result.area_id,state:'CLOSED',confirmReviewedArea:true});
+  const closed=await loadGraph((await call('/api/campus/snapshot')).j);assert.equal(findPath(closed,'in_'+ap,'in_'+zp).length,0);
+  mark('hybrid walkable polygon obstacle avoidance, portal binding and dynamic closure without stored pair routes');
+ }
  // User-provided photo paths may be passed privately. Test additional supplied examples without publishing.
  const files=(process.env.CAMPUS_PRIVATE_PLAN_FILES||'').split('|').filter(Boolean);const outcomes=[];for(let i=0;i<files.length;i++){const b=data.buildings[i+1];const f=(await call(api,{action:'create_floor',buildingId:b.id,floorKey:'QA'+i,label:'PRIVATE QUALITY TEST'})).j;const r=(await call(api,{action:'upload_and_analyze',floorId:f.id,base64:(await readFile(files[i])).toString('base64')})).j;outcomes.push({status:r.analysis.status,nodes:r.analysis.nodeCount??0,edges:r.analysis.edgeCount??0,resubmitReasons:r.analysis.quality?.resubmitReasons?.map(v=>v.code??String(v))||[]});assert.equal(r.analysis.status,'HOLD');assert.equal(r.analysis.generatedCandidates,0);if(r.analysis.id)await call(api,{action:'review_redraw',reconstructionId:r.analysis.id,decision:'APPROVED'},409);}
  if(files.length)mark('all supplied photo quality holds preserve analysis only');

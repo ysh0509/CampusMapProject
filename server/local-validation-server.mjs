@@ -2,6 +2,8 @@ import { createReadStream } from 'node:fs';
 import { readFile, stat, realpath } from 'node:fs/promises';
 import { makeSnapshotReader, safeMediaKey } from './campus-public-data.mjs';
 import { makeLocalAdminAuth } from './local-admin-auth.mjs';
+import {loadCampusOutdoorSurvey} from './campus-outdoor-survey.mjs';
+import {walkableAreaCommand} from './walkable-area-review.mjs';
 import {reviewFacility} from './floorplan-facilities.mjs';
 import { insertNormalizedNodeCandidates,stagePathOrigins,hydrateCandidateRows,sharedVerifiedSegment,buildVerifiedAdjacentSegments } from './outdoor-path-evidence.mjs';
 import { listAccounts,changeAccount } from './local-admin-accounts.mjs';
@@ -1229,6 +1231,7 @@ async function handleApi(request, response, pathname) {
       if(request.method==='POST'){requireLocalConfirmation(request);const body=await readJsonBody(request,12*1024*1024);const actor=request.localReviewerId??localReviewerId,authenticated=Boolean(request.localReviewerId);
         if(body.action==='analyze_plan'){sendJson(response,200,await analyzeFloorPlan(pool,mediaRoot,actor,body,authenticated));return true;}
         if(body.action==='review_redraw'){sendJson(response,200,await reviewFloorRedraw(pool,actor,body,authenticated));return true;}
+        if(['create_walkable_area','review_walkable_area'].includes(body.action)){sendJson(response,200,await walkableAreaCommand(pool,actor,body,authenticated));return true;}
         if(body.action==='review_facility'){sendJson(response,200,await reviewFacility(pool,actor,body,authenticated));return true;}
         if(body.action==='review_room_label'){sendJson(response,200,await reviewRoomLabel(pool,actor,body,authenticated));return true;}
         if(body.action==='upload_and_analyze'){const plan=await indoorCommand(pool,mediaRoot,actor,{...body,action:'upload_plan'},authenticated);try{const analysis=await analyzeFloorPlan(pool,mediaRoot,actor,{planId:plan.id,roi:body.roi,quad:body.quad},authenticated);sendJson(response,200,{plan,analysis});}catch(e){sendJson(response,200,{plan,analysis:{status:'HOLD',quality:{resubmitReasons:[{message:e.statusCode?e.message:'분석기 준비 상태 확인 필요'}]}}});}return true;}
@@ -1236,6 +1239,7 @@ async function handleApi(request, response, pathname) {
     }catch(error){sendJson(response,error.statusCode||(error.code==='23505'?409:500),{error:error.statusCode?error.message:'로컬 실내 작업 실패'});return true;}
   }
 
+  if(request.method==='GET'&&pathname==='/api/local/outdoor-survey'){sendJson(response,200,await loadCampusOutdoorSurvey());return true;}
   if (request.method === 'GET' && pathname === '/api/local/outdoor-candidates') {
     try {
       sendJson(response, 200, await queryOutdoorCandidateDashboard());
