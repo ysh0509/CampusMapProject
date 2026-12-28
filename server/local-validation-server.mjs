@@ -5,7 +5,7 @@ import {floorReplacementCommand} from './floorplan-replacement.mjs';
 import { createReadStream } from 'node:fs';
 import { readFile, stat, realpath } from 'node:fs/promises';
 import { makeSnapshotReader, safeMediaKey } from './campus-public-data.mjs';
-import { makeLocalAdminAuth } from './local-admin-auth.mjs';
+import { makeLocalAdminAuth, resolveLocalAuthMode } from './local-admin-auth.mjs';
 import {stageCampusSurvey,listCampusSurveyCandidates,reviewCampusSurveyCandidate,reviewCampusSurveyBatch,reviewCampusSurveyLandmark,proposeCampusSurveyCorrection,stageKnownAccessApproach,stageStationAccessApproach} from './campus-survey-stage.mjs';
 import {loadCampusOutdoorSurvey,loadCampusMapContext} from './campus-outdoor-survey.mjs';
 import {listSharedStructures,sharedStructureCommand} from './shared-structure-review.mjs';
@@ -54,7 +54,7 @@ function notifySnapshotChanged(){
  publicSnapshot.invalidate();
  for(const res of snapshotListeners)if(!res.destroyed && !res.writableEnded)res.write('event: changed\ndata: {}\n\n');
 }
-const localAuth = makeLocalAdminAuth(pool);
+const localAuth = makeLocalAdminAuth(pool,resolveLocalAuthMode());
 const mediaRoot = path.resolve(process.env.LOCAL_MEDIA_DIRECTORY || path.join(workspaceRoot, '.local-media'));
 const legacyMapPath = path.join(workspaceRoot, 'database', 'legacy', 'legacy-schema-map.json');
 const integrationTestPath = path.join(workspaceRoot, 'database', 'tests', 'phase1-integration.sql');

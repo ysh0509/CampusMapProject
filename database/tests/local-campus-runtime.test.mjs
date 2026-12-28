@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile, readdir } from 'node:fs/promises';
 import { projectSnapshot, makeSnapshotReader, PUBLIC_SNAPSHOT_SQL } from '../../server/campus-public-data.mjs';
-import { hashPassword, makeLocalAdminAuth } from '../../server/local-admin-auth.mjs';
+import { hashPassword, makeLocalAdminAuth, resolveLocalAuthMode } from '../../server/local-admin-auth.mjs';
 import { loadGraph } from '../../js/campus/graph_manager.js';
 import { findPath } from '../../js/campus/pathfinder.js';
 const raw={buildings:[{id:'b',name:'Building'}],floors:[{id:'f',building_id:'b',floor_number:1,plan_id:'plan',object_key:'floor.png'}],nodes:[{id:'out-1',scope:'OUTDOOR',x:127,y:37,name:'A',kind:'WAYPOINT'},{id:'out-2',scope:'OUTDOOR',x:127.001,y:37,name:'B',kind:'WAYPOINT'},{id:'in-1',scope:'INDOOR',x:200,y:400,building_id:'b',floor_id:'f',kind:'ROOM_DOOR'}],edges:[{id:'e',scope:'OUTDOOR',from_node_id:'out-1',to_node_id:'out-2',direction:'BIDIRECTIONAL',distance_m:90,coordinates:[[127,37],[127.001,37]],kind:'WALK'},{id:'t',scope:'TRANSFER',from_scope:'INDOOR',to_scope:'OUTDOOR',from_node_id:'in-1',to_node_id:'out-1',direction:'FORWARD',distance_m:12,kind:'TRANSFER'}]};
@@ -42,3 +42,5 @@ test('revision probe avoids full reconstruction while time-valid; version and ex
 test('offline backup staging rejects credentials, duplicate IDs and unknown tables',async()=>{
  const {inspectBackup}=await import('../../scripts/legacy-backup-stage.mjs');const bytes=v=>Buffer.from(JSON.stringify({format:'campus-legacy-v1',tables:v}));const result=inspectBackup(bytes({outdoor_nodes:[{id:1,lat:37,lng:127}],indoor_nodes:[{id:1,x:10,y:20}]}));assert.equal(result.records.length,2);assert.equal(result.migrationReady,false);assert.equal(result.status,'STAGED_ONLY');assert.throws(()=>inspectBackup(bytes({outdoor_nodes:[{id:1,token:'secret'}]})),/credential/);assert.throws(()=>inspectBackup(bytes({outdoor_nodes:[{id:1},{id:1}]})),/Duplicate/);assert.throws(()=>inspectBackup(bytes({admin_users:[]})),/Unsupported/);
 });
+
+test('normal local server defaults to authenticated DB mode; synthetic bypass needs explicit disposable scope',()=>{assert.deepEqual(resolveLocalAuthMode({}),{databaseAuth:true});assert.deepEqual(resolveLocalAuthMode({LOCAL_ADMIN_AUTH:'required'}),{databaseAuth:true});for(const env of [{LOCAL_ADMIN_AUTH:'off'},{LOCAL_ADMIN_AUTH:'validation'},{LOCAL_ADMIN_AUTH:'validation',CAMPUS_E2E_DISPOSABLE:'1',LOCAL_DB_NAME:'campus_flow'},{LOCAL_ADMIN_AUTH:'environment'}])assert.throws(()=>resolveLocalAuthMode(env));assert.deepEqual(resolveLocalAuthMode({LOCAL_ADMIN_AUTH:'validation',CAMPUS_E2E_DISPOSABLE:'1',LOCAL_DB_NAME:'campus_e2e_full53'}),{databaseAuth:false,email:null,hash:null});});

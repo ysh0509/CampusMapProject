@@ -8,6 +8,18 @@ export async function hashPassword(password){
  const salt=randomBytes(16).toString('hex'); const key=await scrypt(password,salt,64);
  return `scrypt:${salt}:${key.toString('hex')}`;
 }
+// Real executions require DB authentication. The old implicit synthetic
+// actor is permitted only in an explicitly named disposable test database.
+export function resolveLocalAuthMode(env=process.env){
+ const mode=env.LOCAL_ADMIN_AUTH??'required';
+ if(mode==='required')return {databaseAuth:true};
+ if(mode==='environment'){
+  if(!env.LOCAL_ADMIN_EMAIL||!env.LOCAL_ADMIN_PASSWORD_HASH)throw Error('Explicit environment authentication credentials required');
+  return {databaseAuth:false};
+ }
+ if(mode==='validation'&&env.CAMPUS_E2E_DISPOSABLE==='1'&&/^campus_e2e_[a-z0-9_]+$/.test(env.LOCAL_DB_NAME||''))return {databaseAuth:false,email:null,hash:null};
+ throw Error('Invalid local authentication mode; unauthenticated mode is reserved for disposable E2E databases');
+}
 export function makeLocalAdminAuth(pool,{email=process.env.LOCAL_ADMIN_EMAIL,hash=process.env.LOCAL_ADMIN_PASSWORD_HASH,databaseAuth=process.env.LOCAL_ADMIN_AUTH==='required',now=Date.now}={}){
  const sessions=new Map(); let failures=0, lockedUntil=0;const [algorithm,salt,expected]=String(hash||'').split(':');
  const envAuth=Boolean(email&&algorithm==='scrypt'&&/^[a-f0-9]{32}$/.test(salt||'')&&/^[a-f0-9]{128}$/.test(expected||''));

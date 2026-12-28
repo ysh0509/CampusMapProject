@@ -6,12 +6,18 @@ const reviewKey=v=>typeof v==='string'&&/^[1-9]\d{0,18}$/.test(v);
 export async function operationsMigrationPreview(c,nodeIds,edgeIds,lock=false){
  const hardware=(await c.query(`select id,hardware_key,target_node_id,is_active,updated_at from campus_ops.hardware where target_node_id=any($1::uuid[]) order by id ${lock?'for update':''}`,[nodeIds])).rows;
  const cameras=(await c.query(`select m.camera_id,m.target_node_id,m.target_edge_id,m.updated_at,c.camera_key,c.name,c.is_active,c.updated_at camera_updated_at,md5(c.roi::text) roi_digest from campus_ops.camera_mappings m join campus_ops.cameras c on c.id=m.camera_id where m.target_node_id=any($1::uuid[]) or m.target_edge_id=any($2::uuid[]) order by m.camera_id ${lock?'for update of m for share of c':''}`,[nodeIds,edgeIds])).rows;
- // Keep latest started reviews (including expired rows for stale detection),
- // and fail closed on future scheduled reviews until individually handled.
- const latest=(await c.query(`select distinct on(edge_id,review_kind) id,edge_id,review_kind,occupancy_event_id,restriction,value,effective_from,effective_until,(effective_until>now()) current from campus_ops.route_reviews where edge_id=any($1::uuid[]) and effective_from<=now() order by edge_id,review_kind,id desc`,[edgeIds])).rows;
- const future=(await c.query(`select id,edge_id,review_kind,effective_from,effective_until from campus_ops.route_reviews where edge_id=any($1::uuid[]) and effective_from>now() order by id`,[edgeIds])).rows;
+ // Review precedence is the original identity ordering, not the effective
+ // timestamp. Retain the last started restriction even when expired if a
+ // scheduled restriction exists: it can suppress older scheduled records.
+ // Serialize timestamps as UTC strings with all six decimal places to avoid
+ // JavaScript Date's loss of PostgreSQL microseconds on a migration.
+ const reviewColumns="id,edge_id,review_kind,occupancy_event_id,restriction,value,to_char(effective_from at time zone 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') effective_from,to_char(effective_until at time zone 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') effective_until";
+ const latest=(await c.query(`select distinct on(edge_id,review_kind) ${reviewColumns},(effective_until>now()) current from campus_ops.route_reviews where edge_id=any($1::uuid[]) and effective_from<=now() order by edge_id,review_kind,id desc`,[edgeIds])).rows;
+ const future=(await c.query(`select ${reviewColumns},false current from campus_ops.route_reviews where edge_id=any($1::uuid[]) and effective_from>now() order by id`,[edgeIds])).rows;
+ const futureRestrictions=future.filter(r=>r.review_kind==='RESTRICTION'),scheduledEdges=new Set(futureRestrictions.map(r=>r.edge_id));
+ const restrictions=[...latest.filter(r=>r.review_kind==='RESTRICTION'&&(r.current||scheduledEdges.has(r.edge_id))).map(r=>({...r,windowStatus:r.current?'CURRENT':'SUPERSESSION_MARKER'})),...futureRestrictions.map(r=>({...r,windowStatus:'SCHEDULED'}))].sort((a,b)=>BigInt(a.id)<BigInt(b.id)?-1:1);
  const legacy=(await c.query(`select edge_id,restriction_status::text,congestion_cost,dynamic_restriction_cost,effective_from,effective_until,source_observation_id,version,updated_at from campus_flow.route_edge_state where edge_id=any($1::uuid[]) order by edge_id ${lock?'for update':''}`,[edgeIds])).rows;
- return {hardware,cameras,latest,future,legacy,restrictions:latest.filter(r=>r.current&&r.review_kind==='RESTRICTION'),congestion:latest.filter(r=>r.current&&r.review_kind==='CONGESTION')};
+ return {hardware,cameras,latest,future,legacy,restrictions,congestion:latest.filter(r=>r.current&&r.review_kind==='CONGESTION')};
 }
 function exactSet(rows,prior,key,confirm,validate,label){
  if(!Array.isArray(rows)||rows.length!==prior.length||rows.length>512)throw fail(label+' 대응을 모두 지정하십시오.',400);
@@ -44,9 +50,9 @@ export async function applyOperationsMigration(c,actor,{mappings,nodeByOld,edgeB
  }
  // The physical restriction follows the exact mapped edge. Never reset its
  // original time window, never revive an expired or superseded review.
- for(const r of mappings.restrictions){const edge=edgeByOld.get(r.edge_id);if(!edge)throw fail('제한된 연결의 대응 누락');
+ for(const r of [...mappings.restrictions].sort((a,b)=>BigInt(a.id)<BigInt(b.id)?-1:1)){const edge=edgeByOld.get(r.edge_id);if(!edge)throw fail('제한된 연결의 대응 누락');
   const row=(await c.query(`insert into campus_ops.route_reviews(edge_id,review_kind,restriction,value,effective_from,effective_until,reviewer_id,reason) values($1,'RESTRICTION',$2,$3,$4,$5,$6,$7) returning id`,[edge,r.restriction,r.value,r.effective_from,r.effective_until,actor,('기존 물리 제한 이관 #'+r.id+' · '+reason).slice(0,500)])).rows[0];
-  result.restrictions.push({oldReviewId:r.id,newReviewId:row.id,oldEdgeId:r.edge_id,newEdgeId:edge,restriction:r.restriction,value:r.value,effectiveFrom:r.effective_from,effectiveUntil:r.effective_until});
+  result.restrictions.push({oldReviewId:r.id,newReviewId:row.id,oldEdgeId:r.edge_id,newEdgeId:edge,restriction:r.restriction,value:r.value,windowStatus:r.windowStatus,effectiveFrom:r.effective_from,effectiveUntil:r.effective_until});
  }
  // Sensors' past observations remain bound to their original target. A
  // live congestion value cannot become a new observation on a new edge.

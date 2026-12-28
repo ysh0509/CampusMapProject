@@ -17,10 +17,13 @@ if (-not $passwordEntry) {
 }
 
 $env:LOCAL_DB_HOST = "127.0.0.1"
-$env:LOCAL_DB_PORT = "55432"
+$hostBinding = docker port $ContainerName 5432/tcp | Where-Object { $_ -match '^127\.0\.0\.1:(\d+)$' } | Select-Object -First 1
+if (-not $hostBinding) { throw "Expected loopback-only PostgreSQL port binding" }
+$env:LOCAL_DB_PORT = ($hostBinding -split ':')[-1]
 $env:LOCAL_DB_NAME = "campus_flow"
 $env:LOCAL_DB_USER = "campus_flow"
 $env:LOCAL_DB_PASSWORD = $passwordEntry.Substring("POSTGRES_PASSWORD=".Length)
+$env:LOCAL_ADMIN_AUTH = "required"
 $env:LOCAL_VALIDATION_HOST = "127.0.0.1"
 $env:LOCAL_VALIDATION_PORT = $WebPort.ToString()
 
