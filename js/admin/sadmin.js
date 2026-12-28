@@ -1,6 +1,6 @@
 import { protectPage } from '/js/admin/common/adminRouterGuard.js';
 import { initAdminHeader } from '/js/admin/common/adminHeader.js';
-import { supabase } from '/js/admin/common/adminApi.js';
+import { localApi } from '/js/admin/common/adminApi.js';
 
 // 1. 초기화 및 보안 체크
 const currentUser = await protectPage();
@@ -47,7 +47,7 @@ navItems.forEach(item => {
  * 관리자 목록 로드
  */
 async function loadAdmins() {
-  const { data, error } = await supabase
+  const { data, error } = await localApi
     .from('admin_users')
     .select('*')
     .order('created_at', { ascending: false });
@@ -96,7 +96,7 @@ async function loadAdmins() {
  * 시스템 로그 로드 (필터 적용)
  */
 async function loadLogs() {
-  let query = supabase.from('admin_logs').select('*').order('created_at', { ascending: false });
+  let query = localApi.from('admin_logs').select('*').order('created_at', { ascending: false });
 
   const action = filterAction.value;
   if (action !== 'ALL') query = query.eq('action', action);
@@ -137,10 +137,10 @@ function bindStatusEvents() {
 
       if (!confirm(`${currentStatus ? '비활성화' : '활성화'} 하시겠습니까?`)) return;
 
-      const { error } = await supabase.from('admin_users').update({ is_active: newStatus }).eq('id', id);
+      const { error } = await localApi.from('admin_users').update({ is_active: newStatus }).eq('id', id);
       if (error) return alert('변경 실패');
 
-      await supabase.from('admin_logs').insert({
+      await localApi.from('admin_logs').insert({
         admin_id: currentUser.id,
         action: 'STATUS_CHANGE',
         target_type: 'admin_users',
@@ -158,9 +158,9 @@ function bindRoleEvents() {
     select.addEventListener('change', async e => {
       const id = e.target.dataset.id;
       const role = e.target.value;
-      const { error } = await supabase.from('admin_users').update({ role }).eq('id', id);
+      const { error } = await localApi.from('admin_users').update({ role }).eq('id', id);
       if (error) return alert('권한 변경 실패');
-      await supabase.from('admin_logs').insert({ admin_id: currentUser.id, action: 'ROLE_CHANGE', target_type: 'admin_users', description: `권한 변경 → ${role}` });
+      await localApi.from('admin_logs').insert({ admin_id: currentUser.id, action: 'ROLE_CHANGE', target_type: 'admin_users', description: `권한 변경 → ${role}` });
       loadAdmins();
       loadLogs();
     });
@@ -172,9 +172,9 @@ function bindDeleteEvents() {
     btn.addEventListener('click', async e => {
       const id = e.target.dataset.id;
       if (!confirm('정말 삭제하시겠습니까?')) return;
-      const { error } = await supabase.from('admin_users').delete().eq('id', id);
+      const { error } = await localApi.from('admin_users').delete().eq('id', id);
       if (error) return alert('삭제 실패');
-      await supabase.from('admin_logs').insert({ admin_id: currentUser.id, action: 'DELETE_ADMIN', target_type: 'admin_users', description: `관리자 계정 삭제` });
+      await localApi.from('admin_logs').insert({ admin_id: currentUser.id, action: 'DELETE_ADMIN', target_type: 'admin_users', description: `관리자 계정 삭제` });
       loadAdmins();
       loadLogs();
     });
@@ -199,11 +199,11 @@ document.getElementById('create-admin-btn').addEventListener('click', async () =
   const btn = document.getElementById('create-admin-btn');
   btn.disabled = true;
   try {
-    const { data, error: authError } = await supabase.auth.signUp({ email, password });
+    const { data, error: authError } = await localApi.auth.signUp({ email, password });
     if (authError) throw authError;
-    const { error: insertError } = await supabase.from('admin_users').insert({ id: data.user.id, email, role, is_active: true });
+    const { error: insertError } = await localApi.from('admin_users').insert({ id: data.user.id, email, role, is_active: true });
     if (insertError) throw insertError;
-    await supabase.from('admin_logs').insert({ admin_id: currentUser.id, action: 'CREATE_ADMIN', target_type: 'admin_users', description: `신규 관리자 생성 (${email})` });
+    await localApi.from('admin_logs').insert({ admin_id: currentUser.id, action: 'CREATE_ADMIN', target_type: 'admin_users', description: `신규 관리자 생성 (${email})` });
     alert('생성 완료');
     document.getElementById('new-email').value = '';
     document.getElementById('new-password').value = '';

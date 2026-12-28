@@ -1,6 +1,6 @@
 // js/admin/indoor/transfer_edges.js
 
-import { supabase }
+import { localApi }
 from '../common/adminApi.js';
 
 import { protectPage }
@@ -88,7 +88,7 @@ async function initializeTransferPage() {
   // outdoor
   const { data:outdoorData,
           error:outdoorError } =
-  await supabase
+  await localApi
   .from('outdoor_nodes')
   .select('*');
 
@@ -100,7 +100,7 @@ async function initializeTransferPage() {
   // buildings
   const { data:buildingData,
           error:buildingError } =
-  await supabase
+  await localApi
   .from('buildings')
   .select('*')
   .order('name');
@@ -113,7 +113,7 @@ async function initializeTransferPage() {
   // transfers
   const { data:transferData,
           error:transferError } =
-  await supabase
+  await localApi
   .from('transfer_edges')
   .select('*');
 
@@ -242,7 +242,7 @@ async () => {
   if (!buildingId) return;
 
   const { data, error } =
-  await supabase
+  await localApi
   .from('floors')
   .select('*')
   .eq('building_id', buildingId)
@@ -318,7 +318,7 @@ async () => {
   // floor
   const { data:floorData,
           error:floorError } =
-  await supabase
+  await localApi
   .from('floors')
   .select('*')
   .eq('id', floorId)
@@ -332,7 +332,7 @@ async () => {
   // indoor nodes
   const { data:indoorData,
           error:indoorError } =
-  await supabase
+  await localApi
   .from('indoor_nodes')
   .select('*')
   .eq('floor_id', floorId);
@@ -508,7 +508,7 @@ async () => {
   }
 
   const { data, error } =
-  await supabase
+  await localApi
   .from('transfer_edges')
   .insert({
 

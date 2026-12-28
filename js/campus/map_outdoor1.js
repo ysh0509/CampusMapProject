@@ -1,4 +1,4 @@
-import { supabase } from '../admin/common/adminApi.js';
+import { localApi } from '../admin/common/adminApi.js';
 import { initMap } from '../campus/map_core.js';
 import { loadGraph } from '../campus/graph_manager.js';
 import { drawPath, clearPath } from '../campus/renderer.js';
@@ -48,8 +48,8 @@ async function init() {
   try {
     const [graph, indoorRes, buildingRes] = await Promise.all([
       loadGraph(),
-      supabase.from('indoor_nodes').select('id,name,building_id,floor_id'),
-      supabase.from('buildings').select('*')
+      localApi.from('indoor_nodes').select('id,name,building_id,floor_id'),
+      localApi.from('buildings').select('*')
     ]);
 
     state.graph = graph;
@@ -491,7 +491,7 @@ function label(t) {
 }
 
 function subscribeRealtime() {
-  supabase
+  localApi
     .channel('edges-update')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'outdoor_edges' }, () => reloadGraph())
     .subscribe();

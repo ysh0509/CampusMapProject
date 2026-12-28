@@ -1,10 +1,5 @@
 <!DOCTYPE html>
-<script>
-    window.__ENV = {
-      SUPABASE_URL: 'https://zetmjnilmdfurkjafwte.supabase.co',
-      SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpldG1qbmlsbWRmdXJramFmd3RlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU3OTQ1NDAsImV4cCI6MjA5MTM3MDU0MH0.7BRTPKLPIefRfH32EOceQ_l9rOFE-j2LX2-v13QKEj8'
-    };
-</script>
+
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
@@ -31,19 +26,19 @@
       --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
     }
 
-    body { 
-      margin: 0; 
-      font-family: 'Pretendard', -apple-system, sans-serif; 
-      background: var(--bg-main); 
+    body {
+      margin: 0;
+      font-family: 'Pretendard', -apple-system, sans-serif;
+      background: var(--bg-main);
       color: var(--text-primary);
       height: 100vh;
       overflow: hidden;
     }
 
-    #admin-content { 
-      height: calc(100vh - 60px); 
-      padding: 24px; 
-      box-sizing: border-box; 
+    #admin-content {
+      height: calc(100vh - 60px);
+      padding: 24px;
+      box-sizing: border-box;
     }
 
     .cam-map-layout {
@@ -77,11 +72,11 @@
 
     /* Form Elements */
     .form-section { margin-bottom: 20px; }
-    .form-label { 
-      display: block; 
-      font-size: 12px; 
-      color: var(--text-secondary); 
-      margin-bottom: 6px; 
+    .form-label {
+      display: block;
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
       font-weight: 600;
     }
     .row { display: flex; gap: 10px; margin-bottom: 12px; }
@@ -122,22 +117,22 @@
     button:active { transform: translateY(0); }
 
     /* Status Indicator */
-    #status { 
-      font-size: 13px; 
-      padding: 8px 12px; 
-      border-radius: var(--radius-sm); 
-      margin-bottom: 15px; 
+    #status {
+      font-size: 13px;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      margin-bottom: 15px;
       background: rgba(255,255,255,0.05);
       text-align: center;
     }
 
     /* Mapping List */
-    .list-header { 
-      font-size: 14px; 
-      font-weight: 700; 
-      color: var(--text-secondary); 
-      margin-bottom: 10px; 
-      display: flex; 
+    .list-header {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+      display: flex;
       justify-content: space-between;
     }
     .list-container {
@@ -159,9 +154,9 @@
       transition: all 0.2s;
     }
     .item:hover { background: rgba(255, 255, 255, 0.08); }
-    .item.active { 
-      background: rgba(59, 130, 246, 0.15); 
-      border-color: var(--accent-primary); 
+    .item.active {
+      background: rgba(59, 130, 246, 0.15);
+      border-color: var(--accent-primary);
     }
     .item-main { display: flex; justify-content: space-between; margin-bottom: 4px; }
     .item-id { font-weight: 700; color: var(--accent-primary); }
@@ -213,7 +208,7 @@
       <!-- Left Panel -->
       <div class="panel">
         <h3 class="panel-title"><span>📸</span> 매핑 설정</h3>
-        
+
         <div id="status">ready</div>
 
         <div class="form-section">

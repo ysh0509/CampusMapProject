@@ -1,6 +1,6 @@
 import { protectPage } from '../common/adminRouterGuard.js';
 import { initAdminHeader } from '../common/adminHeader.js';
-import { supabase } from '../common/adminApi.js';
+import { localApi } from '../common/adminApi.js';
 
 await protectPage();
 initAdminHeader('indoor');
@@ -66,14 +66,14 @@ btnAddBuilding.onclick = async () => {
   const name = bName.value.trim();
   if (!name) { setStatus('건물 이름 입력'); return; }
 
-  const { data: exists } = await supabase
+  const { data: exists } = await localApi
     .from('buildings')
     .select('id')
     .eq('name', name)
     .maybeSingle();
   if (exists) { setStatus('이미 있는 건물 이름'); return; }
 
-  const { error } = await supabase.from('buildings').insert({ name });
+  const { error } = await localApi.from('buildings').insert({ name });
   if (error) { setStatus('건물 추가 실패'); return; }
   setStatus('건물 추가 완료');
   bName.value = '';
@@ -88,10 +88,10 @@ btnAddFloor.onclick = async () => {
   const img = fImageUrl.value.trim();
   if (!bid || !flr || !img) { setStatus('필수 입력 확인'); return; }
 
-  const { data: bExists } = await supabase.from('buildings').select('id').eq('id', bid).maybeSingle();
+  const { data: bExists } = await localApi.from('buildings').select('id').eq('id', bid).maybeSingle();
   if (!bExists) { setStatus('존재하지 않는 건물 ID'); return; }
 
-  const { data: fExists } = await supabase
+  const { data: fExists } = await localApi
     .from('floors')
     .select('id')
     .eq('building_id', bid)
@@ -99,7 +99,7 @@ btnAddFloor.onclick = async () => {
     .maybeSingle();
   if (fExists) { setStatus('이미 등록된 층'); return; }
 
-  const { error } = await supabase.from('floors').insert({
+  const { error } = await localApi.from('floors').insert({
     building_id: bid,
     floor_number: flr,
     map_image_url: img
@@ -123,7 +123,7 @@ btnUploadImage.onclick = async () => {
     const fileName = `indoor/floor_${Date.now()}.${fileExt}`;
 
     // 버킷명 꼭 확인: maps
-    const { data, error } = await supabase.storage
+    const { data, error } = await localApi.storage
       .from('maps')
       .upload(fileName, file, {
         cacheControl: '3600',
@@ -139,7 +139,7 @@ btnUploadImage.onclick = async () => {
       return;
     }
 
-    const { data: pub } = supabase.storage.from('maps').getPublicUrl(fileName);
+    const { data: pub } = localApi.storage.from('maps').getPublicUrl(fileName);
     if (!pub?.publicUrl) {
       alert('public URL 생성 실패');
       return;
@@ -162,7 +162,7 @@ searchFloor.oninput=renderFloorList;
 
 // 데이터 로드
 async function loadBuildings(){
-  const { data, error } = await supabase.from('buildings').select('*');
+  const { data, error } = await localApi.from('buildings').select('*');
   if(!error) buildings = data || [];
   fillBuildingSelect(fBuildingSel);
   fillBuildingSelect(selBuildingSel);
@@ -180,7 +180,7 @@ function fillBuildingSelect(sel){
 }
 
 async function loadFloors(){
-  const { data, error } = await supabase.from('floors').select('*');
+  const { data, error } = await localApi.from('floors').select('*');
   if(!error) floors=data||[];
   renderFloorList();
 }
@@ -209,14 +209,14 @@ function renderFloorList(){
       const action=btn.dataset.action;
       if(action==='delete'){
         if(!confirm('삭제할까요?')) return;
-        await supabase.from('floors').delete().eq('id',id);
+        await localApi.from('floors').delete().eq('id',id);
         loadFloors();
       }else{
         const floor=floors.find(x=>String(x.id)===String(id));
         if(!floor) return;
         const newImg=prompt('이미지 URL', floor.map_image_url||'');
         if(!newImg) return;
-        await supabase.from('floors').update({ map_image_url:newImg }).eq('id',id);
+        await localApi.from('floors').update({ map_image_url:newImg }).eq('id',id);
         loadFloors();
       }
     };
@@ -229,7 +229,7 @@ btnLoadFloor.onclick = async () => {
   const flr = Number(selFloor.value);
   if(!bid || !flr){ setStatus('건물/층 선택'); return; }
 
-  const { data: floor, error } = await supabase.from('floors')
+  const { data: floor, error } = await localApi.from('floors')
     .select('*').eq('building_id', bid).eq('floor_number', flr).single();
   if(error || !floor){ setStatus('평면도 없음'); return; }
 
@@ -242,9 +242,9 @@ btnLoadFloor.onclick = async () => {
 
 // 노드/엣지 로드
 async function loadNodesEdges(floorId){
-  const { data:n } = await supabase.from('indoor_nodes')
+  const { data:n } = await localApi.from('indoor_nodes')
     .select('*').eq('floor_id', floorId);
-  const { data:e } = await supabase.from('indoor_edges')
+  const { data:e } = await localApi.from('indoor_edges')
     .select('*');
   nodes = n||[];
   edges = (e||[]).filter(ed=>nodes.some(nn=>nn.id===ed.from_node)&&nodes.some(nn=>nn.id===ed.to_node));
@@ -282,7 +282,7 @@ function renderMap(){
     m.bindTooltip(n.name||`노드 ${n.id}`);
     m.on('dragend',async ev=>{
       const {lat,lng}=ev.target.getLatLng();
-      await supabase.from('indoor_nodes').update({x:lng, y:lat}).eq('id', n.id);
+      await localApi.from('indoor_nodes').update({x:lng, y:lat}).eq('id', n.id);
       loadNodesEdges(currentFloor.id);
     });
     m.on('click',()=>handleNodeSelect(n));
@@ -321,7 +321,7 @@ async function createEdge(a,b){
   const bidir = confirm('양방향이면 확인, 단방향이면 취소');
   const direction = bidir ? 'bidirectional' : 'one-way';
   const is_bidirectional = bidir;
-  await supabase.from('indoor_edges').insert({
+  await localApi.from('indoor_edges').insert({
     from_node:from.id, to_node:to.id,
     distance:dist, type,
     direction, is_bidirectional
@@ -337,7 +337,7 @@ async function openEdgeModal(e){
 type: ${e.type}
 dist: ${e.distance}`);
   if(action==='2'){
-    await supabase.from('indoor_edges').delete().eq('id', e.id);
+    await localApi.from('indoor_edges').delete().eq('id', e.id);
     loadNodesEdges(currentFloor.id); return;
   }
   if(action==='1'){
@@ -346,7 +346,7 @@ dist: ${e.distance}`);
     const bidir = confirm('양방향이면 확인, 단방향이면 취소');
     const direction = bidir ? 'bidirectional' : 'one-way';
     const is_bidirectional = bidir;
-    await supabase.from('indoor_edges').update({distance:dist, type, direction, is_bidirectional}).eq('id', e.id);
+    await localApi.from('indoor_edges').update({distance:dist, type, direction, is_bidirectional}).eq('id', e.id);
     loadNodesEdges(currentFloor.id);
   }
 }
@@ -356,7 +356,7 @@ map.on('dblclick', async e=>{
   if(!currentFloor){ setStatus('먼저 평면도 불러오기'); return; }
   const name=prompt('노드 이름');
   if(!name) return;
-  await supabase.from('indoor_nodes').insert({
+  await localApi.from('indoor_nodes').insert({
     name, x:e.latlng.lng, y:e.latlng.lat,
     building_id: currentFloor.building_id,
     floor_id: currentFloor.id,

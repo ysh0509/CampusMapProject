@@ -1,4 +1,4 @@
-import { supabase } from '../js/admin/common/adminApi.js';
+import { localApi } from '../js/admin/common/adminApi.js';
 import { initMap } from '../js/campus/map_core.js';
 import { loadGraph } from '../js/campus/graph_manager.js';
 import { drawPath, clearPath } from '../js/campus/renderer.js';
@@ -41,9 +41,9 @@ async function init() {
         // 기존 map_outdoor.js의 init 로직을 모바일용으로 최적화하여 병렬 로드
         const [graph, indoorRes, buildingRes, outdoorRes] = await Promise.all([
             loadGraph(),
-            supabase.from('indoor_nodes').select('id, name, building_id, floor_id, type'),
-            supabase.from('buildings').select('*'),
-            supabase.from('outdoor_nodes').select('*')
+            localApi.from('indoor_nodes').select('id, name, building_id, floor_id, type'),
+            localApi.from('buildings').select('*'),
+            localApi.from('outdoor_nodes').select('*')
         ]);
 
         state.graph = graph;

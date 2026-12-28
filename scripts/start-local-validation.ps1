@@ -1,5 +1,5 @@
 param(
-    [string]$ContainerName = "campus-flow-phase1-db",
+    [string]$ContainerName = "campus-flow-local-db",
     [int]$WebPort = 4174
 )
 

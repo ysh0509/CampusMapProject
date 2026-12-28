@@ -1,8 +1,8 @@
-import { supabase } from './adminApi.js';
+import { localApi } from './adminApi.js';
 
 export async function requireAuth() {
 
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await localApi.auth.getUser();
 
   if (!user) {
     location.href = '../admin/admin_login.html';

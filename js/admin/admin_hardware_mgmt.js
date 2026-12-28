@@ -3,7 +3,7 @@
  * @description 하드웨어 프로필(ESP32 등)의 식별 정보 및 내비게이션 연결 관리
  */
 
-import { supabase } from '../../js/admin/common/adminApi.js';
+import { localApi } from '../../js/admin/common/adminApi.js';
 import { protectPage } from '../../js/admin/common/adminRouterGuard.js';
 import { initAdminHeader } from '../../js/admin/common/adminHeader.js';
 
@@ -35,7 +35,7 @@ function setStatus(msg, ok = true) {
 
 // --- Data Loading ---
 async function loadHardwareProfiles() {
-  const { data, error } = await supabase
+  const { data, error } = await localApi
     .from('hardware_profiles')
     .select('*')
     .order('hardware_id', { ascending: true });
@@ -113,7 +113,7 @@ async function saveProfile() {
 
   if (selectedId) {
     // Update
-    const { error } = await supabase
+    const { error } = await localApi
       .from('hardware_profiles')
       .update(payload)
       .eq('id', selectedId);
@@ -121,7 +121,7 @@ async function saveProfile() {
     setStatus('수정되었습니다.');
   } else {
     // Insert
-    const { error } = await supabase
+    const { error } = await localApi
       .from('hardware_profiles')
       .insert(payload);
     if (error) return setStatus(`생성 실패: ${error.message}`, false);
@@ -135,7 +135,7 @@ async function deleteProfile() {
   if (!selectedId) return setStatus('삭제할 프로필을 선택하세요.', false);
   if (!confirm('정말로 이 하드웨어를 삭제하시겠습니까?')) return;
 
-  const { error } = await supabase
+  const { error } = await localApi
     .from('hardware_profiles')
     .delete()
     .eq('id', selectedId);

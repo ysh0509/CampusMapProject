@@ -1,4 +1,4 @@
-import { supabase } from '/js/admin/common/adminApi.js';
+import { localApi } from '/js/admin/common/adminApi.js';
 import { initAdminHeader } from '/js/admin/common/adminHeader.js';
 import { protectPage } from '/js/admin/common/adminRouterGuard.js';
 
@@ -21,7 +21,7 @@ async function calculateSHA256(file) {
 
 // 히스토리 목록 로드
 async function loadHistory() {
-  const { data, error } = await supabase
+  const { data, error } = await localApi
     .from('firmware_updates')
     .select('*')
     .order('created_at', { ascending: false });
@@ -61,21 +61,21 @@ otaForm.addEventListener('submit', async (e) => {
     // 1. 파일 해시 계산
     const checksum = await calculateSHA256(file);
 
-    // 2. Supabase Storage에 업로드
+    // 2. 레거시 파일 저장소에 업로드
     const fileName = `firmware_${version}_${Date.now()}.bin`;
-    const { data: uploadData, error: uploadError } = await supabase.storage
+    const { data: uploadData, error: uploadError } = await localApi.storage
       .from('firmware')
       .upload(fileName, file);
 
     if (uploadError) throw uploadError;
 
     // 3. 업로드된 파일의 Public URL 가져오기
-    const { data: urlData } = supabase.storage
+    const { data: urlData } = localApi.storage
       .from('firmware')
       .getPublicUrl(fileName);
 
     // 4. DB에 레코드 삽입 (트리거가 작동하여 기존 active 버전을 false로 전환함)
-    const { error: dbError } = await supabase
+    const { error: dbError } = await localApi
       .from('firmware_updates')
       .insert([{
         version,

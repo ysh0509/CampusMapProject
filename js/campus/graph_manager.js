@@ -5,7 +5,7 @@
  */
 
 
-import { supabase } from '../admin/common/adminApi.js';
+import { loadCampusSnapshot } from './local-data.js';
 
 /* =========================================================
    PATH LENGTH
@@ -66,44 +66,13 @@ function pathLength(pathPoints) {
 /* =========================================================
    GRAPH LOAD
 ========================================================= */
-export async function loadGraph() {
-
-  const res = await Promise.all([
-
-    supabase
-      .from('outdoor_nodes')
-      .select('id,name,lat,lng,elevation'),
-
-    supabase
-      .from('indoor_nodes')
-      .select('id,name,x,y,building_id,floor_id'),
-
-    supabase
-      .from('outdoor_edges')
-      .select('id,from_node,to_node,distance,path_points,type,direction,elevation_diff'),
-
-    supabase
-      .from('indoor_edges')
-      .select('id,from_node,to_node,distance,type,direction'),
-
-    supabase
-      .from('transfer_edges')
-      .select('id,outdoor_node_id,indoor_node_id,type,direction')
-
-  ]);
-
-  const failedResult = res.find(result => result.error);
-  if (failedResult) {
-    throw new Error(`그래프 데이터 조회 실패: ${failedResult.error.message}`);
-  }
-
-  const outN = res[0].data || [];
-  const inN  = res[1].data || [];
-
-  const outE = res[2].data || [];
-  const inE  = res[3].data || [];
-
-  const trE  = res[4].data || [];
+export async function loadGraph(snapshot = null) {
+  const tables = (snapshot || await loadCampusSnapshot()).tables;
+  const outN = tables.outdoor_nodes;
+  const inN = tables.indoor_nodes;
+  const outE = tables.outdoor_edges;
+  const inE = tables.indoor_edges;
+  const trE = tables.transfer_edges;
 
   const nodes = [];
   const edges = [];
@@ -198,7 +167,7 @@ export async function loadGraph() {
         ? Number(e.distance)
         : null;
 
-    const ppDist = pathLength(e.path_points);
+    const ppDist = rawDist == null ? pathLength(e.path_points) : null;
 
     const distance =
       rawDist != null
@@ -293,8 +262,8 @@ export async function loadGraph() {
 
     edges.push({
 
-      from: 'out_' + e.outdoor_node_id,
-      to: 'in_' + e.indoor_node_id,
+      from: e.direction === 'indoor_to_outdoor' ? 'in_' + e.indoor_node_id : 'out_' + e.outdoor_node_id,
+      to: e.direction === 'indoor_to_outdoor' ? 'out_' + e.outdoor_node_id : 'in_' + e.indoor_node_id,
 
       distance:
         e.cost != null

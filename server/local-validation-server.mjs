@@ -1,5 +1,8 @@
 import { createReadStream } from 'node:fs';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, stat, realpath } from 'node:fs/promises';
+import { makeSnapshotReader, safeMediaKey } from './campus-public-data.mjs';
+import { makeLocalAdminAuth } from './local-admin-auth.mjs';
+import { insertNodeCandidateBatches } from './candidate-persistence.mjs';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { Pool } from 'pg';
@@ -29,6 +32,9 @@ const pool = new Pool({
   application_name: 'campus-flow-local-validation'
 });
 
+const publicSnapshot = makeSnapshotReader(pool);
+const localAuth = makeLocalAdminAuth(pool);
+const mediaRoot = path.resolve(process.env.LOCAL_MEDIA_DIRECTORY || path.join(workspaceRoot, '.local-media'));
 const legacyMapPath = path.join(workspaceRoot, 'database', 'legacy', 'legacy-schema-map.json');
 const integrationTestPath = path.join(workspaceRoot, 'database', 'tests', 'phase1-integration.sql');
 const legacyPlan = JSON.parse(await readFile(legacyMapPath, 'utf8'));
@@ -86,7 +92,8 @@ const mimeTypes = new Map([
 
 function applySecurityHeaders(response) {
   response.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
-  response.setHeader('Access-Control-Allow-Origin', '*');
+  // Same-origin only. In particular, do not expose loopback data to a hostile site.
+  response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
   response.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, POST, OPTIONS');
   response.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Local-Validation');
   response.setHeader('X-Content-Type-Options', 'nosniff');
@@ -246,29 +253,12 @@ async function runOutdoorNodeCandidateJob(jobId, paths, options) {
       await client.query('begin');
       const campus = await client.query(`select id as campus_id from campus_flow.campuses where code = 'DGU-SEOUL'`);
       if (!campus.rows[0]) throw new Error('DGU-SEOUL 로컬 기준 데이터가 없습니다.');
-      for (let index = 0; index < candidates.length; index += 1) {
-        const candidate = candidates[index];
-        await client.query(`
-          insert into campus_flow.candidates (
-            campus_id, entity_kind, generator_version_id, processing_job_id,
-            candidate_score, feature_set, original_geometry, original_payload
-          ) values (
-            $1, 'NODE', $2, $3, $4, $5::jsonb,
-            st_setsrid(st_makepoint($6, $7), 4326), $8::jsonb
-          )
-        `, [
-          campus.rows[0].campus_id, PHASE4_GENERATORS.node.id, jobId,
-          candidate.score, JSON.stringify(candidate.featureSet),
-          candidate.coordinate[0], candidate.coordinate[1],
-          JSON.stringify({ ...candidate.payload, candidateKey: candidate.key })
-        ]);
-        setOutdoorNodeJobProgress(jobId, {
-          status: 'RUNNING',
-          progress: 90 + Math.round((index + 1) / Math.max(1, candidates.length) * 9),
-          stage: 'SAVING',
-          message: `후보 ${index + 1} / ${candidates.length} DB 저장`
-        });
-      }
+      await insertNodeCandidateBatches(client, {
+        campusId:campus.rows[0].campus_id, generatorId:PHASE4_GENERATORS.node.id, jobId,candidates,
+        onProgress:(saved,total)=>setOutdoorNodeJobProgress(jobId,{
+          status:'RUNNING',progress:90+Math.round(saved/Math.max(1,total)*9),stage:'SAVING',message:`후보 ${saved} / ${total} DB 저장`
+        })
+      });
       await client.query(`
         update campus_flow.processing_jobs
         set status = 'SUCCEEDED', completed_at = now(), output_summary = $2::jsonb
@@ -908,7 +898,7 @@ async function connectAdjacentApprovedNodes() {
   };
 }
 
-async function reviewOutdoorCandidate(body) {
+async function reviewOutdoorCandidate(body, reviewerId = localReviewerId) {
   const candidateId = String(body.candidateId || '');
   const decision = String(body.decision || '').toUpperCase();
   if (!/^[0-9a-f-]{36}$/i.test(candidateId)) {
@@ -1001,7 +991,7 @@ async function reviewOutdoorCandidate(body) {
         $5::jsonb, $6
       )
     `, [
-      candidateId, decision, localReviewerId, finalGeometry,
+      candidateId, decision, reviewerId, finalGeometry,
       finalPayload ? JSON.stringify(finalPayload) : null,
       String(body.reason || '로컬 Phase 4 기능 점검').slice(0, 500)
     ]);
@@ -1029,7 +1019,7 @@ async function reviewOutdoorCandidate(body) {
           candidate.campus_id, serviceArea.rows[0]?.id,
           `OUT-P4-${candidate.id.slice(0, 8)}`,
           `Phase 4 ${payload.kind || 'WAYPOINT'} 후보`, payload.kind || 'WAYPOINT',
-          candidateId, JSON.stringify(payload), PHASE4_GENERATORS.node.version, localReviewerId
+          candidateId, JSON.stringify(payload), PHASE4_GENERATORS.node.version, reviewerId
         ]);
         promotedId = inserted.rows[0].id;
         await client.query(`update campus_flow.candidates set promoted_node_id = $2 where id = $1`, [candidateId, promotedId]);
@@ -1054,7 +1044,7 @@ async function reviewOutdoorCandidate(body) {
           ) returning id
         `, [
           candidate.campus_id, fromNode, toNode, geoJson,
-          JSON.stringify(coordinates), distanceM, PHASE4_GENERATORS.edge.version, localReviewerId
+          JSON.stringify(coordinates), distanceM, PHASE4_GENERATORS.edge.version, reviewerId
         ]);
         promotedId = inserted.rows[0].id;
         await client.query(`update campus_flow.candidates set promoted_edge_id = $2 where id = $1`, [candidateId, promotedId]);
@@ -1062,9 +1052,9 @@ async function reviewOutdoorCandidate(body) {
     }
     await client.query(`
       insert into campus_flow.audit_events (
-        action, target_type, target_id, risk_level, approval_required, after_state, reason
-      ) values ('PHASE4_CANDIDATE_REVIEW', 'candidate', $1, 'HIGH', true, $2::jsonb, $3)
-    `, [candidateId, JSON.stringify({ decision, promotedId }), String(body.reason || '로컬 Phase 4 기능 점검').slice(0, 500)]);
+        actor_id, action, target_type, target_id, risk_level, approval_required, after_state, reason
+      ) values ((select id from campus_flow.admin_principals where id=$4), 'PHASE4_CANDIDATE_REVIEW', 'candidate', $1, 'HIGH', true, $2::jsonb, $3)
+    `, [candidateId, JSON.stringify({ decision, promotedId }), String(body.reason || '로컬 Phase 4 기능 점검').slice(0, 500), reviewerId]);
     await client.query('commit');
     return { candidateId, decision, promotedId };
   } catch (error) {
@@ -1350,7 +1340,7 @@ async function handleApi(request, response, pathname) {
   if (request.method === 'POST' && pathname === '/api/local/outdoor-candidates/review') {
     try {
       requireLocalConfirmation(request);
-      sendJson(response, 200, await reviewOutdoorCandidate(await readJsonBody(request)));
+      sendJson(response, 200, await reviewOutdoorCandidate(await readJsonBody(request), request.localReviewerId ?? localReviewerId));
     } catch (error) {
       sendJson(response, error.statusCode || 500, { error: error.message, code: error.code || null });
     }
@@ -1417,8 +1407,10 @@ async function handleApi(request, response, pathname) {
 }
 
 async function serveStatic(response, pathname) {
-  const requestedPath = pathname === '/' ? '/html/admin/local/local_db_validation.html' : pathname;
-  const decoded = decodeURIComponent(requestedPath);
+  const requestedPath = pathname === '/' ? '/index.html' : pathname;
+  let decoded;
+  try { decoded = decodeURIComponent(requestedPath); } catch { sendJson(response,400,{error:'Invalid path.'});return; }
+  if (!/^\/(?:index\.(?:html|css|js)|admin\.css|(?:html|css|js|assets|mobile)\/[^?#]+)$/.test(decoded) || decoded.split('/').some(part=>part.startsWith('.'))) {sendJson(response,404,{error:'Not found.'});return;}
   const absolutePath = path.resolve(workspaceRoot, `.${decoded}`);
   const relative = path.relative(workspaceRoot, absolutePath);
 
@@ -1428,37 +1420,73 @@ async function serveStatic(response, pathname) {
   }
 
   try {
-    const fileStat = await stat(absolutePath);
+    const actual = await realpath(absolutePath);
+    if (!actual.startsWith(workspaceRoot + path.sep)) throw new Error('Forbidden path');
+    const fileStat = await stat(actual);
     if (!fileStat.isFile()) throw new Error('Not a file');
+    if (!mimeTypes.has(path.extname(actual).toLowerCase())) throw new Error('Unsupported file');
     applySecurityHeaders(response);
+    // Older public map pages use Leaflet and fonts; keep local administration strict.
+    if (!decoded.startsWith('/html/admin/local/') && /\.html$/i.test(decoded)) response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' data: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://unpkg.com; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
     response.writeHead(200, {
-      'Content-Type': mimeTypes.get(path.extname(absolutePath).toLowerCase()) || 'application/octet-stream',
+      'Content-Type': mimeTypes.get(path.extname(actual).toLowerCase()) || 'application/octet-stream',
       'Content-Length': fileStat.size
     });
-    createReadStream(absolutePath).pipe(response);
+    createReadStream(actual).pipe(response);
   } catch {
     sendJson(response, 404, { error: 'Not found.' });
   }
 }
 
+async function handleCampusApi(request, response, pathname) {
+  try {
+    if (request.method === 'GET' && pathname === '/api/campus/snapshot') {
+      const entry = await publicSnapshot.read();
+      applySecurityHeaders(response);
+      response.setHeader('ETag', entry.etag);
+      response.setHeader('Cache-Control','private, no-cache');
+      if(request.headers['if-none-match']===entry.etag){response.writeHead(304);response.end();return;}
+      response.writeHead(200, {'Content-Type':'application/json; charset=utf-8'});response.end(entry.body);return;
+    }
+    if(request.method==='GET' && pathname.startsWith('/api/campus/floor-image/')) {
+      const id=pathname.slice('/api/campus/floor-image/'.length);
+      if(!/^[0-9a-f-]{36}$/i.test(id))throw Object.assign(new Error('Not found.'),{statusCode:404});
+      const result=await pool.query(`select object_key,media_type from campus_flow.floor_plans where id=$1 and is_current`,[id]);
+      const file=result.rows[0];if(!file||!safeMediaKey(file.object_key))throw Object.assign(new Error('Not found.'),{statusCode:404});
+      const actual=await realpath(path.join(mediaRoot,file.object_key));const root=await realpath(mediaRoot);
+      if(!actual.startsWith(root+path.sep))throw Object.assign(new Error('Not found.'),{statusCode:404});
+      const info=await stat(actual);if(!info.isFile())throw Object.assign(new Error('Not found.'),{statusCode:404});
+      applySecurityHeaders(response);response.writeHead(200,{'Content-Type':file.media_type,'Content-Length':info.size});createReadStream(actual).pipe(response);return;
+    }
+    if(request.method==='GET' && pathname==='/api/campus/auth/session') {sendJson(response,200,{user:await localAuth.getUser(request),configured:localAuth.configured});return;}
+    if(request.method==='POST' && pathname==='/api/campus/auth/login') {sendJson(response,200,{user:await localAuth.login(request,response,await readJsonBody(request,16384))});return;}
+    if(request.method==='POST' && pathname==='/api/campus/auth/logout') {localAuth.revoke(request,response);sendJson(response,200,{user:null});return;}
+    sendJson(response,404,{error:'Unknown campus endpoint.'});
+  } catch(error){sendJson(response,error.statusCode || (error.code==='ENOENT'?404:503),{error:error.statusCode?error.message:'Local data unavailable.'});}
+}
+
+const allowedHosts = new Set([`127.0.0.1:${port}`,`localhost:${port}`,`[::1]:${port}`]);
 const server = createServer(async (request, response) => {
-  const url = new URL(request.url || '/', `http://${request.headers.host || `${host}:${port}`}`);
-  if (request.method === 'OPTIONS' && url.pathname.startsWith('/api/local/')) {
-    applySecurityHeaders(response);
-    response.writeHead(204);
-    response.end();
-    return;
-  }
-  if (url.pathname.startsWith('/api/local/')) {
-    const handled = await handleApi(request, response, url.pathname);
-    if (!handled) sendJson(response, 404, { error: 'Unknown local API endpoint.' });
-    return;
-  }
-  if (!['GET', 'HEAD'].includes(request.method || 'GET')) {
-    sendJson(response, 405, { error: 'Method not allowed.' });
-    return;
-  }
-  await serveStatic(response, url.pathname);
+  try {
+    const authority=request.headers.host;
+    if(!allowedHosts.has(authority)){sendJson(response,403,{error:'Loopback host required.'});return;}
+    if(request.headers.origin && request.headers.origin!==`http://${authority}`){sendJson(response,403,{error:'Same origin required.'});return;}
+    if(request.headers['sec-fetch-site']==='cross-site'){sendJson(response,403,{error:'Same origin required.'});return;}
+    const url = new URL(request.url || '/', `http://${authority}`);
+    if (request.method === 'OPTIONS' && url.pathname.startsWith('/api/local/')) {
+      applySecurityHeaders(response);response.writeHead(204);response.end();return;
+    }
+    if(url.pathname.startsWith('/api/campus/')){await handleCampusApi(request,response,url.pathname);return;}
+    if (url.pathname.startsWith('/api/local/')) {
+      if(localAuth.configured){const user=await localAuth.getUser(request);if(!user){sendJson(response,401,{error:'로컬 관리자 로그인 필요'});return;}request.localReviewerId=user.id;}
+      const handled = await handleApi(request, response, url.pathname);
+      if (!handled) sendJson(response, 404, { error: 'Unknown local API endpoint.' });
+      if(request.method==='POST'&&response.statusCode<400)publicSnapshot.invalidate();
+      return;
+    }
+    if (!['GET', 'HEAD'].includes(request.method || 'GET')) {sendJson(response,405,{error:'Method not allowed.'});return;}
+    await serveStatic(response, url.pathname);
+  } catch(error){if(!response.headersSent)sendJson(response,503,{error:'Local server unavailable.'});else response.destroy();}
 });
 
 server.listen(port, host, () => {

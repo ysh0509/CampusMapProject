@@ -8,7 +8,7 @@
 /* =========================================================
    IMPORT
 ========================================================= */
-import { supabase } from '../admin/common/adminApi.js';
+import { localApi } from '../admin/common/adminApi.js';
 import { findPath } from './pathfinder.js';
 
 /* =========================================================
@@ -127,9 +127,10 @@ function setMobilePanelExpanded(expanded) {
 ========================================================= */
 async function loadBuildingsAndFloors() {
   const [bRes, fRes] = await Promise.all([
-    supabase.from('buildings').select('*').order('name'),
-    supabase.from('floors').select('*').order('floor_number')
+    localApi.from('buildings').select('*').order('name'),
+    localApi.from('floors').select('*').order('floor_number')
   ]);
+  if (bRes.error || fRes.error) throw new Error(bRes.error?.message || fRes.error?.message);
   buildings = bRes.data || [];
   floors = fRes.data || [];
   fillSelect(buildingSel, buildings);
@@ -138,24 +139,24 @@ async function loadBuildingsAndFloors() {
 }
 
 async function loadAllNodes() {
-  const { data } = await supabase.from('indoor_nodes').select('*');
+  const { data } = await localApi.from('indoor_nodes').select('*');
   allNodes = data || [];
 }
 
 async function loadAllIndoorEdges() {
-  const { data } = await supabase.from('indoor_edges').select('*');
+  const { data } = await localApi.from('indoor_edges').select('*');
   indoorEdges = data || [];
   buildEdgeMap();
 }
 
 async function loadNodeStatus() {
-  const { data } = await supabase
+  const { data } = await localApi
     .from('node_status')
     .select('node_id, node_scope, last_congestion_level')
     .eq('node_scope', 'indoor');
   const m = new Map();
   (data || []).forEach(r => {
-    m.set(Number(r.node_id), String(r.last_congestion_level || '').toUpperCase());
+    m.set(String(r.node_id), String(r.last_congestion_level || '').toUpperCase());
   });
   nodeStatusMap = m;
 }
@@ -190,7 +191,7 @@ function fillNodeSelectByFloor(floorId, sel) {
   if(!sel) return;
   sel.innerHTML = '<option value="">노드 선택</option>';
   if (!floorId) return;
-  allNodes.filter(n => Number(n.floor_id) === Number(floorId)).filter(n => String(n.name || '').trim() !== '').forEach(n => {
+  allNodes.filter(n => String(n.floor_id) === String(floorId)).filter(n => String(n.name || '').trim() !== '').forEach(n => {
     const opt = document.createElement('option');
     opt.value = n.id;
     opt.textContent = n.name;
@@ -212,8 +213,8 @@ function bindEvents() {
       alert('건물 및 층을 선택하세요.');
       return;
     }
-    currentBuilding = Number(buildingSel.value);
-    currentFloorId = Number(floorSel.value);
+    currentBuilding = String(buildingSel.value);
+    currentFloorId = String(floorSel.value);
     showMapUI();
     await loadFloorAnimated();
     fillFloorSelectByBuilding(currentBuilding, startFloor);
@@ -237,8 +238,8 @@ function bindEvents() {
     clearAllRouteData(); 
 
     // STEP 2: 현재 상태 업데이트
-    currentBuilding = Number(buildingMini.value); // 건물을 명시적으로 업데이트
-    currentFloorId = Number(floorMini.value);
+    currentBuilding = String(buildingMini.value); // 건물을 명시적으로 업데이트
+    currentFloorId = String(floorMini.value);
 
     // STEP 3: [핵심] 바뀐 건물/층에 맞춰 출발/도착지 드롭다운 재생성
     // 1) 출발지/도착지의 '층' 목록을 현재 건물에 맞게 업데이트
@@ -291,8 +292,8 @@ function bindEvents() {
   });
 
   runRouteBtn.onclick = async () => {
-    const startId = Number(startNode.value);
-    const endId = Number(endNode.value);
+    const startId = String(startNode.value);
+    const endId = String(endNode.value);
 
     if (!startId || !endId) {
       alert('출발지/도착지를 선택하세요.');
@@ -350,24 +351,22 @@ function bindEvents() {
 ========================================================= */
 async function loadFloorAnimated() {
   if (imageLayer) imageLayer.setOpacity(0);
-  setTimeout(async () => {
-    await loadFloor();
-    if (imageLayer) imageLayer.setOpacity(1);
-  }, 180);
+  await loadFloor();
+  if (imageLayer) imageLayer.setOpacity(1);
 }
 
 async function loadFloor() {
-  const floor = floors.find(f => Number(f.id) === Number(currentFloorId));
+  const floor = floors.find(f => String(f.id) === String(currentFloorId));
   if (!floor) return;
   loadImage(floor.map_image_url);
-  nodes = allNodes.filter(n => Number(n.floor_id) === Number(currentFloorId));
+  nodes = allNodes.filter(n => String(n.floor_id) === String(currentFloorId));
   renderNodes();
 }
 
 function loadImage(url) {
   if (imageLayer) map.removeLayer(imageLayer);
   const bounds = [[0, 0], [1000, 1000]];
-  imageLayer = L.imageOverlay(url, bounds, { opacity: 0 }).addTo(map);
+  imageLayer = url ? L.imageOverlay(url, bounds, { opacity: 0 }).addTo(map) : null;
   map.fitBounds(bounds);
 }
 
@@ -412,10 +411,10 @@ function clearAllRouteData() {
 function buildGraphObj() {
   const graph = new Map();
   const nodeMap = new Map();
-  allNodes.forEach(n => { nodeMap.set(Number(n.id), { id: Number(n.id), lat: Number(n.y), lng: Number(n.x) }); });
+  allNodes.forEach(n => { nodeMap.set(String(n.id), { id: String(n.id), x: Number(n.x), y: Number(n.y), type: 'indoor', floor_id: n.floor_id }); });
   indoorEdges.forEach(e => {
-    const from = Number(e.from_node);
-    const to = Number(e.to_node);
+    const from = String(e.from_node);
+    const to = String(e.to_node);
     if (!graph.has(from)) graph.set(from, []);
     graph.get(from).push({ to, edge: normalizeEdge(e) });
     if (e.direction === 'bidirectional' || e.is_bidirectional) {
@@ -433,8 +432,8 @@ function normalizeEdge(e) {
 function buildEdgeMap() {
   edgeMap.clear();
   indoorEdges.forEach(e => {
-    const from = Number(e.from_node);
-    const to = Number(e.to_node);
+    const from = String(e.from_node);
+    const to = String(e.to_node);
     edgeMap.set(`${from}-${to}`, e);
     edgeMap.set(`${to}-${from}`, e);
   });
@@ -448,15 +447,15 @@ function buildFloorRouteSteps(route) {
   route.forEach(id => {
     const node = getNodeById(id);
     if (!node) return;
-    const floorId = Number(node.floor_id);
+    const floorId = String(node.floor_id);
     if (!grouped.has(floorId)) grouped.set(floorId, []);
-    grouped.get(floorId).push(Number(id));
+    grouped.get(floorId).push(String(id));
   });
   if (!route || route.length === 0) return;
   const startNodeId = route[0];
   const endNodeId = route[route.length - 1];
-  const startFloorId = Number(getNodeById(startNodeId)?.floor_id);
-  const endFloorId = Number(getNodeById(endNodeId)?.floor_id);
+  const startFloorId = String(getNodeById(startNodeId)?.floor_id);
+  const endFloorId = String(getNodeById(endNodeId)?.floor_id);
   grouped.forEach((nodeIds, floorId) => {
     const unique = [...new Set(nodeIds)];
     const isStartFloor = floorId === startFloorId;
@@ -465,8 +464,8 @@ function buildFloorRouteSteps(route) {
     floorRouteSteps.push({ floorId, nodes: unique });
   });
   floorRouteSteps.sort((a, b) => {
-    const aFirst = route.find(id => Number(getNodeById(id)?.floor_id) === a.floorId);
-    const bFirst = route.find(id => Number(getNodeById(id)?.floor_id) === b.floorId);
+    const aFirst = route.find(id => String(getNodeById(id)?.floor_id) === a.floorId);
+    const bFirst = route.find(id => String(getNodeById(id)?.floor_id) === b.floorId);
     return route.indexOf(aFirst) - route.indexOf(bFirst);
   });
 }
@@ -477,7 +476,7 @@ async function goNextFloorStep() {
     return;
   }
   const step = floorRouteSteps[currentFloorStepIndex];
-  currentFloorId = Number(step.floorId);
+  currentFloorId = String(step.floorId);
   floorMini.value = currentFloorId;
   clearRoute();
   clearRouteNodeMarkers();
@@ -502,7 +501,7 @@ async function drawFloorStepRoute(route) {
     if (!edge) continue;
     const from = getNodeById(a);
     const to = getNodeById(b);
-    if (!from || !to || Number(from.floor_id) !== currentFloorId) continue;
+    if (!from || !to || String(from.floor_id) !== currentFloorId) continue;
 
     // [체크] 계단 회피 모드인데 계단(stairs) 경로가 포함되어 있는지 확인
     // (만약 findPath가 완벽하다면 이 조건에 걸리지 않아야 정상입니다)
@@ -514,7 +513,7 @@ async function drawFloorStepRoute(route) {
 
     if (edge.path_points && edge.path_points.length) {
       let pts = [...edge.path_points];
-      if (Number(edge.from_node) !== Number(a)) pts.reverse();
+      if (String(edge.from_node) !== String(a)) pts.reverse();
       pts.forEach(p => {
         coords.push(Array.isArray(p) ? [p[1], p[0]] : [p.y, p.x]);
       });
@@ -547,9 +546,9 @@ async function drawFloorStepRoute(route) {
 
 
 function showFloorOverlay(floorId) {
-  const floor = floors.find(f => Number(f.id) === Number(floorId));
+  const floor = floors.find(f => String(f.id) === String(floorId));
   const text = floor?.floor_number ?? floorId;
-  floorOverlay.innerHTML = `${text}층 이동`;
+  floorOverlay.textContent = `${text}층 이동`;
   floorOverlay.classList.remove('hidden');
   setTimeout(() => floorOverlay.classList.add('hidden'), 1500);
 }
@@ -564,5 +563,5 @@ function clearRouteNodeMarkers() {
   routeNodeMarkers = [];
 }
 
-function getNodeById(id) { return allNodes.find(n => Number(n.id) === Number(id)); }
-function levelOfNode(nodeId) { return nodeStatusMap.get(Number(nodeId)) || null; }
+function getNodeById(id) { return allNodes.find(n => String(n.id) === String(id)); }
+function levelOfNode(nodeId) { return nodeStatusMap.get(String(nodeId)) || null; }

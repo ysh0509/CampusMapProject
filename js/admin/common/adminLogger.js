@@ -1,6 +1,6 @@
 // /js/admin/common/adminLogger.js
 
-import { supabase } from './adminApi.js';
+import { localApi } from './adminApi.js';
 
 /**
  * 관리자 액션 로그 기록
@@ -35,7 +35,7 @@ export async function logAction({
     const {
       data: { user },
       error: userError
-    } = await supabase.auth.getUser();
+    } = await localApi.auth.getUser();
 
     if (userError) {
       console.error('[adminLogger] 사용자 조회 실패', userError);
@@ -58,7 +58,7 @@ export async function logAction({
     const kstISOString = kstDate.toISOString().replace(/\.\d{3}Z$/, '');
 
     // 4. 로그 저장
-    const { error } = await supabase
+    const { error } = await localApi
       .from('admin_logs')
       .insert({
         admin_id: user.id,

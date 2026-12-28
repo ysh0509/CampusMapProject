@@ -11,7 +11,7 @@ const elements = {
   validationEmpty: document.getElementById('validation-empty')
 };
 
-const LOCAL_API_ORIGIN = window.location.port === '4174' ? '' : 'http://127.0.0.1:4174';
+const LOCAL_API_ORIGIN = '';
 
 const tableRoles = {
   service_areas: '필동·장충동 외부 길찾기 허용 범위',

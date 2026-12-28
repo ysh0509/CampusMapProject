@@ -1,7 +1,7 @@
 const params = new URLSearchParams(window.location.search);
 const selectedTable = params.get('table') || 'campuses';
 const pageSize = 50;
-const LOCAL_API_ORIGIN = window.location.port === '4174' ? '' : 'http://127.0.0.1:4174';
+const LOCAL_API_ORIGIN = '';
 let offset = Math.max(Number(params.get('offset')) || 0, 0);
 let currentPayload = null;
 

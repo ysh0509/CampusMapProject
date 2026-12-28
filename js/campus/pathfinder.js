@@ -74,8 +74,10 @@ function haversineMetres(a, b) {
 }
 
 export function estimateDistance(aId, bId, nodeMap) {
-  const a = nodeFor(nodeMap, aId);
-  const b = nodeFor(nodeMap, bId);
+  return estimateNodeDistance(nodeFor(nodeMap, aId), nodeFor(nodeMap, bId));
+}
+
+function estimateNodeDistance(a, b) {
   if (!a || !b) return 0;
 
   if (a.type === 'outdoor' && b.type === 'outdoor'
@@ -114,7 +116,7 @@ function edgeCost(edge, profileKey) {
   const edgeType = String(edge?.edgeType || 'walk').toLowerCase();
   const congestion = normalizedCongestion(edge);
 
-  if (profileKey === 'stairs_avoid' && ['stairs', 'escalator'].includes(edgeType)) {
+  if (profileKey === 'stairs_avoid' && (edgeType === 'stairs' || edgeType === 'escalator')) {
     return Infinity;
   }
 
@@ -141,12 +143,27 @@ function reconstructPath(cameFrom, start, goal) {
   while (current !== start) {
     current = cameFrom.get(current);
     if (current === undefined) return [];
-    path.unshift(current);
+    path.push(current);
   }
-  return path;
+  return path.reverse();
+}
+
+// Only one transit scan per request/batch; never retain state between calls,
+// because congestion or topology may change between route requests.
+function hasFixedCostTransit(graph) {
+  for (const neighbors of graph.values()) {
+    for (const neighbor of neighbors) {
+      if (String(neighbor?.edge?.edgeType || '').toLowerCase() === 'subway') return true;
+    }
+  }
+  return false;
 }
 
 export function findRoute(graphObj, start, goal, mode = 'optimal', options = {}) {
+  return findRouteInternal(graphObj, start, goal, mode, options, {});
+}
+
+function findRouteInternal(graphObj, start, goal, mode, options, request) {
   const algorithm = options.algorithm === 'dijkstra' ? 'dijkstra' : 'astar';
   const profileKey = ROUTING_PROFILES[mode] ? mode : 'optimal';
   const graph = graphObj?.graph;
@@ -162,22 +179,27 @@ export function findRoute(graphObj, start, goal, mode = 'optimal', options = {})
   };
 
   if (!(graph instanceof Map) || start == null || goal == null) return emptyResult;
-  if (!nodeFor(nodeMap, start) || !nodeFor(nodeMap, goal)) return emptyResult;
+  const startNode = nodeFor(nodeMap, start);
+  const goalNode = nodeFor(nodeMap, goal);
+  if (!startNode || !goalNode) return emptyResult;
   if (start === goal) return { ...emptyResult, path: [start], found: true, totalCost: 0 };
 
   const frontier = new MinHeap();
   const cameFrom = new Map();
   const bestCost = new Map([[start, 0]]);
   const settled = new Set();
-  const containsFixedCostTransit = [...graph.values()].some(neighbors =>
-    neighbors.some(neighbor => String(neighbor?.edge?.edgeType || '').toLowerCase() === 'subway')
-  );
-  const heuristicFactor = containsFixedCostTransit
-    ? 0
-    : (profileKey === 'optimal' ? 0.5 : 1 / 1.4);
-  const routeHeuristic = nodeId => algorithm === 'astar'
-    ? estimateDistance(nodeId, goal, nodeMap) * heuristicFactor
-    : 0;
+  const useHeuristic = algorithm === 'astar'
+    && !(request.containsFixedCostTransit ??= hasFixedCostTransit(graph));
+  const heuristicFactor = profileKey === 'optimal' ? 0.5 : 1 / 1.4;
+  const routeHeuristic = useHeuristic ? nodeId => {
+    const cache = request.distances ??= new Map();
+    let distance = cache.get(nodeId);
+    if (distance === undefined) {
+      distance = estimateNodeDistance(nodeFor(nodeMap, nodeId), goalNode);
+      cache.set(nodeId, distance);
+    }
+    return distance * heuristicFactor;
+  } : () => 0;
   const initialHeuristic = routeHeuristic(start);
   frontier.push({ nodeId: start, cost: 0, priority: initialHeuristic });
 
@@ -218,5 +240,6 @@ export function findPath(graphObj, start, goal, mode = 'optimal') {
 }
 
 export function findRoutes(graphObj, start, goal, modes, options = {}) {
-  return (modes || []).map(mode => findRoute(graphObj, start, goal, mode, options));
+  const request = {};
+  return (modes || []).map(mode => findRouteInternal(graphObj, start, goal, mode, options, request));
 }

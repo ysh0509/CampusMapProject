@@ -34,3 +34,7 @@ node_modules/
 dist/
 build/
 *.log
+
+# Private local media and credentials
+.local-media/
+.local-admin.env

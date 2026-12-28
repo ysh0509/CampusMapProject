@@ -1,18 +1,13 @@
 <!DOCTYPE html>
-<script>
-  window.__ENV = {
-    SUPABASE_URL: 'https://zetmjnilmdfurkjafwte.supabase.co',
-    SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpldG1qbmlsbWRmdXJramFmd3RlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU3OTQ1NDAsImV4cCI6MjA5MTM3MDU0MH0.7BRTPKLPIefRfH32EOceQ_l9rOFE-j2LX2-v13QKEj8'
-  };
-</script>
+
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Smart Campus Mobile</title>
-    
+
     <!-- Leaflet CSS -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="/assets/vendor/leaflet/leaflet.css" />
     <!-- 모바일 전용 스타일 -->
     <link rel="stylesheet" href="mobile.css">
 </head>
@@ -30,9 +25,9 @@
     <!-- 3. 하단 시트 (Bottom Sheet): 검색 및 경로 설정의 핵심 UI -->
     <div id="bottom-sheet" class="bottom-sheet">
         <div class="sheet-handle"></div>
-        
+
         <div class="sheet-content">
-            
+
             <!-- [A] 검색 섹션: 네이버 지도 스타일의 입력창과 추천 리스트 -->
             <div id="search-section" class="search-container">
                 <div class="search-bar-wrapper">
@@ -63,7 +58,7 @@
                     <span class="label">도착지</span>
                     <span id="end-display" class="value">미선택</span>
                 </div>
-                
+
                 <!-- 경로 모드 선택 (기존 COST_ORDER 반영) -->
                 <div class="route-mode-selector" style="margin: 15px 0; display: flex; justify-content: space-between; font-size: 13px; color: #64748b;">
                     <label><input type="radio" name="cost-mode" value="optimal" checked> 최적</label>
@@ -84,7 +79,7 @@
     </div>
 
     <!-- Leaflet JS -->
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="/assets/vendor/leaflet/leaflet.js"></script>
     <!-- 모바일 전용 로직 (ES Modules) -->
     <script type="module" src="mobile.js"></script>
 </body>

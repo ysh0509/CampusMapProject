@@ -10,7 +10,7 @@
  * 
  */
 
-import { supabase } from '../admin/common/adminApi.js';
+import { loadCampusSnapshot, subscribeCampusSnapshot } from './local-data.js';
 import { initMap } from '../campus/map_core.js';
 import { loadGraph } from '../campus/graph_manager.js';
 import { drawPath, clearPath } from '../campus/renderer.js';
@@ -35,7 +35,6 @@ const state = {
 const COST_ORDER = ['optimal', 'fastest', 'stairs_avoid'];
 let routeWorker = null;
 let routeRequestId = 0;
-let graphReloadTimer = null;
 
 // DOM 요소 참조
 const startToggle = document.getElementById('startToggle');
@@ -73,11 +72,10 @@ init();
 
 async function init() {
   try {
-    const [graph, buildingRes, statusRes] = await Promise.all([
-      loadGraph(),
-      supabase.from('buildings').select('id,name'),
-      supabase.from('node_status').select('node_id,node_scope,last_congestion_level')
-    ]);
+    const snapshot = await loadCampusSnapshot();
+    const graph = await loadGraph(snapshot);
+    const buildingRes = {data:snapshot.tables.buildings};
+    const statusRes = {data:snapshot.tables.node_status};
 
     state.graph = graph;
     state.indoorNodes = [...graph.nodeMap.values()]
@@ -183,6 +181,8 @@ function bindUI() {
 /**
  * [개선 버전] 혼잡도 알림이 포함된 경로 가이드 생성 함수
  */
+function escapeText(value) {return String(value).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
 function generateGuideText(path, nodeMap, nodeDegreeMap) {
   if (!path || path.length === 0) return '경로 정보가 없습니다.';
 
@@ -239,11 +239,11 @@ function generateGuideText(path, nodeMap, nodeDegreeMap) {
     idx === 0 || n.text !== meaningfulNodes[idx - 1].text
   );
 
-  let result = `<span class="guide-node">${uniqueNodes[0].text}${uniqueNodes[0].isCongested ? ' <small>⚠️ 혼잡</small>' : ''}</span>`;
+  let result = `<span class="guide-node">${escapeText(uniqueNodes[0].text)}${uniqueNodes[0].isCongested ? ' <small>⚠️ 혼잡</small>' : ''}</span>`;
   for (let i = 1; i < uniqueNodes.length; i++) {
     const node = uniqueNodes[i];
     const congestionTag = node.isCongested ? ' <small>⚠️ 혼잡</small>' : '';
-    result += ` <span class="guide-arrow">→</span> <span class="guide-node">${node.text}${congestionTag}</span>`;
+    result += ` <span class="guide-arrow">→</span> <span class="guide-node">${escapeText(node.text)}${congestionTag}</span>`;
   }
 
   return result;
@@ -514,33 +514,16 @@ function resetAll() {
  * 실시간 데이터 구독 (Edges & Node Status)
  */
 function subscribeRealtime() {
-  // 1. 엣지 변경 시 그래프 재로드
-  supabase.channel('edges-update')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'outdoor_edges' }, async () => {
-      clearTimeout(graphReloadTimer);
-      graphReloadTimer = setTimeout(async () => {
-        state.graph = await loadGraph();
-        initializeRouteWorker(state.graph);
-        invalidateMarkers();
-        if (state.start.type === 'outdoor' || state.end.type === 'outdoor') renderOutdoor();
-        if (state.start.id && state.end.id) runRoute();
-      }, 300);
-    })
-    .subscribe();
-
-  // 2. 노드 혼잡도(Status) 변경 시 실시간 반영
-  supabase.channel('status-update')
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'node_status' }, (payload) => {
-      const { node_id, node_scope, last_congestion_level } = payload.new;
-      const key = `${node_scope}_${node_id}`;
-      state.nodeStatus.set(key, last_congestion_level);
-      
-      // 현재 경로가 활성화되어 있다면 가이드 텍스트 갱신
-      if (state.routes.length > 0 && state.routes[state.activeRoute] && !state.routes[state.activeRoute].disabled) {
-        renderRoutes(); 
-      }
-    })
-    .subscribe();
+  subscribeCampusSnapshot(async snapshot => {
+    state.graph = await loadGraph(snapshot);
+    state.buildings = snapshot.tables.buildings;
+    state.indoorNodes = snapshot.tables.indoor_nodes;
+    state.nodeStatus = new Map(snapshot.tables.node_status.map(s=>[`${s.node_scope}_${s.node_id}`,s.last_congestion_level]));
+    initializeRouteWorker(state.graph);
+    invalidateMarkers();
+    if (state.start.type === 'outdoor' || state.end.type === 'outdoor') renderOutdoor();
+    if (state.start.id && state.end.id) runRoute();
+  }, () => setStatus('로컬 데이터 업데이트 실패 · 재시도 중'));
 }
 
 document.addEventListener('keydown', e => { if (e.key === 'Escape') resetAll(); });

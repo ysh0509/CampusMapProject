@@ -1,4 +1,4 @@
-import { supabase } from '/js/admin/common/adminApi.js';
+import { localApi } from '/js/admin/common/adminApi.js';
 import { initAdminHeader } from '/js/admin/common/adminHeader.js';
 import { protectPage } from '/js/admin/common/adminRouterGuard.js';
 
@@ -27,7 +27,7 @@ const deviceCards = new Map();
  */
 async function loadHardwareIds() {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await localApi
       .from('device_logs')
       .select('hardware_id');
 
@@ -122,7 +122,7 @@ function appendLogToTerminal(log) {
  * DB에서 초기 로그 로드 (필터 적용)
  */
 async function loadInitialLogs() {
-  let query = supabase
+  let query = localApi
     .from('device_logs')
     .select('*')
     .order('created_at', { ascending: false })
@@ -152,10 +152,10 @@ async function refreshDisplay() {
 }
 
 /**
- * Supabase Realtime 구독
+ * 레거시 변경 알림 구독
  */
 function subscribeToLogs() {
-  supabase
+  localApi
     .channel('device-log-stream')
     .on(
       'postgres_changes',

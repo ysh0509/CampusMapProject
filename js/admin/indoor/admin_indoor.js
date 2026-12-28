@@ -1,6 +1,6 @@
 import { protectPage } from '../common/adminRouterGuard.js';
 import { initAdminHeader } from '../common/adminHeader.js';
-import { supabase } from '../common/adminApi.js';
+import { localApi } from '../common/adminApi.js';
 
 // 페이지 보호 및 헤더 초기화
 await protectPage();
@@ -111,7 +111,7 @@ function switchView(m) {
 // --- 데이터 로딩 로직 ---
 
 async function loadBuildings() {
-  const { data, error } = await supabase.from('buildings').select('*');
+  const { data, error } = await localApi.from('buildings').select('*');
   if (!error) {
     buildings = data || [];
     fillBuildingSelect(fBuildingSel);
@@ -133,7 +133,7 @@ function fillBuildingSelect(sel) {
 }
 
 async function loadFloors() {
-  const { data, error } = await supabase.from('floors').select('*');
+  const { data, error } = await localApi.from('floors').select('*');
   if (!error) {
     floors = data || [];
     renderFloorList();
@@ -176,13 +176,13 @@ function renderFloorList() {
       const action = btn.dataset.action;
       if (action === 'delete') {
         if (!confirm('이 층과 연결된 도면 정보를 삭제하시겠습니까?')) return;
-        const { error } = await supabase.from('floors').delete().eq('id', id);
+        const { error } = await localApi.from('floors').delete().eq('id', id);
         if (!error) loadFloors();
       } else if (action === 'edit') {
         const floor = floors.find(f => String(f.id) === String(id));
         const newImg = prompt('변경할 도면 이미지 URL을 입력하세요.', floor.map_image_url || '');
         if (newImg) {
-          const { error } = await supabase.from('floors').update({ map_image_url: newImg }).eq('id', id);
+          const { error } = await localApi.from('floors').update({ map_image_url: newImg }).eq('id', id);
           if (!error) loadFloors();
         }
       }
@@ -196,7 +196,7 @@ btnAddBuilding.onclick = async () => {
   const name = bName.value.trim();
   if (!name) { setStatus('건물 이름을 입력해 주세요.'); return; }
 
-  const { error } = await supabase.from('buildings').insert({ name });
+  const { error } = await localApi.from('buildings').insert({ name });
   if (error) {
     setStatus('건물을 추가하지 못했습니다.');
   } else {
@@ -214,13 +214,13 @@ btnUpload.onclick = async () => {
     const fileExt = file.name.split('.').pop()?.toLowerCase();
     const fileName = `indoor/floor_${Date.now()}.${fileExt}`;
 
-    const { error: uploadError } = await supabase.storage
+    const { error: uploadError } = await localApi.storage
       .from('maps')
       .upload(fileName, file, { upsert: true });
 
     if (uploadError) throw uploadError;
 
-    const { data: pub } = supabase.storage.from('maps').getPublicUrl(fileName);
+    const { data: pub } = localApi.storage.from('maps').getPublicUrl(fileName);
     fImageUrl.value = pub.publicUrl;
     setStatus('도면 이미지 업로드가 완료되었습니다.');
   } catch (e) {
@@ -236,7 +236,7 @@ btnAddFloor.onclick = async () => {
 
   if (!bid || !flr || !img) { setStatus('건물, 층, 이미지 정보를 모두 입력해 주세요.'); return; }
 
-  const { error } = await supabase.from('floors').insert({
+  const { error } = await localApi.from('floors').insert({
     building_id: bid,
     floor_number: flr,
     map_image_url: img,
@@ -260,7 +260,7 @@ btnLoadFloor.onclick = async () => {
   const flr = Number(selFloor.value);
   if (!bid || !flr) { setStatus('편집할 건물과 층을 선택해 주세요.'); return; }
 
-  const { data: floor, error } = await supabase.from('floors')
+  const { data: floor, error } = await localApi.from('floors')
     .select('*').eq('building_id', bid).eq('floor_number', flr).single();
 
   if (error || !floor) { setStatus('등록된 층 도면을 찾을 수 없습니다.'); return; }
@@ -273,8 +273,8 @@ btnLoadFloor.onclick = async () => {
 };
 
 async function loadNodesEdges(floorId) {
-  const { data: n } = await supabase.from('indoor_nodes').select('*').eq('floor_id', floorId);
-  const { data: e } = await supabase.from('indoor_edges').select('*');
+  const { data: n } = await localApi.from('indoor_nodes').select('*').eq('floor_id', floorId);
+  const { data: e } = await localApi.from('indoor_edges').select('*');
   
   nodes = n || [];
   edges = (e || []).filter(ed => 
@@ -368,7 +368,7 @@ function renderMap() {
     
     m.on('dragend', async ev => {
       const coordinates = toStoredCoordinates(ev.target.getLatLng());
-      await supabase.from('indoor_nodes').update(coordinates).eq('id', n.id);
+      await localApi.from('indoor_nodes').update(coordinates).eq('id', n.id);
       loadNodesEdges(currentFloor.id);
     });
 
@@ -479,7 +479,7 @@ async function createEdge(a, b) {
     if (mInput && !isNaN(mInput) && parseFloat(mInput) > 0) {
       const mDist = parseFloat(mInput);
       const newScale = pxDist / mDist;
-      await supabase.from('floors').update({ scale: newScale }).eq('id', currentFloor.id);
+      await localApi.from('floors').update({ scale: newScale }).eq('id', currentFloor.id);
       currentFloor.scale = newScale;
       realDist = mDist;
     } else {
@@ -490,7 +490,7 @@ async function createEdge(a, b) {
     realDist = pxDist / currentFloor.scale;
   }
 
-  await supabase.from('indoor_edges').insert({
+  await localApi.from('indoor_edges').insert({
     from_node: from.id, to_node: to.id, distance: realDist,
     px_distance: pxDist, type, direction, is_bidirectional
   });
@@ -505,7 +505,7 @@ async function createEdgeBatch(a, b) {
   const pxDist = calcPxDistance(from, to);
   const realDist = (currentFloor.scale && currentFloor.scale !== 1) ? (pxDist / currentFloor.scale) : pxDist;
 
-  await supabase.from('indoor_edges').insert({
+  await localApi.from('indoor_edges').insert({
     from_node: from.id,
     to_node: to.id,
     distance: realDist,
@@ -522,7 +522,7 @@ async function openEdgeModal(e) {
 
   if (action === '2') {
     if (!confirm('정말 삭제하시겠습니까?')) return;
-    await supabase.from('indoor_edges').delete().eq('id', e.id);
+    await localApi.from('indoor_edges').delete().eq('id', e.id);
     loadNodesEdges(currentFloor.id);
     return;
   }
@@ -532,7 +532,7 @@ async function openEdgeModal(e) {
     const type = prompt('경로 타입을 입력하세요 (walk/stairs/elevator)', e.type);
     const bidir = confirm('양방향 경로입니까?');
     if (!isNaN(dist) && type) {
-      await supabase.from('indoor_edges').update({
+      await localApi.from('indoor_edges').update({
         distance: dist, type, direction: bidir ? 'bidirectional' : 'one-way', is_bidirectional: bidir
       }).eq('id', e.id);
       loadNodesEdges(currentFloor.id);
@@ -545,7 +545,7 @@ async function openEdgeModal(e) {
       const [pStr, mStr] = input.split(',');
       const pVal = parseFloat(pStr), mVal = parseFloat(mStr);
       if (!isNaN(pVal) && !isNaN(mVal) && mVal > 0) {
-        await supabase.from('floors').update({ scale: pVal / mVal }).eq('id', currentFloor.id);
+        await localApi.from('floors').update({ scale: pVal / mVal }).eq('id', currentFloor.id);
         location.reload();
       }
     }
@@ -566,7 +566,7 @@ map.on('dblclick', async (e) => {
   if (!name) return;
 
   const coordinates = toStoredCoordinates(e.latlng);
-  const { error } = await supabase.from('indoor_nodes').insert({
+  const { error } = await localApi.from('indoor_nodes').insert({
     name, ...coordinates,
     building_id: currentFloor.building_id, floor_id: currentFloor.id, type: 'normal'
   });

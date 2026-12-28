@@ -1,6 +1,6 @@
 import { protectPage } from '../common/adminRouterGuard.js';
 import { initAdminHeader } from '../common/adminHeader.js';
-import { supabase } from '../common/adminApi.js';
+import { localApi } from '../common/adminApi.js';
 import { logAction } from '../common/adminLogger.js';
 
 
@@ -45,8 +45,8 @@ function setStatus(text) {
 async function loadAll() {
   clearMap();
 
-  const nodeRes = await supabase.from('outdoor_nodes').select('*');
-  const edgeRes = await supabase.from('outdoor_edges').select('*');
+  const nodeRes = await localApi.from('outdoor_nodes').select('*');
+  const edgeRes = await localApi.from('outdoor_edges').select('*');
 
   if (nodeRes.error) setStatus('노드 로드 실패');
   if (edgeRes.error) setStatus('엣지 로드 실패');
@@ -223,7 +223,7 @@ map.on('dblclick', async (e) => {
 
   const elevation = prompt('고도 (m) - optional', '');
 
-  const { error } = await supabase.from('outdoor_nodes').insert({
+  const { error } = await localApi.from('outdoor_nodes').insert({
     name,
     lat: e.latlng.lat,
     lng: e.latlng.lng,
@@ -261,7 +261,7 @@ async function createEdge() {
     elevation_diff
   };
 
-  const { error } = await supabase.from('outdoor_edges').insert(edgePayload);
+  const { error } = await localApi.from('outdoor_edges').insert(edgePayload);
 
   if (error) {
     console.error('EDGE INSERT ERROR:', error);
@@ -291,7 +291,7 @@ async function openEdgeModal(edge) {
   );
 
   if (action === '2') { // 삭제
-    const { error } = await supabase.from('outdoor_edges')
+    const { error } = await localApi.from('outdoor_edges')
       .delete()
       .eq('id', edge.id);
 
@@ -318,7 +318,7 @@ async function openEdgeModal(edge) {
     const distance = parseFloat(prompt('거리', edge.distance));
     const direction = prompt('direction (bidirectional/one-way)', edge.direction);
 
-    const { error } = await supabase.from('outdoor_edges')
+    const { error } = await localApi.from('outdoor_edges')
       .update({ name, distance, direction })
       .eq('id', edge.id);
 
@@ -352,7 +352,7 @@ async function openEdgeModal(edge) {
       return;
     }
 
-    const { error } = await supabase
+    const { error } = await localApi
       .from('outdoor_edges')
       .update({ type })
       .eq('id', edge.id);

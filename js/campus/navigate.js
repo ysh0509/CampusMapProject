@@ -11,7 +11,7 @@
  */
 
 
-import { supabase } from '/js/admin/common/adminApi.js';
+import { loadCampusSnapshot } from './local-data.js';
 import { initMap } from './map_core.js';
 import { loadGraph } from './graph_manager.js';
 import { drawPath, clearPath } from './renderer.js';
@@ -72,17 +72,11 @@ async function init() {
 }
 
 async function loadAllData() {
-    const [graph, indoorRes, buildingRes, floorRes] = await Promise.all([
-        loadGraph(),
-        supabase.from('indoor_nodes').select('*'),
-        supabase.from('buildings').select('*').order('name'),
-        supabase.from('floors').select('*').order('floor_number')
-    ]);
-
-    state.graph = graph;
-    state.indoorNodes = indoorRes.data || [];
-    state.buildings = buildingRes.data || [];
-    state.floors = floorRes.data || [];
+    const snapshot = await loadCampusSnapshot();
+    state.graph = await loadGraph(snapshot);
+    state.indoorNodes = snapshot.tables.indoor_nodes;
+    state.buildings = snapshot.tables.buildings;
+    state.floors = snapshot.tables.floors;
 
     // 초기 데이터 채우기
     populateInitialUI();

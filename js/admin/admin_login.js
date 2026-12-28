@@ -1,4 +1,4 @@
-import { supabase } from './common/adminApi.js';
+import { localApi } from './common/adminApi.js';
 
 const loginBtn = document.getElementById('login-btn');
 const forgotBtn = document.getElementById('forgot-password-btn');
@@ -10,14 +10,15 @@ async function login() {
   const password = document.getElementById('password').value;
   errorMsg.style.display = 'none';
 
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { error } = await localApi.auth.signInWithPassword({ email, password });
 
   if (error) {
+    errorMsg.textContent = error.message;
     errorMsg.style.display = 'block';
     return;
   }
 
-  location.href = 'admin_dashboard.html';
+  location.href = '/html/admin/local/local_db_validation.html';
 }
 
 // 2. 비밀번호 재설정 기능 (이메일 발송)
@@ -28,7 +29,7 @@ async function resetPassword() {
     return;
   }
 
-  const { error } = await supabase.auth.resetPasswordForEmail(email);
+  const { error } = await localApi.auth.resetPasswordForEmail(email);
 
   if (error) {
     alert('이메일 발송 실패: ' + error.message);

@@ -1,6 +1,6 @@
 import { protectPage } from './common/adminRouterGuard.js';
 import { initAdminHeader } from './common/adminHeader.js';
-import { supabase } from './common/adminApi.js';
+import { localApi } from './common/adminApi.js';
 
 await protectPage();
 initAdminHeader('edges');
@@ -9,7 +9,7 @@ const list = document.getElementById('edge-list');
 
 async function loadEdges() {
 
-  const { data } = await supabase
+  const { data } = await localApi
     .from('outdoor_edges')
     .select('*')
     .order('id');
@@ -40,7 +40,7 @@ function render(data) {
 
     // DELETE
     div.querySelector('.delete').onclick = async () => {
-      await supabase.from('outdoor_edges').delete().eq('id', e.id);
+      await localApi.from('outdoor_edges').delete().eq('id', e.id);
     };
 
     // UPDATE
@@ -50,7 +50,7 @@ function render(data) {
       const direction = prompt('방향 (bidirectional / one-way)', e.direction);
       const distance = parseFloat(prompt('거리', e.distance));
 
-      await supabase
+      await localApi
         .from('outdoor_edges')
         .update({
           name,
@@ -72,7 +72,7 @@ loadEdges();
 // =========================
 // REALTIME
 // =========================
-supabase
+localApi
   .channel('edges-changes')
   .on(
     'postgres_changes',

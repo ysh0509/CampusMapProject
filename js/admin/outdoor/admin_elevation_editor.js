@@ -1,6 +1,6 @@
 import { protectPage } from '../common/adminRouterGuard.js';
 import { initAdminHeader } from '../common/adminHeader.js';
-import { supabase } from '../common/adminApi.js';
+import { localApi } from '../common/adminApi.js';
 import { logAction } from '../common/adminLogger.js';
 
 await protectPage();
@@ -32,7 +32,7 @@ let dragBox = null;
 async function loadNodes() {
   clear();
 
-  const { data } = await supabase
+  const { data } = await localApi
     .from('outdoor_nodes')
     .select('*');
 
@@ -154,7 +154,7 @@ window.applyElevation = async function () {
   const beforeData = target.map(n => ({ id: n.id, elevation: n.elevation }));
   const afterData = target.map(n => ({ id: n.id, elevation: parseFloat(value.toFixed(2)) }));
 
-  const { error } = await supabase
+  const { error } = await localApi
     .from('outdoor_nodes')
     .update({
       elevation: parseFloat(value.toFixed(2))
@@ -216,7 +216,7 @@ window.autoFillElevation = async function () {
 
 
       if (elevation != null) {
-        await supabase
+        await localApi
           .from('outdoor_nodes')
           .update({
             elevation: parseFloat(elevation.toFixed(2))
@@ -394,7 +394,7 @@ window.lockNodes = async function () {
     return;
   }
 
-  await supabase
+  await localApi
     .from('outdoor_nodes')
     .update({ is_locked: true })
     .in('id', selected);
@@ -412,7 +412,7 @@ window.unlockNodes = async function () {
     return;
   }
 
-  await supabase
+  await localApi
     .from('outdoor_nodes')
     .update({ is_locked: false })
     .in('id', selected);

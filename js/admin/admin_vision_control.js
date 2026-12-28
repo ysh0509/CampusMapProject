@@ -1,7 +1,7 @@
 /* =========================================================
    IMPORT & INITIALIZATION
    ========================================================= */
-import { supabase } from '/js/admin/common/adminApi.js';
+import { localApi } from '/js/admin/common/adminApi.js';
 import { protectPage } from '/js/admin/common/adminRouterGuard.js';
 import { initAdminHeader } from '/js/admin/common/adminHeader.js';
 
@@ -57,7 +57,7 @@ const defaultRoi = {
    NEW: HARDWARE LIST LOADING
    ========================================================= */
 async function loadHardwareProfiles() {
-  const { data, error } = await supabase
+  const { data, error } = await localApi
     .from('hardware_profiles')
     .select('id, hardware_id')
     .order('hardware_id', { ascending: true });
@@ -199,10 +199,10 @@ function renderList() {
 }
 
 /* =========================================================
-   DATABASE OPERATIONS (SUPABASE)
+   DATABASE OPERATIONS (LOCAL)
    ========================================================= */
 async function loadProfiles() {
-  const { data, error } = await supabase
+  const { data, error } = await localApi
     .from('camera_profiles')
     .select(`
       *,
@@ -252,7 +252,7 @@ async function saveProfile() {
   const roi_json = JSON.parse(roiText);
 
   if (is_active) {
-    await supabase.from('camera_profiles').update({ is_active: false }).neq('camera_id', camera_id);
+    await localApi.from('camera_profiles').update({ is_active: false }).neq('camera_id', camera_id);
   }
 
   const profilePayload = {
@@ -260,7 +260,7 @@ async function saveProfile() {
     updated_at: new Date().toISOString()
   };
 
-  const { error: profileError } = await supabase.from('camera_profiles').upsert(profilePayload);
+  const { error: profileError } = await localApi.from('camera_profiles').upsert(profilePayload);
   if (profileError) return setMsg(`프로필 저장 실패: ${profileError.message}`, false);
 
   const visionPayload = {
@@ -272,7 +272,7 @@ async function saveProfile() {
     updated_at: new Date().toISOString()
   };
 
-  const { error: visionError } = await supabase.from('vision_control').upsert(visionPayload, {
+  const { error: visionError } = await localApi.from('vision_control').upsert(visionPayload, {
     onConflict: 'camera_id' 
   });
 
@@ -293,7 +293,7 @@ async function deleteProfile() {
   if (!id) return setMsg('삭제할 camera_id 입력', false);
   if (!confirm(`정말로 '${id}' 프로필을 삭제하시겠습니까?`)) return;
 
-  const { error } = await supabase.from('camera_profiles').delete().eq('camera_id', id);
+  const { error } = await localApi.from('camera_profiles').delete().eq('camera_id', id);
   if (error) return setMsg(`삭제 실패: ${error.message}`, false);
 
   setMsg('삭제 완료');
@@ -307,9 +307,9 @@ async function handleActiveStatusChange() {
 
   const targetIsActive = el.isActive.checked;
 
-  await supabase.from('camera_profiles').update({ is_active: false });
+  await localApi.from('camera_profiles').update({ is_active: false });
 
-  const { error } = await supabase.from('camera_profiles').update({
+  const { error } = await localApi.from('camera_profiles').update({
     is_active: targetIsActive,
     updated_at: new Date().toISOString()
   }).eq('camera_id', id);

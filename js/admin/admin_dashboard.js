@@ -5,7 +5,7 @@
 
 import { protectPage } from '../../js/admin/common/adminRouterGuard.js';
 import { initAdminHeader } from '../../js/admin/common/adminHeader.js';
-import { supabase } from '../../js/admin/common/adminApi.js';
+import { localApi } from '../../js/admin/common/adminApi.js';
 
 // --- 초기화 및 보안 ---
 await protectPage();
@@ -70,12 +70,12 @@ async function loadStats() {
     console.log('[Dashboard] 통계 데이터 요청 중...');
     // Promise.all에 indoor_nodes와 indoor_edges 쿼리 추가
     const [n, e, inN, inE, b, f] = await Promise.all([
-      supabase.from('outdoor_nodes').select('id', { count: 'exact', head: true }),
-      supabase.from('outdoor_edges').select('id', { count: 'exact', head: true }),
-      supabase.from('indoor_nodes').select('id', { count: 'exact', head: true }), // 신설
-      supabase.from('indoor_edges').select('id', { count: 'exact', head: true }), // 신설
-      supabase.from('buildings').select('id', { count: 'exact', head: true }),
-      supabase.from('floors').select('id', { count: 'exact', head: true })
+      localApi.from('outdoor_nodes').select('id', { count: 'exact', head: true }),
+      localApi.from('outdoor_edges').select('id', { count: 'exact', head: true }),
+      localApi.from('indoor_nodes').select('id', { count: 'exact', head: true }), // 신설
+      localApi.from('indoor_edges').select('id', { count: 'exact', head: true }), // 신설
+      localApi.from('buildings').select('id', { count: 'exact', head: true }),
+      localApi.from('floors').select('id', { count: 'exact', head: true })
     ]);
 
     // 에러 검사
@@ -106,7 +106,7 @@ async function loadStats() {
  */
 async function loadLogs() {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await localApi
       .from('admin_logs')
       .select('*')
       .order('created_at', { ascending: false })
@@ -164,8 +164,8 @@ function bindLogPager() {
  */
 async function detectIssues() {
   try {
-    const { data: nodes, error: nErr } = await supabase.from('outdoor_nodes').select('*');
-    const { data: edges, error: eErr } = await supabase.from('outdoor_edges').select('*');
+    const { data: nodes, error: nErr } = await localApi.from('outdoor_nodes').select('*');
+    const { data: edges, error: eErr } = await localApi.from('outdoor_edges').select('*');
     if (nErr || eErr) throw new Error('데이터 조회 실패');
 
     const issues = [];
@@ -201,8 +201,8 @@ async function detectIssues() {
  */
 async function analyzePaths() {
   try {
-    const { data: nodes } = await supabase.from('outdoor_nodes').select('*');
-    const { data: edges } = await supabase.from('outdoor_edges').select('*');
+    const { data: nodes } = await localApi.from('outdoor_nodes').select('*');
+    const { data: edges } = await localApi.from('outdoor_edges').select('*');
     const nodeMap = {};
     nodes?.forEach(n => nodeMap[n.id] = n);
 
@@ -243,7 +243,7 @@ async function analyzePaths() {
  */
 async function loadNodeStatus() {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await localApi
       .from('node_status')
       .select('*')
       .order('updated_at', { ascending: false })
@@ -383,7 +383,7 @@ function renderStatusList(rows) {
  * 6. 실시간 구독 (Realtime)
  */
 function subscribeNodeStatus() {
-  const channel = supabase
+  const channel = localApi
     .channel('node-status-updates')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'node_status' }, () => {
       console.log('[Realtime] 노드 상태 변경 감지');

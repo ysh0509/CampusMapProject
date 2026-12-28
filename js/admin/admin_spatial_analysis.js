@@ -1,3 +1,4 @@
+import { localApi } from './common/adminApi.js';
 import { protectPage } from './common/adminRouterGuard.js';
 import { initAdminHeader } from './common/adminHeader.js';
 
@@ -190,10 +191,10 @@ async function loadSpaceContext() {
     return;
   }
   const [spaceResult, statusResult, cameraMapResult, obstacleResult] = await Promise.all([
-    supabase.from('indoor_spatial_spaces').select('*').eq('navigation_element_id', navigationId).maybeSingle(),
-    supabase.from('node_status').select('*').eq('node_id', navigationId).maybeSingle(),
-    supabase.from('camera_node_map').select('camera_id,node_status_id').eq('node_status_id', navigationId).maybeSingle(),
-    supabase.from('indoor_obstacle_maps').select('obstacles').eq('navigation_element_id', navigationId).maybeSingle()
+    localApi.from('indoor_spatial_spaces').select('*').eq('navigation_element_id', navigationId).maybeSingle(),
+    localApi.from('node_status').select('*').eq('node_id', navigationId).maybeSingle(),
+    localApi.from('camera_node_map').select('camera_id,node_status_id').eq('node_status_id', navigationId).maybeSingle(),
+    localApi.from('indoor_obstacle_maps').select('obstacles').eq('navigation_element_id', navigationId).maybeSingle()
   ]);
   currentSpace = spaceResult.data || null;
   currentCongestion = statusResult.data || null;
@@ -201,7 +202,7 @@ async function loadSpaceContext() {
   renderObstacles();
   const cameraId = requestedCameraId || cameraMapResult.data?.camera_id || currentSpace?.camera_id;
   if (cameraId && !configHydrated) {
-    const { data: camera } = await supabase
+    const { data: camera } = await localApi
       .from('camera_profiles')
       .select('camera_id,video_source')
       .eq('camera_id', cameraId)
@@ -216,7 +217,7 @@ async function loadSpaceContext() {
 
 function subscribeCongestion() {
   if (!navigationId) return;
-  supabase
+  localApi
     .channel(`spatial-monitor-${navigationId}`)
     .on('postgres_changes', {
       event: '*',

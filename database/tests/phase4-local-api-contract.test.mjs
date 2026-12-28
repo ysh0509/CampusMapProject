@@ -62,10 +62,10 @@ test('Phase 4 mutation endpoints are loopback confirmation gated', async () => {
   assert.match(client, /candidate-hit/);
   assert.match(server, /original_payload - 'sourcePaths'/);
   assert.match(server, /limit 5000/);
-  assert.match(server, /Access-Control-Allow-Origin/);
+  assert.match(server, /Same origin required/);
+  assert.doesNotMatch(server, /Access-Control-Allow-Origin/);
   assert.match(server, /request\.method === 'OPTIONS'/);
-  assert.match(client, /window\.location\.port === '4174'/);
-  assert.match(client, /http:\/\/127\.0\.0\.1:4174/);
+  assert.match(client, /LOCAL_API_ORIGIN = ''/);
   assert.match(page, /rel="icon" href="\/assets\/images\/favicon\.png"/);
   assert.doesNotMatch(server, /SUPABASE_URL|SUPABASE_ANON_KEY|service_role/i);
 });

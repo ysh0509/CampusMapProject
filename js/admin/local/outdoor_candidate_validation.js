@@ -1,6 +1,6 @@
 const VALIDATION_PATH_IDS = new Set(['CAMPUS-MAIN', 'ENGINEERING-ACCESS', 'LIBRARY-CONNECTOR']);
 const CAMPUS_CENTER = [126.9980, 37.5585];
-const LOCAL_API_ORIGIN = window.location.port === '4174' ? '' : 'http://127.0.0.1:4174';
+const LOCAL_API_ORIGIN = '';
 
 const elements = {
   input: document.getElementById('path-input'),

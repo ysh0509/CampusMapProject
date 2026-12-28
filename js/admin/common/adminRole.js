@@ -1,15 +1,15 @@
-import { supabase } from './adminApi.js';
+import { localApi } from './adminApi.js';
 
 export async function requireAdminRole() {
 
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await localApi.auth.getUser();
 
   if (!user) {
     location.href = '../admin_login.html';
     return null;
   }
 
-  const { data } = await supabase
+  const { data } = await localApi
     .from('admin_users')
     .select('role')
     .eq('id', user.id)

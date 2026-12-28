@@ -1,10 +1,5 @@
 <!DOCTYPE html>
-<script>
-    window.__ENV = {
-      SUPABASE_URL: 'https://zetmjnilmdfurkjafwte.supabase.co',
-      SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpldG1qbmlsbWRmdXJramFmd3RlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU3OTQ1NDAsImV4cCI6MjA5MTM3MDU0MH0.7BRTPKLPIefRfH32EOceQ_l9rOFE-j2LX2-v13QKEj8'
-    };
-  </script>
+
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
@@ -17,62 +12,62 @@
     --bg-main: #0f172a;           /* Deep Navy */
     --bg-card: rgba(30, 41, 59, 0.7); /* Glassmorphism Card */
     --bg-input: rgba(15, 23, 42, 0.8);
-    
+
     --text-primary: #f8fafc;      /* Off-white */
     --text-secondary: #94a3b8;    /* Slate */
-    
+
     --accent-primary: #3b82f6;    /* Blue */
     --accent-success: #10b981;    /* Green */
     --accent-warning: #f59e0b;    /* Amber */
     --accent-danger: #ef4444;     /* Red */
-    
+
     --border-color: rgba(255, 255, 255, 0.1);
     --glass-blur: blur(12px);
-    
+
     --radius-lg: 20px;
     --radius-md: 12px;
     --radius-sm: 8px;
     --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
   }
 
-  body { 
-    margin: 0; 
-    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif; 
-    background: var(--bg-main); 
+  body {
+    margin: 0;
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+    background: var(--bg-main);
     color: var(--text-primary);
     line-height: 1.5;
   }
 
-  .container { 
-    padding: 32px; 
-    max-width: 1600px; 
-    margin: 0 auto; 
+  .container {
+    padding: 32px;
+    max-width: 1600px;
+    margin: 0 auto;
   }
 
-  h2 { 
-    font-size: 1.75rem; 
-    font-weight: 700; 
-    margin-bottom: 24px; 
-    display: flex; 
-    align-items: center; 
+  h2 {
+    font-size: 1.75rem;
+    font-weight: 700;
+    margin-bottom: 24px;
+    display: flex;
+    align-items: center;
     gap: 10px;
     color: var(--text-primary);
   }
 
   /* [Grid System] 배치는 유지, 스타일만 변경 */
-  .grid { 
-    display: grid; 
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); 
-    gap: 16px; 
-    margin-bottom: 40px; 
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 16px;
+    margin-bottom: 40px;
   }
 
-  .card { 
-    background: var(--bg-card); 
+  .card {
+    background: var(--bg-card);
     backdrop-filter: var(--glass-blur);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-lg);
-    padding: 20px; 
+    padding: 20px;
     box-shadow: var(--shadow);
     transition: transform 0.2s ease;
   }
@@ -90,10 +85,10 @@
     backdrop-filter: var(--glass-blur);
   }
 
-  .actions { 
-    display: flex; 
-    gap: 12px; 
-    flex-wrap: wrap; 
+  .actions {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
   }
 
   .actions button {
@@ -106,85 +101,85 @@
     cursor: pointer;
     transition: all 0.2s;
   }
-  .actions button:hover { 
-    background: var(--accent-primary); 
-    color: white; 
+  .actions button:hover {
+    background: var(--accent-primary);
+    color: white;
     transform: translateY(-2px);
   }
 
   /* [Realtime Monitoring] */
-  .realtime-wrap { 
-    display: grid; 
-    grid-template-columns: 1.2fr 0.8fr; 
-    gap: 24px; 
+  .realtime-wrap {
+    display: grid;
+    grid-template-columns: 1.2fr 0.8fr;
+    gap: 24px;
   }
-  .panel { 
-    background: var(--bg-card); 
+  .panel {
+    background: var(--bg-card);
     backdrop-filter: var(--glass-blur);
     border-radius: var(--radius-lg);
-    padding: 24px; 
+    padding: 24px;
     box-shadow: var(--shadow);
     border: 1px solid var(--border-color);
   }
   .panel h4 { margin: 0 0 16px 0; font-size: 1.1rem; color: var(--text-primary); }
 
   /* Video Stage */
-  .video-stage { 
-    position: relative; 
-    width: 100%; 
+  .video-stage {
+    position: relative;
+    width: 100%;
     border-radius: var(--radius-md);
-    overflow: hidden; 
-    background: #000; 
-    aspect-ratio: 16/9; 
+    overflow: hidden;
+    background: #000;
+    aspect-ratio: 16/9;
   }
   #live-stream-view { width: 100%; height: 100%; object-fit: contain; }
 
   /* Stream Controls */
   .stream-controls { display: flex; gap: 8px; margin-bottom: 16px; }
-  .stream-controls input { 
-    flex: 1; 
-    padding: 10px 14px; 
+  .stream-controls input {
+    flex: 1;
+    padding: 10px 14px;
     background: var(--bg-input);
-    border: 1px solid var(--border-color); 
-    border-radius: var(--radius-sm); 
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
     color: var(--text-primary);
-    outline: none; 
+    outline: none;
   }
-  .stream-controls button { 
-    padding: 10px 18px; 
-    border: none; 
-    border-radius: var(--radius-sm); 
-    background: var(--accent-primary); 
-    color: white; 
-    cursor: pointer; 
+  .stream-controls button {
+    padding: 10px 18px;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: var(--accent-primary);
+    color: white;
+    cursor: pointer;
   }
 
   /* [Bottom Analytics] */
-  .section-row3 { 
-    display: grid; 
-    grid-template-columns: repeat(3, 1fr); 
-    gap: 24px; 
-    margin-top: 32px; 
+  .section-row3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+    margin-top: 32px;
   }
-  .panel-box { 
-    background: var(--bg-card); 
+  .panel-box {
+    background: var(--bg-card);
     backdrop-filter: var(--glass-blur);
     border-radius: var(--radius-lg);
-    padding: 20px; 
+    padding: 20px;
     box-shadow: var(--shadow);
     border: 1px solid var(--border-color);
   }
   .panel-box h3 { font-size: 1rem; margin-bottom: 16px; color: var(--text-primary); }
-  
+
   .list { height: 280px; overflow-y: auto; border-radius: var(--radius-sm); }
-  .item { 
-    padding: 12px; 
-    border-bottom: 1px solid var(--border-color); 
-    transition: background 0.2s; 
+  .item {
+    padding: 12px;
+    border-bottom: 1px solid var(--border-color);
+    transition: background 0.2s;
     color: var(--text-primary);
   }
   .item:hover { background: rgba(255, 255, 255, 0.05); }
-  
+
   /* Status Colors (Refined for Dark Theme) */
   .item.danger { color: var(--accent-danger); border-left: 4px solid var(--accent-danger); }
   .item.warn { color: var(--accent-warning); border-left: 4px solid var(--accent-warning); }

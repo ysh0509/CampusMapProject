@@ -24,7 +24,7 @@ export function buildUnifiedGraph({
   const floorScaleMap = new Map();
   floors.forEach(f => {
     // scale 칼럼이 없거나 null인 경우를 대비해 기본값 1.0 사용
-    floorScaleMap.set(Number(f.id), Number(f.scale) || 1.0);
+    floorScaleMap.set(String(f.id), Number(f.scale) || 1.0);
   });
 
   const addEdge = (from, to, cost) => {
@@ -53,7 +53,7 @@ export function buildUnifiedGraph({
     //  가장 효율적인 방법은 indoor_edges 로드 시 floor_id를 함께 가져오는 것입니다.)
     
     const floorId = e.floor_id; 
-    const scale = floorScaleMap.get(Number(floorId)) || 1.0;
+    const scale = floorScaleMap.get(String(floorId)) || 1.0;
 
     // 2. distance(픽셀 단위)에 scale을 곱하여 실제 미터(m) 단위로 변환
     // admin_indoor 수정으로 scale은 더이상 곱하지 않아도 됩니다. scale이 이미 적용된 distance가 저장되어 있다고 가정합니다.

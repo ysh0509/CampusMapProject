@@ -2,5 +2,5 @@
 // indoorBuildingManager.js
 // =========================
 export async function getBuildings(){
-  return supabase.from('indoor_buildings').select('*');
+  return localApi.from('indoor_buildings').select('*');
 }

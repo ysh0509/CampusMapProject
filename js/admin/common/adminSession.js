@@ -1,7 +1,7 @@
-import { supabase } from './adminApi.js';
+import { localApi } from './adminApi.js';
 
 export function initAuthListener() {
-  supabase.auth.onAuthStateChange((event, session) => {
+  localApi.auth.onAuthStateChange((event, session) => {
 
     if (!session) {
       if (!location.pathname.includes('admin_login')) {

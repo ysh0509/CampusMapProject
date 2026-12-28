@@ -1,10 +1,5 @@
 <!DOCTYPE html>
-<script>
-  window.__ENV = {
-    SUPABASE_URL: 'https://zetmjnilmdfurkjafwte.supabase.co',
-    SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpldG1qbmlsbWRmdXJramFmd3RlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU3OTQ1NDAsImV4cCI6MjA5MTM3MDU0MH0.7BRTPKLPIefRfH32EOceQ_l9rOFE-j2LX2-v13QKEj8'
-  };
-</script>
+
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
@@ -17,44 +12,44 @@
       --bg-main: #0f172a;           /* Deep Navy */
       --bg-card: rgba(30, 41, 59, 0.7); /* Glassmorphism Card */
       --bg-input: rgba(15, 23, 42, 0.8);
-      
+
       --text-primary: #f8fafc;      /* Off-white */
       --text-secondary: #94a3b8;    /* Slate */
-      
+
       --accent-primary: #3b82f6;    /* Blue */
       --accent-success: #10b981;    /* Green */
       --accent-warning: #f59e0b;    /* Amber */
       --accent-danger: #ef4444;     /* Red */
-      
+
       --border-color: rgba(255, 255, 255, 0.1);
       --glass-blur: blur(12px);
-      
+
       --radius-lg: 20px;
       --radius-md: 12px;
       --radius-sm: 8px;
       --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
     }
 
-    body { 
-      margin: 0; 
-      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif; 
-      background: var(--bg-main); 
+    body {
+      margin: 0;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+      background: var(--bg-main);
       color: var(--text-primary);
       line-height: 1.5;
     }
 
-    .container { 
-      padding: 32px; 
-      max-width: 1600px; 
-      margin: 0 auto; 
+    .container {
+      padding: 32px;
+      max-width: 1600px;
+      margin: 0 auto;
     }
 
-    h2 { 
-      font-size: 1.75rem; 
-      font-weight: 700; 
-      margin-bottom: 24px; 
-      display: flex; 
-      align-items: center; 
+    h2 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
       gap: 10px;
       color: var(--text-primary);
     }
@@ -68,19 +63,19 @@
     }
 
     /* [Card Style] */
-    .card { 
-      background: var(--bg-card); 
+    .card {
+      background: var(--bg-card);
       backdrop-filter: var(--glass-blur);
       border: 1px solid var(--border-color);
       border-radius: var(--radius-lg);
-      padding: 24px; 
+      padding: 24px;
       box-shadow: var(--shadow);
     }
 
-    .card h3 { 
-      font-size: 1.1rem; 
-      color: var(--text-primary); 
-      margin: 0 0 20px 0; 
+    .card h3 {
+      font-size: 1.1rem;
+      color: var(--text-primary);
+      margin: 0 0 20px 0;
       display: flex;
       align-items: center;
       gap: 8px;
@@ -88,15 +83,15 @@
 
     /* [Form Elements] */
     .form-group { margin-bottom: 16px; }
-    .form-group label { 
-      display: block; 
-      margin-bottom: 6px; 
-      color: var(--text-secondary); 
-      font-size: 0.85rem; 
+    .form-group label {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--text-secondary);
+      font-size: 0.85rem;
     }
 
-    input[type="text"], 
-    input[type="file"], 
+    input[type="text"],
+    input[type="file"],
     textarea {
       width: 100%;
       padding: 12px;
@@ -111,9 +106,9 @@
 
     input[type="file"] { padding: 8px; cursor: pointer; }
 
-    .btn-row { 
-      display: flex; 
-      gap: 10px; 
+    .btn-row {
+      display: flex;
+      gap: 10px;
       margin-top: 20px;
     }
 
@@ -128,9 +123,9 @@
       transition: all 0.2s;
     }
 
-    button:hover { 
-      background: var(--accent-primary); 
-      color: white; 
+    button:hover {
+      background: var(--accent-primary);
+      color: white;
       transform: translateY(-2px);
     }
 

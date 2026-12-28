@@ -1,18 +1,13 @@
 <!DOCTYPE html>
-<script>
-  window.__ENV = {
-    SUPABASE_URL: 'https://zetmjnilmdfurkjafwte.supabase.co',
-    SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpldG1qbmlsbWRmdXJramFmd3RlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU3OTQ1NDAsImV4cCI6MjA5MTM3MDU0MH0.7BRTPKLPIefRfH32EOceQ_l9rOFE-j2LX2-v13QKEj8'
-  };
-</script>
+
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
   <title>Elevation Editor</title>
   <link rel="stylesheet" href="../admin_theme.css">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="/assets/vendor/leaflet/leaflet.css" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/assets/vendor/leaflet/leaflet.js"></script>
   <style>
     body, html { height: 100%; margin: 0; }
     #map { height: 100vh; width: 100vw; }
@@ -31,7 +26,7 @@
 
   <div class="editor-panel card">
     <h3 style="font-size: 1.1rem;"><i class="fas fa-layer-group"></i> Elevation Editor</h3>
-    
+
     <div class="field">
       <label class="label">Set Elevation (meters)</label>
       <input id="elevation-input" type="number" placeholder="0.0" />

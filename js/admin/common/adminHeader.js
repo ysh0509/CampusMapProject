@@ -1,4 +1,4 @@
-import { supabase } from './adminApi.js';
+import { localApi } from './adminApi.js';
 
 export async function initAdminHeader(active = '') {
   // =========================================================
@@ -7,7 +7,7 @@ export async function initAdminHeader(active = '') {
   const {
     data: { user },
     error: authError
-  } = await supabase.auth.getUser();
+  } = await localApi.auth.getUser();
 
   if (authError || !user) {
     location.href = '/html/admin/admin_login.html';
@@ -16,7 +16,7 @@ export async function initAdminHeader(active = '') {
 
   let userRole = 'admin';
 
-  const { data: adminInfo, error: adminError } = await supabase
+  const { data: adminInfo, error: adminError } = await localApi
     .from('admin_users')
     .select('role, is_active')
     .eq('id', user.id)
@@ -25,14 +25,14 @@ export async function initAdminHeader(active = '') {
   if (adminError || !adminInfo) {
     console.error('관리자 정보 조회 실패:', adminError);
 
-    await supabase.auth.signOut();
+    await localApi.auth.signOut();
     alert('관리자 권한이 없습니다.');
     location.href = '/html/admin/admin_login.html';
     return;
   }
 
   if (!adminInfo.is_active) {
-    await supabase.auth.signOut();
+    await localApi.auth.signOut();
     alert('비활성화된 계정입니다.');
     location.href = '/html/admin/admin_login.html';
     return;
@@ -305,7 +305,7 @@ export async function initAdminHeader(active = '') {
     logoutBtn.onclick = async () => {
       if (!confirm('로그아웃 하시겠습니까?')) return;
 
-      await supabase.auth.signOut();
+      await localApi.auth.signOut();
       location.href = '/html/admin/admin_login.html';
     };
   }

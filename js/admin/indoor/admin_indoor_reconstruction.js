@@ -1,6 +1,6 @@
 import { protectPage } from '../common/adminRouterGuard.js';
 import { initAdminHeader } from '../common/adminHeader.js';
-import { supabase } from '../common/adminApi.js';
+import { localApi } from '../common/adminApi.js';
 
 await protectPage();
 initAdminHeader('indoorScan');
@@ -76,9 +76,9 @@ function selectedFiles() {
 
 async function loadBaseData() {
   const [buildingResult, floorResult, cameraMapResult] = await Promise.all([
-    supabase.from('buildings').select('id,name').order('name'),
-    supabase.from('floors').select('*').order('floor_number'),
-    supabase.from('camera_node_map').select('camera_id,node_status_id,node_scope').eq('node_scope', 'indoor')
+    localApi.from('buildings').select('id,name').order('name'),
+    localApi.from('floors').select('*').order('floor_number'),
+    localApi.from('camera_node_map').select('camera_id,node_status_id,node_scope').eq('node_scope', 'indoor')
   ]);
   if (buildingResult.error || floorResult.error) {
     setMessage('건물 또는 층 목록을 불러오지 못했습니다.', true);
@@ -98,7 +98,7 @@ async function loadFloorNavigationElements() {
 
   if (nodeIds.length) {
     queries.push(
-      supabase
+      localApi
         .from('navigation_elements')
         .select('*')
         .eq('scope', 'indoor')
@@ -109,7 +109,7 @@ async function loadFloorNavigationElements() {
   }
   if (edgeIds.length) {
     queries.push(
-      supabase
+      localApi
         .from('navigation_elements')
         .select('*')
         .eq('scope', 'indoor')
@@ -142,9 +142,9 @@ async function loadFloor() {
     return;
   }
   const [nodeResult, edgeResult, roomResult] = await Promise.all([
-    supabase.from('indoor_nodes').select('*').eq('floor_id', currentFloor.id),
-    supabase.from('indoor_edges').select('*'),
-    supabase.from('indoor_room_spaces').select('*').eq('floor_id', currentFloor.id).order('room_name')
+    localApi.from('indoor_nodes').select('*').eq('floor_id', currentFloor.id),
+    localApi.from('indoor_edges').select('*'),
+    localApi.from('indoor_room_spaces').select('*').eq('floor_id', currentFloor.id).order('room_name')
   ]);
   nodes = nodeResult.data || [];
   const nodeIds = new Set(nodes.map((node) => node.id));
@@ -244,7 +244,7 @@ async function loadSelectedSpace() {
     renderPlan();
     return;
   }
-  const { data } = await supabase
+  const { data } = await localApi
     .from('indoor_obstacle_maps')
     .select('*')
     .eq('navigation_element_id', navigationId)
@@ -477,8 +477,8 @@ el.saveRoom.onclick = async () => {
   };
   const roomId = Number(el.roomSelect.value);
   const result = roomId
-    ? await supabase.from('indoor_room_spaces').update(payload).eq('id', roomId).select().single()
-    : await supabase.from('indoor_room_spaces').insert(payload).select().single();
+    ? await localApi.from('indoor_room_spaces').update(payload).eq('id', roomId).select().single()
+    : await localApi.from('indoor_room_spaces').insert(payload).select().single();
   if (result.error) return setMessage(`호실 저장 실패: ${result.error.message}`, true);
   roomDrawMode = false;
   await loadFloor();
@@ -497,7 +497,7 @@ el.saveScale.onclick = async () => {
     scalePoints[1][1] - scalePoints[0][1]
   );
   const scale = pixels / metres;
-  const { error } = await supabase.from('floors').update({ scale }).eq('id', currentFloor.id);
+  const { error } = await localApi.from('floors').update({ scale }).eq('id', currentFloor.id);
   if (error) return setMessage(`축척 저장 실패: ${error.message}`, true);
   currentFloor.scale = scale;
   el.scaleResult.textContent = `축척: ${scale.toFixed(2)} px/m · 1px = ${(1 / scale).toFixed(4)}m`;
@@ -528,12 +528,12 @@ el.saveObstacles.onclick = async () => {
     is_confirmed: true,
     updated_at: new Date().toISOString()
   };
-  const { error } = await supabase.from('indoor_obstacle_maps').upsert(payload, { onConflict: 'navigation_element_id' });
+  const { error } = await localApi.from('indoor_obstacle_maps').upsert(payload, { onConflict: 'navigation_element_id' });
   if (error) {
     return setMessage(`저장 실패: ${error.message}. sql/indoor_spatial_schema.sql 적용 여부를 확인하세요.`, true);
   }
   const selectedOption = el.navigation.options[el.navigation.selectedIndex];
-  await supabase.from('indoor_spatial_spaces').upsert({
+  await localApi.from('indoor_spatial_spaces').upsert({
     navigation_element_id: navigationId,
     floor_id: currentFloor.id,
     camera_id: selectedCamera?.camera_id || null,

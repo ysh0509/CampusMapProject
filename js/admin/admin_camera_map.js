@@ -7,7 +7,7 @@
 
 import { protectPage } from '../../js/admin/common/adminRouterGuard.js';
 import { initAdminHeader } from '../../js/admin/common/adminHeader.js';
-import { supabase } from '../../js/admin/common/adminApi.js';
+import { localApi } from '../../js/admin/common/adminApi.js';
 
 await protectPage();
 initAdminHeader('vision2NE');
@@ -74,7 +74,7 @@ async function fetchNavElementId(type, rawId) {
   const scope = isIndoor() ? 'indoor' : 'outdoor';
   const elType = el.targetType.value; 
   
-  const { data, error } = await supabase
+  const { data, error } = await localApi
     .from('navigation_elements')
     .select('id')
     .eq('scope', scope)
@@ -126,15 +126,15 @@ function toggleScopePanels() {
 
 // --- Data Loading ---
 async function loadCameras() {
-  const { data, error } = await supabase.from('camera_profiles').select('camera_id, camera_name').order('camera_id', { ascending: true });
+  const { data, error } = await localApi.from('camera_profiles').select('camera_id, camera_name').order('camera_id', { ascending: true });
   if (error) return setStatus(`Camera load failed: ${error.message}`, false);
   el.cameraId.innerHTML = (data || []).map(c => `<option value="${c.camera_id}">${c.camera_id}${c.camera_name ? ` (${c.camera_name})` : ''}</option>`).join('');
 }
 
 async function loadBuildingsFloors() {
   const [bRes, fRes] = await Promise.all([
-    supabase.from('buildings').select('id,name').order('id'),
-    supabase.from('floors').select('id,building_id,floor_number,map_image_url').order('id')
+    localApi.from('buildings').select('id,name').order('id'),
+    localApi.from('floors').select('id,building_id,floor_number,map_image_url').order('id')
   ]);
   if (bRes.error || fRes.error) return setStatus('Building/Floor load failed', false);
   buildings = bRes.data || []; floors = fRes.data || [];
@@ -158,8 +158,8 @@ async function loadIndoorData() {
     setTimeout(() => { if (indoorImageLayer._url && indoorMap.getBounds().equals([[0,0],[0,0]])) { indoorMap.invalidateSize(); indoorMap.fitBounds([[0, 0], [1000, 1000]]); } }, 500);
   }
   const [nRes, eRes] = await Promise.all([
-    supabase.from('indoor_nodes').select('*').eq('floor_id', floorId),
-    supabase.from('indoor_edges').select('*')
+    localApi.from('indoor_nodes').select('*').eq('floor_id', floorId),
+    localApi.from('indoor_edges').select('*')
   ]);
   if (nRes.error || eRes.error) return setStatus('Indoor data load failed', false);
   indoorNodes = nRes.data || [];
@@ -203,7 +203,7 @@ function renderIndoorLayers() {
 }
 
 async function loadOutdoorData() {
-  const [nRes, eRes] = await Promise.all([supabase.from('outdoor_nodes').select('*'), supabase.from('outdoor_edges').select('*')]);
+  const [nRes, eRes] = await Promise.all([localApi.from('outdoor_nodes').select('*'), localApi.from('outdoor_edges').select('*')]);
   outdoorNodes = nRes.data || []; outdoorEdges = eRes.data || [];
   drawOutdoorLayers();
 }
@@ -236,7 +236,7 @@ function drawOutdoorLayers() {
 
 // --- CRUD Operations ---
 async function loadMappings() {
-  const { data, error } = await supabase.from('camera_node_map').select('*, floors(floor_number)').order('updated_at', { ascending: false });
+  const { data, error } = await localApi.from('camera_node_map').select('*, floors(floor_number)').order('updated_at', { ascending: false });
   if (error) return setStatus('Load failed', false);
   mappings = data || [];
   el.mappingCount.textContent = mappings.length;
@@ -284,7 +284,7 @@ async function saveMapping() {
   if (!camera_id || !selected) return setStatus('Missing required fields', false);
 
   // 1. 중복 확인: 해당 camera_id를 가진 레코드가 있는지 먼저 조회
-  const { data: existing, error: fetchError } = await supabase
+  const { data: existing, error: fetchError } = await localApi
     .from('camera_node_map')
     .select('id')
     .eq('camera_id', camera_id)
@@ -305,7 +305,7 @@ async function saveMapping() {
   let finalError;
   if (existing) {
     // 2. 존재하면 해당 ID로 update
-    const { error: updateError } = await supabase
+    const { error: updateError } = await localApi
       .from('camera_node_map')
       .update(payload)
       .eq('id', existing.id);
@@ -313,7 +313,7 @@ async function saveMapping() {
     if (!finalError) setStatus(`Updated: ${camera_id}`);
   } else {
     // 3. 존재하지 않으면 insert
-    const { error: insertError } = await supabase
+    const { error: insertError } = await localApi
       .from('camera_node_map')
       .insert(payload);
     finalError = insertError;
@@ -328,7 +328,7 @@ async function saveMapping() {
 
 async function deleteMapping() {
   if (!editId || !confirm('Delete this mapping?')) return;
-  const { error } = await supabase.from('camera_node_map').delete().eq('id', editId);
+  const { error } = await localApi.from('camera_node_map').delete().eq('id', editId);
   if (error) return setStatus('Delete failed', false);
   setStatus('Deleted successfully');
   clearForm();

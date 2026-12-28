@@ -2,7 +2,7 @@
 // indoorEdgeManager.js
 // =========================
 export async function getEdges(){
-  return supabase.from('indoor_edges').select('*');
+  return localApi.from('indoor_edges').select('*');
 }
 
 export async function createEdge({from,to}){
@@ -12,7 +12,7 @@ export async function createEdge({from,to}){
 
   const dist = Math.sqrt(dx*dx+dy*dy);
 
-  return supabase.from('indoor_edges').insert({
+  return localApi.from('indoor_edges').insert({
     from_node: from.id,
     to_node: to.id,
     distance: dist,

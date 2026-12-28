@@ -1,6 +1,6 @@
 import { protectPage } from './common/adminRouterGuard.js';
 import { initAdminHeader } from './common/adminHeader.js';
-import { supabase } from './common/adminApi.js';
+import { localApi } from './common/adminApi.js';
 
 await protectPage();
 initAdminHeader('nodes');
@@ -9,7 +9,7 @@ const list = document.getElementById('node-list');
 
 async function loadNodes() {
 
-  const { data } = await supabase
+  const { data } = await localApi
     .from('outdoor_nodes')
     .select('*')
     .order('id');
@@ -40,7 +40,7 @@ function render(data) {
 
     // DELETE
     div.querySelector('.delete').onclick = async () => {
-      await supabase.from('outdoor_nodes').delete().eq('id', n.id);
+      await localApi.from('outdoor_nodes').delete().eq('id', n.id);
     };
 
     // UPDATE
@@ -52,7 +52,7 @@ function render(data) {
       const lat = parseFloat(prompt('lat', n.lat));
       const lng = parseFloat(prompt('lng', n.lng));
 
-      await supabase
+      await localApi
         .from('outdoor_nodes')
         .update({ name, lat, lng })
         .eq('id', n.id);
@@ -70,7 +70,7 @@ loadNodes();
 // =========================
 // REALTIME
 // =========================
-supabase
+localApi
   .channel('nodes-changes')
   .on(
     'postgres_changes',

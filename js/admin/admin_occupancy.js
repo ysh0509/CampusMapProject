@@ -3,7 +3,7 @@
  * @description 전역 혼잡도 분석 엔진 (차트는 선택된 노드/필터 기반, 테이블은 필터 기반)
  */
 
-import { supabase } from '../../js/admin/common/adminApi.js';
+import { localApi } from '../../js/admin/common/adminApi.js';
 import { protectPage } from '../../js/admin/common/adminRouterGuard.js';
 import { initAdminHeader } from '../../js/admin/common/adminHeader.js';
 
@@ -177,7 +177,7 @@ function updateChart(data, dimension, type) {
 // =========================
 
 async function loadNodeIdOptions() {
-  const { data, error } = await supabase.from('occupancy_events').select('node_id');
+  const { data, error } = await localApi.from('occupancy_events').select('node_id');
   if (error || !data) return;
   const uniqueNodes = [...new Set(data.map(item => item.node_id))].sort((a, b) => a - b);
   uniqueNodes.forEach(id => {
@@ -195,7 +195,7 @@ async function loadTableEvents() {
   const from = (eventsPage - 1) * PAGE_SIZE;
   const to = from + PAGE_SIZE - 1;
 
-  let query = supabase.from('occupancy_events')
+  let query = localApi.from('occupancy_events')
     .select('*', { count: 'exact' })
     .order('captured_at', { ascending: false })
     .range(from, to);
@@ -262,7 +262,7 @@ function updateTableUI(data) {
 async function loadGlobalChartData() {
   console.log('[Chart] 차트 데이터 필터링 및 동기화 중...');
   try {
-    let query = supabase
+    let query = localApi
       .from('occupancy_events')
       .select('*')
       .order('captured_at', { ascending: true });
