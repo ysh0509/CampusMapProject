@@ -1,0 +1,1371 @@
+{
+  "schemaVersion": "dgu-seoul-building-floor-evidence-v1",
+  "asOf": "2026-12-28",
+  "campusCode": "DGU-SEOUL",
+  "scope": "Official Seoul campus map codes only; not every university-owned facility",
+  "sources": {
+    "MAP2026": {
+      "title": "동국대학교 서울캠퍼스 캠퍼스맵",
+      "url": "https://www.dongguk.edu/campus/map/seoul",
+      "date": null,
+      "type": "OFFICIAL_CURRENT_MAP"
+    },
+    "FAC2026": {
+      "title": "2026학년도 시설물 안전 종합관리용역 과업지시서 별표1 서울캠퍼스 건축물 현황표",
+      "url": "https://gm.dongguk.edu/article/bid/detail/212302",
+      "attachmentUrl": "https://gm.dongguk.edu/cmmn/fileDown.do?filename=%EB%B6%99%EC%9E%842.+%EA%B3%BC%EC%97%85%EC%A7%80%EC%8B%9C%EC%84%9C.pdf&filepath=%2Fgm%2Ffiles%2Farticle%2Fbid%2F212302%2F&filerealname=3AB165F8324A482C84B685B282437789.pdf",
+      "date": "2026-06-19",
+      "type": "OFFICIAL_FACILITY_REGISTER"
+    },
+    "LEGACY": {
+      "title": "동국대학교 구 캠퍼스 투어",
+      "url": "https://www.dongguk.edu/html/dgu_map.jsp",
+      "date": null,
+      "type": "OFFICIAL_LEGACY_MAP"
+    },
+    "DORM": {
+      "title": "남산학사 복지시설 각 층별 시설 안내",
+      "url": "https://dorm.dongguk.edu/page/2125",
+      "date": null,
+      "type": "OFFICIAL_FLOOR_DIRECTORY"
+    },
+    "DORMOLDER": {
+      "title": "남산학사 이용안내 및 현황",
+      "url": "https://interlang.dongguk.edu/pdf/%EB%82%A8%EC%82%B0%ED%95%99%EC%82%AC%20%EC%83%9D%ED%99%9C%EC%95%88%EB%82%B4_%ED%95%9C%EA%B5%AD%EC%96%B4.pdf#page=1",
+      "date": null,
+      "type": "OFFICIAL_HISTORICAL_DIRECTORY"
+    },
+    "P_LIFT": {
+      "title": "정보문화관P동 노후 승강기 교체공사",
+      "url": "https://gm.dongguk.edu/article/bid/detail/61444?category_cd=&pageIndex=126&searchCondition=&searchKeyword=",
+      "date": null,
+      "type": "OFFICIAL_LIFT_SERVICE_RANGE"
+    },
+    "ENG": {
+      "title": "신공학관 준공 보도자료",
+      "url": "https://linc.dongguk.edu/public/press/24",
+      "date": "2012-05-28",
+      "type": "OFFICIAL_REPUBLISHED_REPORT"
+    },
+    "ENG_LIFT": {
+      "title": "신공학관 노후 승강기 교체공사 입찰공고",
+      "url": "https://gm.dongguk.edu/cmmn/fileDown.do?filename=1+%EC%9E%85%EC%B0%B0%EA%B3%B5%EA%B3%A0%28%EC%B5%9C%EC%A2%85%29-%EC%8B%A0%EA%B3%B5%ED%95%99%EA%B4%80+%EB%85%B8%ED%9B%84+%EC%8A%B9%EA%B0%95%EA%B8%B0+%EA%B5%90%EC%B2%B4%EA%B3%B5%EC%82%AC.pdf&filepath=%2Fgm%2Ffiles%2Farticle%2Fbid%2F192389%2F&filerealname=A207285EFDFD4F3F84F54A2E9A799E24.pdf#page=1",
+      "date": null,
+      "type": "OFFICIAL_LIFT_SERVICE_RANGE"
+    },
+    "SCI": {
+      "title": "과학관 준공 및 증축 기록",
+      "url": "https://kabc.dongguk.edu/content/pop_view_bulpic?dataId=202003_HSJ01715",
+      "date": null,
+      "type": "OFFICIAL_HISTORICAL_ARCHIVE"
+    },
+    "MBA": {
+      "title": "경영전문대학원 서울캠퍼스 소개",
+      "url": "https://mba.dongguk.edu/page/940",
+      "date": null,
+      "type": "OFFICIAL_CAMPUS_DESCRIPTION"
+    },
+    "WON": {
+      "title": "원흥관 내부 리모델링 설계용역",
+      "url": "https://gm.dongguk.edu/article/bid/detail/61493?pageIndex=126",
+      "date": "2022-01-24",
+      "type": "OFFICIAL_BUILDING_EXTENT"
+    },
+    "GUIDE2016": {
+      "title": "2016학년도 학사제도 및 학업이수가이드",
+      "url": "https://en.dongguk.edu/resources/pdf/2016_edu.pdf#page=195",
+      "date": "2016",
+      "type": "OFFICIAL_HISTORICAL_BUILDING_CODES"
+    },
+    "CHUNG": {
+      "title": "충무로영상센터 동창회관 개관 보도",
+      "url": "https://www.dongguk.edu/article/ALUMNINEWS/detail/26757583",
+      "date": null,
+      "type": "OFFICIAL_BUILDING_EXTENT"
+    },
+    "MUSEUM": {
+      "title": "로터스관 부지 내 건축물 해체계획서 작성 및 인허가 용역",
+      "url": "https://gm.dongguk.edu/article/bid/detail/197177",
+      "date": "2025-04-15",
+      "type": "OFFICIAL_DEMOLITION_PLAN"
+    },
+    "LOTUS": {
+      "title": "로터스관 신축공사",
+      "url": "https://legacy.dongguk.edu/legacy/120th/intro.do?articleNo=28&mode=view&title=%EB%A1%9C%ED%84%B0%EC%8A%A4%EA%B4%80+%EC%8B%A0%EC%B6%95%EA%B3%B5%EC%82%AC",
+      "date": null,
+      "type": "OFFICIAL_CONSTRUCTION_PLAN"
+    }
+  },
+  "records": [
+    {
+      "buildingCode": "DGU-SEOUL-B001",
+      "name": "명진관",
+      "mapNumber": 1,
+      "buildingSourceId": "MAP2026",
+      "floorCount": 5,
+      "floorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 9,
+        "meaning": "DECLARED_BUILDING_LEVEL_COUNT_BASEMENT_UNSPECIFIED"
+      },
+      "verifiedFloors": [
+        {
+          "label": "1F",
+          "floorNumber": 1,
+          "sourceIds": [
+            "MAP2026"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        }
+      ],
+      "floorRange": {
+        "status": "PARTIAL_LABELS_ONLY",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": []
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B002",
+      "name": "본관(남산홀)",
+      "mapNumber": 2,
+      "buildingSourceId": "MAP2026",
+      "floorCount": 5,
+      "floorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 6,
+        "meaning": "DECLARED_BUILDING_LEVEL_COUNT_BASEMENT_UNSPECIFIED"
+      },
+      "verifiedFloors": [
+        {
+          "label": "3F",
+          "floorNumber": 3,
+          "sourceIds": [
+            "MAP2026"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        }
+      ],
+      "floorRange": {
+        "status": "PARTIAL_LABELS_ONLY",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": []
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B003",
+      "name": "만해관",
+      "mapNumber": 3,
+      "buildingSourceId": "MAP2026",
+      "floorCount": null,
+      "floorCountEvidence": null,
+      "verifiedFloors": [
+        {
+          "label": "2F",
+          "floorNumber": 2,
+          "sourceIds": [
+            "MAP2026"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        }
+      ],
+      "floorRange": {
+        "status": "PARTIAL_LABELS_ONLY",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": [],
+      "groupedFloorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 7,
+        "officialGroupName": "법학관/만해관",
+        "declaredCount": 4,
+        "applicableIndividualCount": null,
+        "relatedCodes": [
+          "DGU-SEOUL-B003",
+          "DGU-SEOUL-B004"
+        ]
+      }
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B004",
+      "name": "법학관",
+      "mapNumber": 4,
+      "buildingSourceId": "MAP2026",
+      "floorCount": null,
+      "floorCountEvidence": null,
+      "verifiedFloors": [
+        {
+          "label": "1F",
+          "floorNumber": 1,
+          "sourceIds": [
+            "MAP2026"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "2F",
+          "floorNumber": 2,
+          "sourceIds": [
+            "MAP2026"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "3F",
+          "floorNumber": 3,
+          "sourceIds": [
+            "MAP2026"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        }
+      ],
+      "floorRange": {
+        "status": "PARTIAL_LABELS_ONLY",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": [],
+      "groupedFloorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 7,
+        "officialGroupName": "법학관/만해관",
+        "declaredCount": 4,
+        "applicableIndividualCount": null,
+        "relatedCodes": [
+          "DGU-SEOUL-B003",
+          "DGU-SEOUL-B004"
+        ]
+      }
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B005",
+      "name": "정각원",
+      "mapNumber": 5,
+      "buildingSourceId": "MAP2026",
+      "floorCount": 1,
+      "floorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 15,
+        "meaning": "DECLARED_BUILDING_LEVEL_COUNT_BASEMENT_UNSPECIFIED"
+      },
+      "verifiedFloors": [],
+      "floorRange": {
+        "status": "UNKNOWN",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": []
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B006",
+      "name": "혜화관",
+      "mapNumber": 6,
+      "buildingSourceId": "MAP2026",
+      "floorCount": 6,
+      "floorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 24,
+        "meaning": "DECLARED_BUILDING_LEVEL_COUNT_BASEMENT_UNSPECIFIED"
+      },
+      "verifiedFloors": [
+        {
+          "label": "1F",
+          "floorNumber": 1,
+          "sourceIds": [
+            "MAP2026"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "6F",
+          "floorNumber": 6,
+          "sourceIds": [
+            "LEGACY"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "ROOF",
+          "floorNumber": null,
+          "sourceIds": [
+            "LEGACY"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        }
+      ],
+      "floorRange": {
+        "status": "PARTIAL_LABELS_ONLY",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": []
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B007",
+      "name": "혜화별관",
+      "mapNumber": 7,
+      "buildingSourceId": "MAP2026",
+      "floorCount": 3,
+      "floorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 25,
+        "meaning": "DECLARED_BUILDING_LEVEL_COUNT_BASEMENT_UNSPECIFIED"
+      },
+      "verifiedFloors": [
+        {
+          "label": "1F",
+          "floorNumber": 1,
+          "sourceIds": [
+            "LEGACY"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "2F",
+          "floorNumber": 2,
+          "sourceIds": [
+            "LEGACY"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "3F",
+          "floorNumber": 3,
+          "sourceIds": [
+            "LEGACY"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        }
+      ],
+      "floorRange": {
+        "status": "PARTIAL_LABELS_ONLY",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": []
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B008",
+      "name": "경영관",
+      "mapNumber": 8,
+      "buildingSourceId": "MAP2026",
+      "floorCount": null,
+      "floorCountEvidence": null,
+      "verifiedFloors": [
+        {
+          "label": "B1",
+          "floorNumber": -1,
+          "sourceIds": [
+            "MAP2026"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "3F",
+          "floorNumber": 3,
+          "sourceIds": [
+            "MAP2026"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        }
+      ],
+      "floorRange": {
+        "status": "PARTIAL_LABELS_ONLY",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": [],
+      "groupedFloorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 8,
+        "officialGroupName": "동국관(경영관/사회과학관)",
+        "declaredCount": 5,
+        "applicableIndividualCount": null,
+        "relatedCodes": [
+          "DGU-SEOUL-B008",
+          "DGU-SEOUL-B009"
+        ]
+      }
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B009",
+      "name": "사회과학관",
+      "mapNumber": 9,
+      "buildingSourceId": "MAP2026",
+      "floorCount": null,
+      "floorCountEvidence": null,
+      "verifiedFloors": [
+        {
+          "label": "2F",
+          "floorNumber": 2,
+          "sourceIds": [
+            "MAP2026"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        }
+      ],
+      "floorRange": {
+        "status": "PARTIAL_LABELS_ONLY",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": [],
+      "groupedFloorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 8,
+        "officialGroupName": "동국관(경영관/사회과학관)",
+        "declaredCount": 5,
+        "applicableIndividualCount": null,
+        "relatedCodes": [
+          "DGU-SEOUL-B008",
+          "DGU-SEOUL-B009"
+        ]
+      }
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B010",
+      "name": "문화관",
+      "mapNumber": 10,
+      "buildingSourceId": "MAP2026",
+      "floorCount": null,
+      "floorCountEvidence": null,
+      "verifiedFloors": [
+        {
+          "label": "1F",
+          "floorNumber": 1,
+          "sourceIds": [
+            "MAP2026"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        }
+      ],
+      "floorRange": {
+        "status": "PARTIAL_LABELS_ONLY",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": [],
+      "groupedFloorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 23,
+        "officialGroupName": "학술문화관",
+        "declaredCount": 4,
+        "applicableIndividualCount": null,
+        "relatedCodes": [
+          "DGU-SEOUL-B010",
+          "DGU-SEOUL-B011"
+        ]
+      }
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B011",
+      "name": "학술관",
+      "mapNumber": 11,
+      "buildingSourceId": "MAP2026",
+      "floorCount": null,
+      "floorCountEvidence": null,
+      "verifiedFloors": [
+        {
+          "label": "1F",
+          "floorNumber": 1,
+          "sourceIds": [
+            "MAP2026"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        }
+      ],
+      "floorRange": {
+        "status": "PARTIAL_LABELS_ONLY",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": [],
+      "groupedFloorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 23,
+        "officialGroupName": "학술문화관",
+        "declaredCount": 4,
+        "applicableIndividualCount": null,
+        "relatedCodes": [
+          "DGU-SEOUL-B010",
+          "DGU-SEOUL-B011"
+        ]
+      }
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B012",
+      "name": "박물관",
+      "mapNumber": 12,
+      "buildingSourceId": "MAP2026",
+      "floorCount": null,
+      "floorCountEvidence": null,
+      "verifiedFloors": [],
+      "floorRange": {
+        "status": "UNKNOWN",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": [
+        {
+          "sourceId": "MUSEUM",
+          "status": "DEMOLITION_PLANNED_COMPLETION_UNVERIFIED"
+        }
+      ]
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B013",
+      "name": "다향관",
+      "mapNumber": 13,
+      "buildingSourceId": "MAP2026",
+      "floorCount": 3,
+      "floorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 5,
+        "meaning": "DECLARED_BUILDING_LEVEL_COUNT_BASEMENT_UNSPECIFIED"
+      },
+      "verifiedFloors": [],
+      "floorRange": {
+        "status": "UNKNOWN",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": []
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B014",
+      "name": "금강관",
+      "mapNumber": 14,
+      "buildingSourceId": "MAP2026",
+      "floorCount": 3,
+      "floorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 4,
+        "meaning": "DECLARED_BUILDING_LEVEL_COUNT_BASEMENT_UNSPECIFIED"
+      },
+      "verifiedFloors": [],
+      "floorRange": {
+        "status": "UNKNOWN",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": []
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B015",
+      "name": "체육관",
+      "mapNumber": 15,
+      "buildingSourceId": "MAP2026",
+      "floorCount": 1,
+      "floorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 28,
+        "meaning": "DECLARED_BUILDING_LEVEL_COUNT_BASEMENT_UNSPECIFIED"
+      },
+      "verifiedFloors": [],
+      "floorRange": {
+        "status": "UNKNOWN",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": []
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B016",
+      "name": "학림관",
+      "mapNumber": 16,
+      "buildingSourceId": "MAP2026",
+      "floorCount": 5,
+      "floorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 21,
+        "meaning": "DECLARED_BUILDING_LEVEL_COUNT_BASEMENT_UNSPECIFIED"
+      },
+      "verifiedFloors": [
+        {
+          "label": "B1",
+          "floorNumber": -1,
+          "sourceIds": [
+            "MAP2026"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "1F",
+          "floorNumber": 1,
+          "sourceIds": [
+            "MAP2026"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "2F",
+          "floorNumber": 2,
+          "sourceIds": [
+            "MAP2026"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        }
+      ],
+      "floorRange": {
+        "status": "PARTIAL_LABELS_ONLY",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": []
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B017",
+      "name": "계산관A",
+      "mapNumber": 17,
+      "buildingSourceId": "MAP2026",
+      "floorCount": 2,
+      "floorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 2,
+        "meaning": "DECLARED_BUILDING_LEVEL_COUNT_BASEMENT_UNSPECIFIED"
+      },
+      "verifiedFloors": [],
+      "floorRange": {
+        "status": "UNKNOWN",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": []
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B018",
+      "name": "계산관B",
+      "mapNumber": 18,
+      "buildingSourceId": "MAP2026",
+      "floorCount": 3,
+      "floorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 1,
+        "meaning": "DECLARED_BUILDING_LEVEL_COUNT_BASEMENT_UNSPECIFIED"
+      },
+      "verifiedFloors": [],
+      "floorRange": {
+        "status": "UNKNOWN",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": []
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B019",
+      "name": "학생회관",
+      "mapNumber": 19,
+      "buildingSourceId": "MAP2026",
+      "floorCount": 5,
+      "floorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 22,
+        "meaning": "DECLARED_BUILDING_LEVEL_COUNT_BASEMENT_UNSPECIFIED"
+      },
+      "verifiedFloors": [
+        {
+          "label": "2F",
+          "floorNumber": 2,
+          "sourceIds": [
+            "MAP2026"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        }
+      ],
+      "floorRange": {
+        "status": "PARTIAL_LABELS_ONLY",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": []
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B020",
+      "name": "정보문화관Q",
+      "mapNumber": 20,
+      "buildingSourceId": "MAP2026",
+      "floorCount": 3,
+      "floorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 17,
+        "meaning": "DECLARED_BUILDING_LEVEL_COUNT_BASEMENT_UNSPECIFIED"
+      },
+      "verifiedFloors": [],
+      "floorRange": {
+        "status": "UNKNOWN",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": []
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B021",
+      "name": "정보문화관P",
+      "mapNumber": 21,
+      "buildingSourceId": "MAP2026",
+      "floorCount": 4,
+      "floorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 16,
+        "meaning": "DECLARED_BUILDING_LEVEL_COUNT_BASEMENT_UNSPECIFIED"
+      },
+      "verifiedFloors": [
+        {
+          "label": "3F",
+          "floorNumber": 3,
+          "sourceIds": [
+            "MAP2026",
+            "P_LIFT"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "B2",
+          "floorNumber": -2,
+          "sourceIds": [
+            "P_LIFT"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        }
+      ],
+      "floorRange": {
+        "status": "PARTIAL_LABELS_ONLY",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": [],
+      "serviceRangeEvidence": {
+        "sourceId": "P_LIFT",
+        "lowest": "B2",
+        "highest": "3F",
+        "scope": "ELEVATOR_SERVICE_NOT_WHOLE_BUILDING"
+      }
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B022",
+      "name": "원흥관1",
+      "mapNumber": 22,
+      "buildingSourceId": "MAP2026",
+      "floorCount": null,
+      "floorCountEvidence": null,
+      "verifiedFloors": [],
+      "floorRange": {
+        "status": "UNKNOWN",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": [
+        {
+          "sourceId": "GUIDE2016",
+          "alias": "원흥1·3관(E)",
+          "scope": "HISTORICAL_GROUP_NAME_NOT_INDIVIDUAL_BUILDING_EXTENT"
+        }
+      ],
+      "groupedFloorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 12,
+        "officialGroupName": "원흥1·3관",
+        "declaredCount": 4,
+        "applicableIndividualCount": null,
+        "relatedCodes": [
+          "DGU-SEOUL-B022"
+        ]
+      }
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B023",
+      "name": "원흥관2",
+      "mapNumber": 23,
+      "buildingSourceId": "MAP2026",
+      "floorCount": 3,
+      "floorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 13,
+        "meaning": "DECLARED_BUILDING_LEVEL_COUNT_BASEMENT_UNSPECIFIED"
+      },
+      "verifiedFloors": [
+        {
+          "label": "3F",
+          "floorNumber": 3,
+          "sourceIds": [
+            "MAP2026"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        }
+      ],
+      "floorRange": {
+        "status": "PARTIAL_LABELS_ONLY",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": [
+        {
+          "sourceId": "GUIDE2016",
+          "alias": "원흥2관(F)",
+          "scope": "HISTORICAL_BUILDING_CODE"
+        }
+      ]
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B024",
+      "name": "원흥별관",
+      "mapNumber": 24,
+      "buildingSourceId": "MAP2026",
+      "floorCount": 3,
+      "floorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 20,
+        "meaning": "DECLARED_BUILDING_LEVEL_COUNT_BASEMENT_UNSPECIFIED"
+      },
+      "verifiedFloors": [],
+      "floorRange": {
+        "status": "UNKNOWN",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": []
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B025",
+      "name": "남산학사(기숙사)",
+      "mapNumber": 25,
+      "buildingSourceId": "MAP2026",
+      "floorCount": 10,
+      "floorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 32,
+        "meaning": "DECLARED_BUILDING_LEVEL_COUNT_BASEMENT_UNSPECIFIED"
+      },
+      "verifiedFloors": [
+        {
+          "label": "1F",
+          "floorNumber": 1,
+          "sourceIds": [
+            "MAP2026",
+            "DORM"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "2F",
+          "floorNumber": 2,
+          "sourceIds": [
+            "DORM"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "3F",
+          "floorNumber": 3,
+          "sourceIds": [
+            "DORM"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "3M",
+          "floorNumber": null,
+          "sourceIds": [
+            "DORM"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "4F",
+          "floorNumber": 4,
+          "sourceIds": [
+            "DORM"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "5F",
+          "floorNumber": 5,
+          "sourceIds": [
+            "DORM"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "6F",
+          "floorNumber": 6,
+          "sourceIds": [
+            "DORM"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "7F",
+          "floorNumber": 7,
+          "sourceIds": [
+            "DORM"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "8F",
+          "floorNumber": 8,
+          "sourceIds": [
+            "DORM"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "9F",
+          "floorNumber": 9,
+          "sourceIds": [
+            "DORMOLDER"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        }
+      ],
+      "floorRange": {
+        "status": "PARTIAL_LABELS_ONLY",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": [
+        {
+          "sourceId": "MBA",
+          "declaredAboveGroundCount": 9,
+          "scope": "OLDER_CAMPUS_DESCRIPTION_2026_COUNT_DIFFERS"
+        }
+      ]
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B026",
+      "name": "신공학관",
+      "mapNumber": 26,
+      "buildingSourceId": "MAP2026",
+      "floorCount": 10,
+      "floorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 11,
+        "meaning": "DECLARED_BUILDING_LEVEL_COUNT_BASEMENT_UNSPECIFIED"
+      },
+      "verifiedFloors": [
+        {
+          "label": "3F",
+          "floorNumber": 3,
+          "sourceIds": [
+            "MAP2026"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "5F",
+          "floorNumber": 5,
+          "sourceIds": [
+            "MAP2026"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "7F",
+          "floorNumber": 7,
+          "sourceIds": [
+            "MAP2026"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "9F",
+          "floorNumber": 9,
+          "sourceIds": [
+            "MAP2026"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "B1",
+          "floorNumber": -1,
+          "sourceIds": [
+            "ENG_LIFT"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "10F",
+          "floorNumber": 10,
+          "sourceIds": [
+            "ENG_LIFT"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        }
+      ],
+      "floorRange": {
+        "status": "OFFICIAL_EXTENT",
+        "lowest": -1,
+        "highest": 10,
+        "sourceId": "ENG",
+        "corroboratingSourceId": "ENG_LIFT"
+      },
+      "notes": []
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B027",
+      "name": "과학관",
+      "mapNumber": 27,
+      "buildingSourceId": "MAP2026",
+      "floorCount": 4,
+      "floorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 3,
+        "meaning": "DECLARED_BUILDING_LEVEL_COUNT_BASEMENT_UNSPECIFIED"
+      },
+      "verifiedFloors": [
+        {
+          "label": "1F",
+          "floorNumber": 1,
+          "sourceIds": [
+            "MAP2026"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "B1",
+          "floorNumber": -1,
+          "sourceIds": [
+            "SCI"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "2F",
+          "floorNumber": 2,
+          "sourceIds": [
+            "SCI"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "3F",
+          "floorNumber": 3,
+          "sourceIds": [
+            "SCI"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "4F",
+          "floorNumber": 4,
+          "sourceIds": [
+            "SCI"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        }
+      ],
+      "floorRange": {
+        "status": "HISTORICAL_EXTENT",
+        "lowest": -1,
+        "highest": 4,
+        "sourceId": "SCI"
+      },
+      "notes": []
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B028",
+      "name": "중앙도서관",
+      "mapNumber": 28,
+      "buildingSourceId": "MAP2026",
+      "floorCount": 4,
+      "floorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 18,
+        "meaning": "DECLARED_BUILDING_LEVEL_COUNT_BASEMENT_UNSPECIFIED"
+      },
+      "verifiedFloors": [
+        {
+          "label": "B1",
+          "floorNumber": -1,
+          "sourceIds": [
+            "MAP2026",
+            "LEGACY",
+            "MBA"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "B2",
+          "floorNumber": -2,
+          "sourceIds": [
+            "LEGACY",
+            "MBA"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "1F",
+          "floorNumber": 1,
+          "sourceIds": [
+            "LEGACY",
+            "MBA"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "2F",
+          "floorNumber": 2,
+          "sourceIds": [
+            "LEGACY",
+            "MBA"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "3F",
+          "floorNumber": 3,
+          "sourceIds": [
+            "LEGACY",
+            "MBA"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "4F",
+          "floorNumber": 4,
+          "sourceIds": [
+            "MBA"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        }
+      ],
+      "floorRange": {
+        "status": "PARTIAL_LABELS_ONLY",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": []
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B029",
+      "name": "상록원",
+      "mapNumber": 29,
+      "buildingSourceId": "MAP2026",
+      "floorCount": 3,
+      "floorCountEvidence": {
+        "sourceId": "FAC2026",
+        "row": 33,
+        "meaning": "DECLARED_BUILDING_LEVEL_COUNT_BASEMENT_UNSPECIFIED"
+      },
+      "verifiedFloors": [
+        {
+          "label": "지하",
+          "floorNumber": null,
+          "sourceIds": [
+            "LEGACY"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "1F",
+          "floorNumber": 1,
+          "sourceIds": [
+            "LEGACY"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "2F",
+          "floorNumber": 2,
+          "sourceIds": [
+            "LEGACY"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "3F",
+          "floorNumber": 3,
+          "sourceIds": [
+            "LEGACY"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        }
+      ],
+      "floorRange": {
+        "status": "PARTIAL_LABELS_ONLY",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": []
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B030",
+      "name": "충무로 영상센터",
+      "mapNumber": 29,
+      "buildingSourceId": "MAP2026",
+      "floorCount": null,
+      "floorCountEvidence": null,
+      "verifiedFloors": [],
+      "floorRange": {
+        "status": "UNKNOWN",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": [
+        {
+          "sourceId": "CHUNG",
+          "lowest": -2,
+          "highest": 11,
+          "scope": "영상센터 일반 명칭; 본관/신관 식별 없는 범위이므로 해당 코드 전체에 부여 금지"
+        }
+      ],
+      "groupedFloorCountEvidence": {
+        "sourceId": "FAC2026",
+        "officialComponents": [
+          {
+            "name": "충무로 영상센터(본관)",
+            "row": 26,
+            "declaredCount": 11
+          },
+          {
+            "name": "충무로 영상센터(신관)",
+            "row": 27,
+            "declaredCount": 5
+          }
+        ],
+        "applicableIndividualCount": null
+      }
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B031",
+      "name": "반야관",
+      "mapNumber": 30,
+      "buildingSourceId": "MAP2026",
+      "floorCount": null,
+      "floorCountEvidence": null,
+      "verifiedFloors": [
+        {
+          "label": "B1",
+          "floorNumber": -1,
+          "sourceIds": [
+            "LEGACY"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "1F",
+          "floorNumber": 1,
+          "sourceIds": [
+            "LEGACY"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "2F",
+          "floorNumber": 2,
+          "sourceIds": [
+            "LEGACY"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "3F",
+          "floorNumber": 3,
+          "sourceIds": [
+            "LEGACY"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "4F",
+          "floorNumber": 4,
+          "sourceIds": [
+            "LEGACY"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "5F",
+          "floorNumber": 5,
+          "sourceIds": [
+            "LEGACY"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        },
+        {
+          "label": "6F",
+          "floorNumber": 6,
+          "sourceIds": [
+            "LEGACY"
+          ],
+          "evidenceType": "EXPLICIT_FLOOR_LABEL"
+        }
+      ],
+      "floorRange": {
+        "status": "PARTIAL_LABELS_ONLY",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": [
+        {
+          "sourceId": "LEGACY",
+          "scope": "구 캠퍼스 투어 층별 안내; 최신 시설대장 미수록; 6F는 옥상정원 표기"
+        }
+      ]
+    },
+    {
+      "buildingCode": "DGU-SEOUL-B032",
+      "name": "명심관",
+      "mapNumber": 31,
+      "buildingSourceId": "MAP2026",
+      "floorCount": null,
+      "floorCountEvidence": null,
+      "verifiedFloors": [],
+      "floorRange": {
+        "status": "UNKNOWN",
+        "lowest": null,
+        "highest": null
+      },
+      "notes": [
+        {
+          "status": "CURRENT_MAP_NAME_CONFIRMED_FLOOR_INFORMATION_NOT_VERIFIED"
+        }
+      ]
+    }
+  ],
+  "unresolvedEvidence": [
+    {
+      "sourceId": "WON",
+      "name": "원흥관",
+      "lowest": -2,
+      "highest": 6,
+      "possibleBuildingCodes": [
+        "DGU-SEOUL-B022",
+        "DGU-SEOUL-B023"
+      ],
+      "reason": "공고의 원흥관 전체 범위와 지도상 개별 동 대응 확인 필요"
+    },
+    {
+      "sourceId": "LOTUS",
+      "name": "로터스관",
+      "status": "UNDER_CONSTRUCTION",
+      "plannedComponents": [
+        {
+          "name": "본관",
+          "lowest": -3,
+          "highest": 3
+        },
+        {
+          "name": "별관",
+          "lowest": -6,
+          "highest": 2
+        }
+      ],
+      "note": "2028년 준공 계획, 기존 운영 건물 코드에 배정하지 않음"
+    }
+  ],
+  "officialFacilitiesOutsideMapRegistry": {
+    "sourceId": "FAC2026",
+    "notes": "공식 40개동 표에는 서울 주변/다른 지역 시설 및 별도 부대시설도 포함. 지도 코드와 단순 합치지 않음."
+  },
+  "method": [
+    "2026 공식 지도에서 32개 코드 명칭 및 지도 표기 번호 확인. 29 중복은 공식 표기이며 코드 고유성을 대체하지 않음.",
+    "건물층수는 지상/지하 계산 방식이 명기되지 않아 층 라벨·최고층·최저층 추정에 사용하지 않음.",
+    "공식 층별 안내·공고에서 명시한 관측 라벨을 별도 기록. 지하(층 번호 미상), ROOF, 3M은 정수로 변환하지 않음.",
+    "역사 자료는 현재 여부 미확정. 개별 건물로 매핑할 수 없는 공통 건물군 층수는 자동 배정하지 않음.",
+    "이 자료는 평면도 발행/실제 출입 가능 여부/비상시 안전 경로 검증을 대체하지 않음. 수동 건물·층 선택과 출처 보존을 위한 참고 메타데이터만 제공."
+  ]
+}

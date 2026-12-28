@@ -11,11 +11,10 @@
  */
 
 
-import { loadCampusSnapshot, subscribeCampusSnapshot } from './local-data.js';
+import { loadCampusSnapshot, subscribeCampusSnapshot, floorDisplayLabel, compareFloorLabels } from './local-data.js';
 import { initMap } from './map_core.js';
-import { loadGraph } from './graph_manager.js';
+import { loadGraph, makeRoutingWorkerGraph } from './graph_manager.js';
 import { drawPath, clearPath } from './renderer.js';
-import { findPath } from './pathfinder.js';
 
 const state = {
     graph: null,
@@ -114,11 +113,11 @@ function fillFloorSelect(buildingId, targetSelectId) {
     if (!el) return;
     el.innerHTML = '<option value="">층 선택</option>';
     
-    const buildingFloors = state.floors.filter(f => String(f.building_id) === String(buildingId));
+    const buildingFloors = state.floors.filter(f => String(f.building_id) === String(buildingId)).sort(compareFloorLabels);
     buildingFloors.forEach(f => {
         const opt = document.createElement('option');
         opt.value = f.id;
-        opt.textContent = `${f.floor_number}F`;
+        opt.textContent = floorDisplayLabel(f);
         el.appendChild(opt);
     });
 }
@@ -321,17 +320,17 @@ function findNearestNode(lat, lng) {
    ========================================================= */
 
 let routeWorker=null,requestId=0;
-function initializeWorker(){if(!routeWorker){routeWorker=new Worker('/js/campus/pathWorker.js',{type:'module'});routeWorker.onerror=()=>setStatus('경로 계산 오류');}routeWorker.postMessage({type:'init',graphObj:state.graph});}
+function initializeWorker(){if(!routeWorker){routeWorker=new Worker('/js/campus/pathWorker.js',{type:'module'});routeWorker.onerror=()=>setStatus('경로 계산 오류');}routeWorker.postMessage({type:'init',graphObj:makeRoutingWorkerGraph(state.graph)});}
 async function runIntegratedRoute() {
     if (!state.graph || !state.start.id || !state.end.id) {setStatus('출발지와 도착지를 모두 설정해주세요.');return;}
     setStatus('🧭 경로 계산 중...');clearAllVisuals();if(!routeWorker)initializeWorker();const rid=++requestId;
-    routeWorker.onmessage=e=>{if(e.data.type!=='route-batch-result'||e.data.requestId!==rid)return;const result=e.data.results?.[0];if(e.data.error||!result?.found||!result.path?.length){setStatus('경로를 찾을 수 없습니다.');return;}renderResult(result.path);setStatus('✅ 경로 탐색 완료');};
+    routeWorker.onmessage=e=>{if(e.data.type!=='route-batch-result'||e.data.requestId!==rid||rid!==requestId)return;const result=e.data.results?.[0];if(e.data.error||!result?.found||!result.path?.length){setStatus('경로를 찾을 수 없습니다.');return;}renderResult(result);setStatus('✅ 경로 탐색 완료');};
     routeWorker.postMessage({type:'route-batch',requestId:rid,start:state.start.id,end:state.end.id,modes:['optimal']});
 }
 
-function renderResult(path) {
-    state.lines=drawPath(state.map, path, state.graph);
-    updateRouteDetailCard(path);
+function renderResult(result) {
+    state.lines=drawPath(state.map,result,state.graph);
+    updateRouteDetailCard(result.path);
     // Automatic View Switch logic can be added here
 }
 
@@ -354,6 +353,7 @@ function applyTheme(theme) {
 }
 
 function resetAll() {
+    requestId++;
     state.start = { type: null, id: null };
     state.end = { type: null, id: null };
     

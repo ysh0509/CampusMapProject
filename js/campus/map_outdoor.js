@@ -12,8 +12,9 @@
 
 import { loadCampusSnapshot, subscribeCampusSnapshot } from './local-data.js';
 import { initMap } from '../campus/map_core.js';
-import { loadGraph } from '../campus/graph_manager.js';
+import { loadGraph, makeRoutingWorkerGraph } from '../campus/graph_manager.js';
 import { drawPath, clearPath } from '../campus/renderer.js';
+import { routeArcAt, splitRouteByType } from './route_metrics.js';
 
 // 1. 초기화 및 상태 관리
 const map = initMap('map');
@@ -112,7 +113,7 @@ function initializeRouteWorker(graph) {
   if (!routeWorker) {
     routeWorker = new Worker('/js/campus/pathWorker.js', { type: 'module' });
   }
-  routeWorker.postMessage({ type: 'init', graphObj: graph });
+  routeWorker.postMessage({ type: 'init', graphObj: makeRoutingWorkerGraph(graph) });
 }
 
 // 3. UI 이벤트 바인딩
@@ -183,7 +184,8 @@ function bindUI() {
  */
 function escapeText(value) {return String(value).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
-function generateGuideText(path, nodeMap, nodeDegreeMap) {
+function generateGuideText(route, nodeMap, nodeDegreeMap) {
+  const path=route.path;
   if (!path || path.length === 0) return '경로 정보가 없습니다.';
 
   const meaningfulNodes = path.map((id, index) => {
@@ -206,9 +208,7 @@ function generateGuideText(path, nodeMap, nodeDegreeMap) {
     // 1. 환승 지점(Transfer) 판별
     let isTransferNode = false;
     if (index < path.length - 1) {
-      const nextId = path[index + 1];
-      const nextEdge = state.graph.edgeMap.get(strId + '-' + String(nextId)) || 
-                       state.graph.edgeMap.get(String(nextId) + '-' + strId);
+      const nextEdge = routeArcAt(route,state.graph,index);
       if (nextEdge && nextEdge.type === 'transfer') isTransferNode = true;
     }
 
@@ -274,7 +274,7 @@ function renderRoutes() {
       const guide = document.createElement('div');
       guide.className = 'guide-text';
       const degreeMap = (state.graph && state.graph.nodeDegreeMap) ? state.graph.nodeDegreeMap : new Map();
-      guide.innerHTML = generateGuideText(r.path, state.graph.nodeMap, degreeMap);
+      guide.innerHTML = generateGuideText(r, state.graph.nodeMap, degreeMap);
       card.appendChild(guide);
     }
     
@@ -296,6 +296,8 @@ async function runRoute() {
   clearPath(map, state.lines);
   state.lines = [];
   state.routes = [];
+  localStorage.removeItem('indoorRoute');
+  if(indoorBtn)indoorBtn.disabled=true;
 
   if (!state.graph) { setStatus('로컬 지도 데이터를 먼저 확인해주세요.'); return; }
   if (!routeWorker) initializeRouteWorker(state.graph);
@@ -303,7 +305,7 @@ async function runRoute() {
   runBtn.disabled = true;
 
   routeWorker.onmessage = (e) => {
-    if (e.data.type !== 'route-batch-result' || e.data.requestId !== requestId) return;
+    if (e.data.type !== 'route-batch-result' || e.data.requestId !== requestId || requestId!==routeRequestId) return;
     runBtn.disabled = false;
     if (e.data.error) {
       setStatus('경로 계산 실패');
@@ -314,17 +316,14 @@ async function runRoute() {
     state.routes = COST_ORDER.map(type => {
       const result = routeMap.get(type);
       return result?.found && result.path?.length
-        ? { type, path: result.path, time: calcTime(result.path), disabled: false }
+        ? { ...result, type, time: Math.ceil(result.estimatedSeconds/60), disabled: false }
         : { type, disabled: true };
     });
     state.activeRoute = 0;
 
     if (!state.routes[0].disabled) {
       setActive(0);
-      const indoorSegs = splitPathByType(state.routes[0].path, state.graph.nodeMap)
-        .filter(segment => segment.type === 'indoor');
-      if (indoorSegs.length) localStorage.setItem('indoorRoute', JSON.stringify(indoorSegs));
-      if (indoorBtn) indoorBtn.disabled = false;
+
     }
 
     renderRoutes();
@@ -351,10 +350,13 @@ function setActive(i) {
     const pathSet = new Set(r.path);
     renderOutdoor(pathSet);
 
-    const outdoorSegs = splitPathByType(r.path, state.graph.nodeMap).filter(s => s.type === 'outdoor');
-    for (const seg of outdoorSegs) {
-      state.lines.push(...drawPath(map, seg.nodes, state.graph));
-    }
+    const segments=splitRouteByType(r,state.graph);
+    const outdoorSegs=segments.filter(s=>s.type==='outdoor');
+    for(const seg of outdoorSegs)state.lines.push(...drawPath(map,{path:seg.nodes,arcIds:seg.arcIds,graphRevision:seg.graphRevision},state.graph));
+    const indoorSegs=segments.filter(s=>s.type==='indoor');
+    localStorage.removeItem('indoorRoute');
+    if(indoorSegs.length)localStorage.setItem('indoorRoute',JSON.stringify(indoorSegs));
+    if(indoorBtn)indoorBtn.disabled=!indoorSegs.length;
     setStatus(`${label(r.type)} (${r.time}분)`);
   }
   renderRoutes();
@@ -369,45 +371,6 @@ function label(type) {
     'stairs_avoid': '계단 제외'
   };
   return labels[type] || type;
-}
-
-function calcTime(path) {
-  if (!state.graph) return 0;
-  let totalSec = 0;
-  for (let i = 0; i < path.length - 1; i++) {
-    const e = state.graph.edgeMap.get(path[i] + '-' + path[i + 1]) || 
-              state.graph.edgeMap.get(path[i + 1] + '-' + path[i]);
-    if (!e) continue;
-    const d = e.distance || 1;
-    totalSec += d / 1.4;
-  }
-  return Math.ceil(totalSec / 60);
-}
-
-function splitPathByType(path, nodeMap) {
-  const segs = [];
-  if (!path || path.length < 2) return segs;
-  let current = [];
-  let currentType = null;
-
-  for (let i = 0; i < path.length - 1; i++) {
-    const a = nodeMap.get(path[i]);
-    const b = nodeMap.get(path[i + 1]);
-    if (!a || !b) continue;
-
-    const isOutdoor = a.type === 'outdoor' && b.type === 'outdoor';
-    const segType = isOutdoor ? 'outdoor' : 'indoor';
-
-    if (currentType !== segType) {
-      if (current.length >= 2) segs.push({ type: currentType, nodes: current });
-      currentType = segType;
-      current = [path[i], path[i + 1]];
-    } else {
-      current.push(path[i + 1]);
-    }
-  }
-  if (current.length >= 2) segs.push({ type: currentType, nodes: current });
-  return segs;
 }
 
 function renderOutdoor(pathSet = null) {
@@ -495,6 +458,9 @@ function toggleIndoorUI() {
 }
 
 function resetAll() {
+  routeRequestId++;
+  runBtn.disabled=false;
+  localStorage.removeItem('indoorRoute');
   state.start = { type: null, id: null };
   state.end = { type: null, id: null };
   state.routes = [];

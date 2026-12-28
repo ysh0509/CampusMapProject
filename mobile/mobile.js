@@ -1,9 +1,9 @@
-import { loadCampusSnapshot, subscribeCampusSnapshot } from '../js/campus/local-data.js';
+import { loadCampusSnapshot, subscribeCampusSnapshot, floorDisplayLabel } from '../js/campus/local-data.js';
 import { initMap } from '../js/campus/map_core.js';
 import { loadGraph } from '../js/campus/graph_manager.js';
 import { drawPath, clearPath } from '../js/campus/renderer.js';
 // 기존 pathfinder 로직을 가져오기 위해 별도 모듈화 되어있다고 가정하거나 내부 구현
-import { findPath } from '../js/campus/pathfinder.js'; 
+import { findRoute } from '../js/campus/pathfinder.js';
 
 /**
  * [모바일 전용 상태 관리]
@@ -85,7 +85,7 @@ function buildUnifiedNodeMap() {
         const floor = floorById.get(node.floor_id);
         
         const bName = building ? building.name : '';
-        const fNum = floor ? `${floor.floor_number}F` : ''; // 간단하게 처리
+        const fNum = floor ? floorDisplayLabel(floor) : ''; // 간단하게 처리
         const nName = node.name || '';
 
         state.nodeMap.set(`in_${node.id}`, {
@@ -215,6 +215,7 @@ async function runRoute() {
     if (!state.start.id || !state.end.id) return;
 
     statusBadge.innerText = '경로 계산 중...';
+    clearPath(map,state.lines);state.lines=[];
     
     // 기존 pathfinder.js 활용
     // 실제 구현 시 state.graph와 비용 모드(radio button)를 전달
@@ -222,11 +223,11 @@ async function runRoute() {
     
     try {
         // pathfinder.js의 findPath 호출 (기존 로직 재사용)
-        const path = await findPath(state.graph, state.start.id, state.end.id, mode);
+        const result = findRoute(state.graph,state.start.id,state.end.id,mode);
         
-        if (path && path.length > 0) {
+        if (result.found && result.path.length > 0) {
             // 결과 그리기 (기존 renderer.js 활용)
-            clearPath(map,state.lines);state.lines=drawPath(map, path, state.graph);
+            clearPath(map,state.lines);state.lines=drawPath(map,result,state.graph);
             statusBadge.innerText = '경로 탐색 완료';
         } else {
             statusBadge.innerText = '경로를 찾을 수 없음';

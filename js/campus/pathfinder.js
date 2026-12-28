@@ -180,11 +180,13 @@ function findRouteInternal(graphObj, start, goal, mode, options, request) {
     engineVersion: ROUTING_ENGINE_VERSION
   };
 
+  const tracksArcs = graphObj?.arcMap instanceof Map||graphObj?.arcIdentityVersion==='UUID_DIRECTION_V1';
+  if (tracksArcs) Object.assign(emptyResult,{arcIds:[],distanceM:null,estimatedSeconds:null,graphRevision:graphObj.snapshotRevision??null});
   if (!(graph instanceof Map) || start == null || goal == null) return emptyResult;
   const startNode = nodeFor(nodeMap, start);
   const goalNode = nodeFor(nodeMap, goal);
   if (!startNode || !goalNode) return emptyResult;
-  if (start === goal) return { ...emptyResult, path: [start], found: true, totalCost: 0 };
+  if (start === goal) return { ...emptyResult, path: [start], found: true, totalCost: 0, ...(tracksArcs?{distanceM:0,estimatedSeconds:0}:{}) };
 
   const frontier = new MinHeap();
   const cameFrom = new Map();
@@ -211,24 +213,43 @@ function findRouteInternal(graphObj, start, goal, mode, options, request) {
     settled.add(current.nodeId);
 
     if (current.nodeId === goal) {
-      return {
-        ...emptyResult,
-        path: reconstructPath(cameFrom, start, goal),
-        found: true,
-        totalCost: current.cost,
-        visitedNodes: settled.size
-      };
+      if(!tracksArcs) {
+        const path=reconstructPath(cameFrom,start,goal);
+        return path.length?{...emptyResult,path,found:true,totalCost:current.cost,visitedNodes:settled.size}:{...emptyResult,visitedNodes:settled.size};
+      }
+      // The predecessor is the chosen directed edge, not a node-pair lookup.
+      // Store one predecessor per node (instead of a second arc map).
+      const path=[goal],selectedEdges=[];
+      for(let cursor=goal;cursor!==start;){
+        const edge=cameFrom.get(cursor);
+        if(!edge||edge.to!==cursor)return {...emptyResult,visitedNodes:settled.size};
+        selectedEdges.push(edge);path.push(edge.from);cursor=edge.from;
+      }
+      path.reverse();selectedEdges.reverse();
+      const arcIds=[];
+      let selectedCost=0,distanceM=0,estimatedSeconds=0;
+      for(const edge of selectedEdges){
+        arcIds.push(edge.arcId);
+        const selectedEdgeCost=edgeCost(edge,profileKey);
+        selectedCost+=selectedEdgeCost;
+        distanceM+=normalizedDistance(edge);
+        estimatedSeconds+=profileKey==='optimal'?edgeCost(edge,'fastest'):selectedEdgeCost;
+      }
+      // Do not return an internally inconsistent arc chain or cost.
+      if(selectedCost!==current.cost)return {...emptyResult,visitedNodes:settled.size};
+      return {...emptyResult,path,arcIds,found:true,totalCost:current.cost,visitedNodes:settled.size,distanceM,estimatedSeconds};
     }
 
     for (const neighbor of graph.get(current.nodeId) || []) {
-      if (!neighbor || neighbor.to == null) continue;
+      if (!neighbor || neighbor.to == null || (tracksArcs&&settled.has(neighbor.to))) continue;
+      if(tracksArcs&&(!neighbor.edge?.arcId||neighbor.edge.from!==current.nodeId||neighbor.edge.to!==neighbor.to||(graphObj.arcMap&&graphObj.arcMap.get(neighbor.edge.arcId)!==neighbor.edge)))continue;
       const cost = edgeCost(neighbor.edge, profileKey);
       if (!Number.isFinite(cost)) continue;
       const nextCost = current.cost + cost;
       if (nextCost >= (bestCost.get(neighbor.to) ?? Infinity)) continue;
 
       bestCost.set(neighbor.to, nextCost);
-      cameFrom.set(neighbor.to, current.nodeId);
+      cameFrom.set(neighbor.to,tracksArcs?neighbor.edge:current.nodeId);
       const heuristic = routeHeuristic(neighbor.to);
       frontier.push({ nodeId: neighbor.to, cost: nextCost, priority: nextCost + heuristic });
     }

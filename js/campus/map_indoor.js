@@ -8,9 +8,10 @@
 /* =========================================================
    IMPORT
 ========================================================= */
-import { localApi } from '../admin/common/adminApi.js';
-import { findPath } from './pathfinder.js';
-import { subscribeCampusSnapshot } from './local-data.js';
+import { findRoute } from './pathfinder.js';
+import { buildRoutingGraph } from './graph_manager.js';
+import { routeArcAt } from './route_metrics.js';
+import { loadCampusSnapshot, subscribeCampusSnapshot, floorDisplayLabel, compareFloorLabels } from './local-data.js';
 
 /* =========================================================
    MAP
@@ -36,7 +37,8 @@ let currentBuilding = null;
 let currentFloorId = null;
 let selectedMode = 'optimal';
 let nodeStatusMap = new Map();
-const edgeMap = new Map();
+let indoorGraph = null;
+let snapshotRevision=null;
 let routeLines = [];
 let routeNodeMarkers = [];
 let floorRouteSteps = [];
@@ -73,7 +75,21 @@ const floorOverlay = document.getElementById('floorOverlay');
 init();
 
 async function init() {
-  try {await Promise.all([loadBuildingsAndFloors(),loadAllNodes(),loadAllIndoorEdges(),loadNodeStatus()]);bindEvents();showGuide();subscribeCampusSnapshot(snapshot=>{const was=JSON.stringify(indoorEdges);indoorEdges=snapshot.tables.indoor_edges;allNodes=snapshot.tables.indoor_nodes;buildEdgeMap();if(was!==JSON.stringify(indoorEdges)&&floorRouteSteps.length){clearRoute();floorRouteSteps=[];nextFloorBtn.classList.add('hidden');const el=document.getElementById('statusText');if(el)el.textContent='경로 상태 변경 · 다시 탐색하세요';}});}
+  try {
+    applyIndoorSnapshot(await loadCampusSnapshot());
+    fillSelect(buildingSel,buildings);
+    fillSelect(buildingMini,buildings);
+    fillFloorSelectByBuilding(buildingSel.value,floorSel);
+    bindEvents();showGuide();await acceptIndoorHandoff();
+    subscribeCampusSnapshot(snapshot=>{
+      const was=snapshotRevision;
+      applyIndoorSnapshot(snapshot);
+      if(was!==snapshotRevision&&floorRouteSteps.length){
+        clearRoute();floorRouteSteps=[];nextFloorBtn.classList.add('hidden');
+        const el=document.getElementById('statusText');if(el)el.textContent='경로 상태 변경 · 다시 탐색하세요';
+      }
+    });
+  }
   catch(e){const el=document.getElementById('statusText');if(el)el.textContent='로컬 데이터 조회 실패';console.error(e);}
 }
 
@@ -122,40 +138,14 @@ function setMobilePanelExpanded(expanded) {
 /* =========================================================
    LOAD (기존 로직 완벽 보존)
 ========================================================= */
-async function loadBuildingsAndFloors() {
-  const [bRes, fRes] = await Promise.all([
-    localApi.from('buildings').select('*').order('name'),
-    localApi.from('floors').select('*').order('floor_number')
-  ]);
-  if (bRes.error || fRes.error) throw new Error(bRes.error?.message || fRes.error?.message);
-  buildings = bRes.data || [];
-  floors = fRes.data || [];
-  fillSelect(buildingSel, buildings);
-  fillSelect(buildingMini, buildings);
-  fillFloorSelectByBuilding(buildingSel.value, floorSel);
-}
-
-async function loadAllNodes() {
-  const { data } = await localApi.from('indoor_nodes').select('*');
-  allNodes = data || [];
-}
-
-async function loadAllIndoorEdges() {
-  const { data } = await localApi.from('indoor_edges').select('*');
-  indoorEdges = data || [];
-  buildEdgeMap();
-}
-
-async function loadNodeStatus() {
-  const { data } = await localApi
-    .from('node_status')
-    .select('node_id, node_scope, last_congestion_level')
-    .eq('node_scope', 'indoor');
-  const m = new Map();
-  (data || []).forEach(r => {
-    m.set(String(r.node_id), String(r.last_congestion_level || '').toUpperCase());
-  });
-  nodeStatusMap = m;
+function applyIndoorSnapshot(snapshot){
+  const tables=snapshot.tables;
+  buildings=[...tables.buildings].sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  floors=[...tables.floors].sort(compareFloorLabels);
+  allNodes=tables.indoor_nodes;indoorEdges=tables.indoor_edges;indoorGraph=null;
+  snapshotRevision=snapshot.snapshotETag??null;
+  nodeStatusMap=new Map(tables.node_status.filter(r=>r.node_scope==='indoor')
+    .map(r=>[String(r.node_id),String(r.last_congestion_level||'').toUpperCase()]));
 }
 
 /* =========================================================
@@ -179,7 +169,7 @@ function fillFloorSelectByBuilding(buildingId, sel) {
   floors.filter(f => String(f.building_id) === String(buildingId)).forEach(f => {
     const opt = document.createElement('option');
     opt.value = f.id;
-    opt.textContent = `${f.floor_number}층`;
+    opt.textContent = floorDisplayLabel(f);
     sel.appendChild(opt);
   });
 }
@@ -290,8 +280,8 @@ function bindEvents() {
   });
 
   runRouteBtn.onclick = async () => {
-    const startId = String(startNode.value);
-    const endId = String(endNode.value);
+    const startId = startNode.value ? 'in_'+startNode.value : '';
+    const endId = endNode.value ? 'in_'+endNode.value : '';
 
     if (!startId || !endId) {
       alert('출발지/도착지를 선택하세요.');
@@ -305,10 +295,10 @@ function bindEvents() {
     // 만약 UI의 버튼 data-mode가 'avoid_stairs'라면 키값이 불일치함.
     const modeToUse = selectedMode === 'avoid_stairs' ? 'stairs_avoid' : selectedMode === 'shortest' ? 'fastest' : selectedMode;
 
-    const route = findPath(graphObj, startId, endId, modeToUse);  
+    const route = findRoute(graphObj, startId, endId, modeToUse);
 
     // 2. 경로를 못 찾았을 경우 (계단 회피 모드에서 계단만 있는 경우 등)
-    if (!route || route.length === 0) {
+    if (!route.found || route.path.length === 0) {
       alert('해당 모드로는 경로를 찾을 수 없습니다. (계단이 포함되어 있을 수 있습니다.)');
       return;
     }
@@ -407,50 +397,52 @@ function clearAllRouteData() {
    GRAPH / ROUTE LOGIC (기존 로직 유지)
 ========================================================= */
 function buildGraphObj() {
-  const graph = new Map();
-  const nodeMap = new Map();
-  allNodes.forEach(n => { nodeMap.set(String(n.id), { id: String(n.id), x: Number(n.x), y: Number(n.y), type: 'indoor', floor_id: n.floor_id }); });
-  indoorEdges.forEach(e => {
-    const from = String(e.from_node);
-    const to = String(e.to_node);
-    if (!graph.has(from)) graph.set(from, []);
-    graph.get(from).push({ to, edge: normalizeEdge(e) });
-    if (e.direction === 'bidirectional' || e.is_bidirectional) {
-      if (!graph.has(to)) graph.set(to, []);
-      graph.get(to).push({ to: from, edge: normalizeEdge(e) });
-    }
-  });
-  return { graph, nodeMap };
+  return indoorGraph ??= buildRoutingGraph({indoor_nodes:allNodes,indoor_edges:indoorEdges},{indoorOnly:true,snapshotRevision});
 }
 
-function normalizeEdge(e) {
-  return { distance: e.distance || 1, elevation_diff: e.elevation_diff || 0, edgeType: e.type || 'walk', congestion: e.congestion ?? null, restriction_penalty:e.restriction_penalty??0 };
-}
-
-function buildEdgeMap() {
-  edgeMap.clear();
-  indoorEdges.forEach(e => {
-    const from = String(e.from_node);
-    const to = String(e.to_node);
-    edgeMap.set(`${from}-${to}`, e);
-    edgeMap.set(`${to}-${from}`, e);
-  });
-}
-
-function edgeByPair(a, b) { return edgeMap.get(`${a}-${b}`) || null; }
-
-function buildFloorRouteSteps(route) {
-  floorRouteSteps = [];
-  // Preserve traversal order including repeated visits to the same floor.
-  let current = null;
-  for (const id of route || []) {
-    const node = getNodeById(id); if (!node) continue;
-    const floorId = String(node.floor_id);
-    if (!current || current.floorId !== floorId) {
-      current = {floorId,nodes:[]}; floorRouteSteps.push(current);
-    }
-    current.nodes.push(String(id));
+// Keep same-floor arc IDs, including visits to the same floor at separate
+// points in the route. Cross-floor arc identity is retained in the step's
+// incoming connector; a vertical link has no fabricated planar geometry.
+function buildFloorRouteSteps(route, append=false) {
+  if(!append)floorRouteSteps=[];
+  const graph=buildGraphObj();
+  let current=null;
+  for(let i=0;i<route.path.length;i+=1){
+    const id=route.path[i],node=graph.nodeMap.get(id);
+    if(!node){floorRouteSteps=[];return;}
+    const floorId=String(node.floor_id);
+    const arc=i>0?routeArcAt(route,graph,i-1):null;
+    if(i>0&&!arc){floorRouteSteps=[];return;}
+    if(!current||current.floorId!==floorId){
+      current={floorId,nodes:[],arcIds:[],incomingArcId:arc?.arcId??null,graphRevision:route.graphRevision??null};
+      floorRouteSteps.push(current);
+    }else if(arc){current.arcIds.push(arc.arcId);}
+    current.nodes.push(id);
   }
+}
+
+async function acceptIndoorHandoff(){
+  const saved=localStorage.getItem('indoorRoute');
+  if(!saved)return;
+  localStorage.removeItem('indoorRoute');
+  let segments;
+  try{segments=JSON.parse(saved);}catch{return;}
+  const graph=buildGraphObj();
+  if(!Array.isArray(segments)||!segments.length||segments.some(seg=>seg?.type!=='indoor'||!Array.isArray(seg.nodes)||seg.nodes.length<2||!Array.isArray(seg.arcIds)||seg.arcIds.length!==seg.nodes.length-1||seg.arcIds.some((_,i)=>!routeArcAt({path:seg.nodes,arcIds:seg.arcIds,graphRevision:seg.graphRevision},graph,i))))return;
+  floorRouteSteps=[];
+  for(const seg of segments)buildFloorRouteSteps({path:seg.nodes,arcIds:seg.arcIds,graphRevision:seg.graphRevision},true);
+  if(!floorRouteSteps.length)return;
+  const first=graph.nodeMap.get(floorRouteSteps[0].nodes[0]);
+  currentBuilding=String(first.building_id);currentFloorId=String(first.floor_id);
+  buildingMini.value=currentBuilding;
+  fillFloorSelectByBuilding(currentBuilding,floorMini);
+  fillFloorSelectByBuilding(currentBuilding,startFloor);
+  fillFloorSelectByBuilding(currentBuilding,endFloor);
+  floorMini.value=currentFloorId;
+  heroSection?.classList.add('fade-out');mainContent?.classList.add('fade-in');
+  showMapUI();map.invalidateSize();currentFloorStepIndex=0;
+  if(floorRouteSteps.length>1)nextFloorBtn.classList.remove('hidden');
+  await goNextFloorStep();
 }
 
 async function goNextFloorStep() {
@@ -460,50 +452,56 @@ async function goNextFloorStep() {
   }
   const step = floorRouteSteps[currentFloorStepIndex];
   currentFloorId = String(step.floorId);
+  const stepBuilding=buildGraphObj().nodeMap.get(step.nodes[0])?.building_id;
+  if(stepBuilding&&String(stepBuilding)!==currentBuilding){
+    currentBuilding=String(stepBuilding);buildingMini.value=currentBuilding;
+    fillFloorSelectByBuilding(currentBuilding,floorMini);
+  }
   floorMini.value = currentFloorId;
   clearRoute();
   clearRouteNodeMarkers();
   await loadFloorAnimated();
-  await drawFloorStepRoute(step.nodes);
+  await drawFloorStepRoute(step);
   showFloorOverlay(currentFloorId);
   currentFloorStepIndex++;
   if (currentFloorStepIndex >= floorRouteSteps.length) nextFloorBtn.classList.add('hidden');
 }
 
-async function drawFloorStepRoute(route) {
+async function drawFloorStepRoute(step) {
   if (!map) return;
+  const route=step.nodes;
+  const graph=buildGraphObj();
   
   // [추가] 계단 회피 모드인지 확인
-  const isAvoidStairsMode = (selectedMode === 'avoid_stairs');
+  const isAvoidStairsMode=(selectedMode==='avoid_stairs'||selectedMode==='stairs_avoid');
 
   for (let i = 0; i < route.length - 1; i++) {
     const a = route[i];
     const b = route[i+1];
-    const edge = edgeByPair(a, b);
+    const edge=routeArcAt({path:route,arcIds:step.arcIds,graphRevision:step.graphRevision},graph,i);
 
     if (!edge) continue;
-    const from = getNodeById(a);
-    const to = getNodeById(b);
+    const from=graph.nodeMap.get(a);
+    const to=graph.nodeMap.get(b);
     if (!from || !to || String(from.floor_id) !== currentFloorId || String(to.floor_id) !== currentFloorId) continue;
 
     // [체크] 계단 회피 모드인데 계단(stairs) 경로가 포함되어 있는지 확인
     // (만약 findPath가 완벽하다면 이 조건에 걸리지 않아야 정상입니다)
-    if (isAvoidStairsMode && edge.type === 'stairs') {
+    if (isAvoidStairsMode && edge.edgeType === 'stairs') {
       console.warn("⚠️ 경고: 계단 회피 모드임에도 계단 경로가 포함되어 있습니다. 알고리즘을 확인하세요.");
     }
 
     const coords = [[from.y, from.x]];
 
     if (edge.path_points && edge.path_points.length) {
-      let pts = [...edge.path_points];
-      if (String(edge.from_node) !== String(a)) pts.reverse();
+      const pts=edge.path_points;
       pts.forEach(p => {
         coords.push(Array.isArray(p) ? [p[1], p[0]] : [p.y, p.x]);
       });
     }
     coords.push([to.y, to.x]);
 
-    const type = edge.type || 'walk';
+    const type=edge.edgeType||'walk';
     
     // 색상 로직 유지 (계단은 빨간색, 엘리베이터는 보라색, 나머지는 파란색)
     let color = '#2563eb'; // 기본 walk
@@ -530,8 +528,8 @@ async function drawFloorStepRoute(route) {
 
 function showFloorOverlay(floorId) {
   const floor = floors.find(f => String(f.id) === String(floorId));
-  const text = floor?.floor_number ?? floorId;
-  floorOverlay.textContent = `${text}층 이동`;
+  const text=floorDisplayLabel(floor);
+  floorOverlay.textContent = `${text} · 층 이동`;
   floorOverlay.classList.remove('hidden');
   setTimeout(() => floorOverlay.classList.add('hidden'), 1500);
 }
@@ -546,5 +544,4 @@ function clearRouteNodeMarkers() {
   routeNodeMarkers = [];
 }
 
-function getNodeById(id) { return allNodes.find(n => String(n.id) === String(id)); }
 function levelOfNode(nodeId) { return nodeStatusMap.get(String(nodeId)) || null; }

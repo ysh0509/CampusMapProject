@@ -2,10 +2,11 @@ import { createReadStream } from 'node:fs';
 import { readFile, stat, realpath } from 'node:fs/promises';
 import { makeSnapshotReader, safeMediaKey } from './campus-public-data.mjs';
 import { makeLocalAdminAuth } from './local-admin-auth.mjs';
-import { insertNodeCandidateBatches } from './candidate-persistence.mjs';
+import { insertNormalizedNodeCandidates,stagePathOrigins,hydrateCandidateRows,sharedVerifiedSegment,buildVerifiedAdjacentSegments } from './outdoor-path-evidence.mjs';
 import { listAccounts,changeAccount } from './local-admin-accounts.mjs';
 import { listIndoor,indoorCommand } from './local-indoor.mjs';
 import { operationsOverview,operationsCommand } from './local-operations.mjs';
+import { analyzeFloorPlan,reviewFloorRedraw,reviewRoomLabel,floorRedrawSvg } from './floorplan-reconstruction.mjs';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { Pool } from 'pg';
@@ -245,86 +246,40 @@ async function queryOutdoorCandidateDashboard() {
 function setOutdoorNodeJobProgress(jobId, update) {
   const current = outdoorNodeJobProgress.get(jobId) || { startedAt: new Date().toISOString() };
   outdoorNodeJobProgress.set(jobId, { ...current, ...update, updatedAt: new Date().toISOString() });
+  if(outdoorNodeJobProgress.size>256){for(const [key,value] of outdoorNodeJobProgress){if(!['RUNNING','QUEUED'].includes(value.status)){outdoorNodeJobProgress.delete(key);if(outdoorNodeJobProgress.size<=256)break;}}}
 }
 
-async function runOutdoorNodeCandidateJob(jobId, paths, options) {
-  setOutdoorNodeJobProgress(jobId, { status: 'RUNNING', progress: 1, stage: 'STARTING', message: '교차 후보 생성 준비 중' });
-  try {
-    await pool.query(`
-      update campus_flow.processing_jobs
-      set status = 'RUNNING', started_at = now()
-      where id = $1
-    `, [jobId]);
-    const candidates = await generateNodeCandidatesAsync(paths, options, (progress) => {
-      setOutdoorNodeJobProgress(jobId, { status: 'RUNNING', ...progress });
-    });
-    const client = await pool.connect();
-    try {
-      await client.query('begin');
-      const campus = await client.query(`select id as campus_id from campus_flow.campuses where code = 'DGU-SEOUL'`);
-      if (!campus.rows[0]) throw new Error('DGU-SEOUL 로컬 기준 데이터가 없습니다.');
-      await insertNodeCandidateBatches(client, {
-        campusId:campus.rows[0].campus_id, generatorId:PHASE4_GENERATORS.node.id, jobId,candidates,
-        onProgress:(saved,total)=>setOutdoorNodeJobProgress(jobId,{
-          status:'RUNNING',progress:90+Math.round(saved/Math.max(1,total)*9),stage:'SAVING',message:`후보 ${saved} / ${total} DB 저장`
-        })
-      });
-      await client.query(`
-        update campus_flow.processing_jobs
-        set status = 'SUCCEEDED', completed_at = now(), output_summary = $2::jsonb
-        where id = $1
-      `, [jobId, JSON.stringify({ candidateCount: candidates.length, confirmationRequired: true, progress: 100 })]);
-      await client.query('commit');
-      setOutdoorNodeJobProgress(jobId, {
-        status: 'SUCCEEDED', progress: 100, stage: 'COMPLETED',
-        message: `${candidates.length.toLocaleString('ko-KR')}개 후보 생성 완료`, candidateCount: candidates.length
-      });
-    } catch (error) {
-      await client.query('rollback');
-      throw error;
-    } finally {
-      client.release();
-    }
-  } catch (error) {
-    await pool.query(`
-      update campus_flow.processing_jobs
-      set status = 'FAILED', completed_at = now(), error_code = 'NODE_GENERATION_FAILED', error_message = $2
-      where id = $1
-    `, [jobId, String(error.message).slice(0, 1000)]).catch(() => {});
-    setOutdoorNodeJobProgress(jobId, {
-      status: 'FAILED', stage: 'FAILED', message: error.message, error: error.message
-    });
-  }
+const NODE_JOB_LOCK='campus-outdoor-node-generation-v1';
+async function runOutdoorNodeCandidateJob(jobId,paths,options,client){
+ setOutdoorNodeJobProgress(jobId,{status:'RUNNING',progress:1,stage:'STARTING',message:'교차 후보 생성 준비 중'});
+ let transactionOpen=false;
+ try{
+  await client.query(`update campus_flow.processing_jobs set status='RUNNING',started_at=now() where id=$1`,[jobId]);
+  const candidates=await generateNodeCandidatesAsync(paths,options,progress=>setOutdoorNodeJobProgress(jobId,{status:'RUNNING',...progress}));
+  await client.query('begin');transactionOpen=true;
+  const campus=await client.query(`select id as campus_id from campus_flow.campuses where code='DGU-SEOUL'`);if(!campus.rows[0])throw new Error('DGU-SEOUL 로컬 기준 데이터가 없습니다.');
+  const written=await insertNormalizedNodeCandidates(client,{campusId:campus.rows[0].campus_id,generatorId:PHASE4_GENERATORS.node.id,jobId,rawPaths:paths,candidates,onProgress:(saved,total)=>setOutdoorNodeJobProgress(jobId,{status:'RUNNING',progress:90+Math.round(saved/Math.max(1,total)*9),stage:'SAVING',message:`후보 ${saved} / ${total} DB 저장`})});
+  await client.query(`update campus_flow.processing_jobs set status='SUCCEEDED',completed_at=now(),output_summary=$2::jsonb where id=$1`,[jobId,JSON.stringify({candidateCount:candidates.length,confirmationRequired:true,progress:100,originCount:written.originCount,derivedCount:written.derivedCount})]);
+  await client.query('commit');transactionOpen=false;setOutdoorNodeJobProgress(jobId,{status:'SUCCEEDED',progress:100,stage:'COMPLETED',message:`${candidates.length.toLocaleString('ko-KR')}개 후보 생성 완료`,candidateCount:candidates.length});
+ }catch(error){if(transactionOpen)await client.query('rollback').catch(()=>{});await client.query(`update campus_flow.processing_jobs set status='FAILED',completed_at=now(),error_code='NODE_GENERATION_FAILED',error_message=$2 where id=$1`,[jobId,String(error.message).slice(0,1000)]).catch(()=>{});setOutdoorNodeJobProgress(jobId,{status:'FAILED',stage:'FAILED',message:error.message,error:error.message});}
+ finally{await client.query(`select pg_advisory_unlock(hashtext($1))`,[NODE_JOB_LOCK]).catch(()=>{});client.release();}
 }
-
-async function startOutdoorNodeCandidateJob(body) {
-  const paths = validateOutdoorPaths(body.paths);
-  if ([...outdoorNodeJobProgress.values()].some((job) => ['QUEUED', 'RUNNING'].includes(job.status))) {
-    const error = new Error('이미 경로 교차 후보 생성 작업이 진행 중입니다. 완료 후 다시 실행하십시오.');
-    error.statusCode = 409;
-    throw error;
-  }
-  const client = await pool.connect();
-  try {
-    await ensurePhase4Generators(client);
-    const job = await client.query(`
-      insert into campus_flow.processing_jobs (
-        job_type, status, generator_version_id, input_version, input_payload, output_summary
-      ) values (
-        'OUTDOOR_NODE_CANDIDATE_GENERATION', 'QUEUED', $1, $2, $3::jsonb, '{"progress":0}'::jsonb
-      ) returning id
-    `, [
-      PHASE4_GENERATORS.node.id,
-      PHASE4_GENERATORS.node.version,
-      JSON.stringify({ pathCount: paths.length, coordinateCount: paths.reduce((sum, path) => sum + path.coordinates.length, 0), options: body.options || {} })
-    ]);
-    const jobId = job.rows[0].id;
-    setOutdoorNodeJobProgress(jobId, { status: 'QUEUED', progress: 0, stage: 'QUEUED', message: '작업 대기 중' });
-    setImmediate(() => runOutdoorNodeCandidateJob(jobId, paths, body.options || {}));
-    return { jobId, state: 'QUEUED', progress: 0 };
-  } finally {
-    client.release();
-  }
+async function startOutdoorNodeCandidateJob(body){
+ const paths=validateOutdoorPaths(body.paths);if(new Set(paths.map(p=>p.id)).size!==paths.length)throw Object.assign(new Error('경로 ID는 작업 내에서 유일해야 합니다.'),{statusCode:400});
+ const client=await pool.connect();let locked=false,handedOff=false,open=false;
+ try{
+  locked=Boolean((await client.query(`select pg_try_advisory_lock(hashtext($1)) as locked`,[NODE_JOB_LOCK])).rows[0].locked);
+  if(!locked)throw Object.assign(new Error('이미 경로 교차 후보 생성 작업이 진행 중입니다.'),{statusCode:409});
+  await client.query('begin');open=true;
+  // Acquiring the session lock proves no live owner. Preserve interrupted jobs
+  // and staged raw paths as failed evidence instead of silently duplicating them.
+  await client.query(`update campus_flow.processing_jobs set status='FAILED',started_at=coalesce(started_at,created_at),completed_at=now(),error_code='INTERRUPTED_OWNER_LOST',error_message='Prior process connection was lost; staged input preserved.' where job_type='OUTDOOR_NODE_CANDIDATE_GENERATION' and status in ('QUEUED','RUNNING')`);
+  await ensurePhase4Generators(client);
+  const job=await client.query(`insert into campus_flow.processing_jobs(job_type,status,generator_version_id,input_version,input_payload,output_summary) values('OUTDOOR_NODE_CANDIDATE_GENERATION','QUEUED',$1,$2,$3::jsonb,'{"progress":0}'::jsonb) returning id`,[PHASE4_GENERATORS.node.id,PHASE4_GENERATORS.node.version,JSON.stringify({pathCount:paths.length,coordinateCount:paths.reduce((sum,path)=>sum+path.coordinates.length,0),options:body.options||{}})]);
+  const jobId=job.rows[0].id;await stagePathOrigins(client,jobId,paths);await client.query('commit');open=false;
+  setOutdoorNodeJobProgress(jobId,{status:'QUEUED',progress:0,stage:'QUEUED',message:'작업 대기 중'});handedOff=true;setImmediate(()=>runOutdoorNodeCandidateJob(jobId,paths,body.options||{},client));return {jobId,state:'QUEUED',progress:0};
+ }catch(e){if(open)await client.query('rollback').catch(()=>{});throw e;}
+ finally{if(!handedOff){if(locked)await client.query(`select pg_advisory_unlock(hashtext($1))`,[NODE_JOB_LOCK]).catch(()=>{});client.release();}}
 }
 
 async function queryOutdoorNodeJob(jobId) {
@@ -625,6 +580,7 @@ async function fetchOsmWalkingPaths(body) {
       coverageComplete: true
     };
     osmPathCache.set(cacheKey, { cachedAt: Date.now(), payload });
+    while(osmPathCache.size>32)osmPathCache.delete(osmPathCache.keys().next().value);
     return { ...payload, cached: false };
   } catch (upstreamError) {
     const stored = await loadStoredOsmPaths(bbox);
@@ -660,7 +616,7 @@ async function createManualOutdoorNodeCandidate(body) {
     const duplicate = await client.query(`
       select id from campus_flow.candidates
       where entity_kind = 'NODE' and status = 'CANDIDATE'
-        and st_dwithin(original_geometry::geography, st_setsrid(st_makepoint($1, $2), 4326)::geography, 1.5)
+        and case when st_srid(original_geometry)=4326 then st_dwithin(original_geometry::geography, st_setsrid(st_makepoint($1, $2), 4326)::geography, 1.5) else false end
       limit 1
     `, coordinate);
     if (duplicate.rows[0]) {
@@ -677,22 +633,12 @@ async function createManualOutdoorNodeCandidate(body) {
         now(), now(), '{"candidateCount":1,"confirmationRequired":true}'::jsonb
       ) returning id
     `, [PHASE4_GENERATORS.node.id, PHASE4_GENERATORS.node.version, JSON.stringify({ coordinate, source: 'ADMIN_MAP_DOUBLE_CLICK' })]);
-    const inserted = await client.query(`
-      insert into campus_flow.candidates (
-        campus_id, entity_kind, generator_version_id, processing_job_id,
-        candidate_score, feature_set, original_geometry, original_payload
-      ) values (
-        $1, 'NODE', $2, $3, 1.0,
-        '{"scope":"OUTDOOR","signals":["MANUAL_MAP_DOUBLE_CLICK"],"source_path_count":0}'::jsonb,
-        st_setsrid(st_makepoint($4, $5), 4326), $6::jsonb
-      ) returning id
-    `, [
-      campus.rows[0].id, PHASE4_GENERATORS.node.id, job.rows[0].id,
-      coordinate[0], coordinate[1],
-      JSON.stringify({ scope: 'OUTDOOR', kind: 'WAYPOINT', coordinate, pathRefs: [pathRef], sourcePaths: [sourcePath], source: 'ADMIN_MAP_DOUBLE_CLICK' })
-    ]);
+    const normalizedSource=validateOutdoorPaths([sourcePath])[0];
+    const inserted=await insertNormalizedNodeCandidates(client,{campusId:campus.rows[0].id,generatorId:PHASE4_GENERATORS.node.id,jobId:job.rows[0].id,rawPaths:[normalizedSource],candidates:[{
+      key:'MANUAL-NODE',coordinate,score:1,featureSet:{scope:'OUTDOOR',signals:['MANUAL_MAP_DOUBLE_CLICK'],source_path_count:1},payload:{scope:'OUTDOOR',kind:'WAYPOINT',coordinate,pathRefs:[{pathId:normalizedSource.id,sourceIndex:Number(pathRef.sourceIndex)}],sourcePaths:[normalizedSource],source:'ADMIN_MAP_DOUBLE_CLICK'}
+    }]});
     await client.query('commit');
-    return { jobId: job.rows[0].id, candidateId: inserted.rows[0].id, state: 'REVIEW_REQUIRED' };
+    return { jobId: job.rows[0].id, candidateId: inserted.candidateIds[0], state: 'REVIEW_REQUIRED' };
   } catch (error) {
     await client.query('rollback');
     throw error;
@@ -705,29 +651,7 @@ function candidatePayload(row) {
   return row.final_payload || row.original_payload || {};
 }
 
-function sharedOsmSegment(fromCandidate, toCandidate, preferredPathId = null) {
-  const fromPayload = candidatePayload(fromCandidate);
-  const toPayload = candidatePayload(toCandidate);
-  const fromRefs = Array.isArray(fromPayload.pathRefs) ? fromPayload.pathRefs : [];
-  const toRefs = Array.isArray(toPayload.pathRefs) ? toPayload.pathRefs : [];
-  for (const fromRef of fromRefs) {
-    if (preferredPathId && String(fromRef.pathId) !== preferredPathId) continue;
-    const toRef = toRefs.find((ref) => String(ref.pathId) === String(fromRef.pathId));
-    if (!toRef) continue;
-    const sourcePath = (fromPayload.sourcePaths || []).find((path) => String(path.id) === String(fromRef.pathId))
-      || (toPayload.sourcePaths || []).find((path) => String(path.id) === String(fromRef.pathId));
-    if (!sourcePath || !Array.isArray(sourcePath.coordinates)) continue;
-    const fromIndex = Number(fromRef.sourceIndex);
-    const toIndex = Number(toRef.sourceIndex);
-    if (!Number.isInteger(fromIndex) || !Number.isInteger(toIndex) || fromIndex === toIndex) continue;
-    const start = Math.min(fromIndex, toIndex);
-    const end = Math.max(fromIndex, toIndex);
-    if (start < 0 || end >= sourcePath.coordinates.length) continue;
-    const coordinates = sourcePath.coordinates.slice(start, end + 1);
-    return { pathId: String(fromRef.pathId), coordinates: fromIndex < toIndex ? coordinates : coordinates.reverse() };
-  }
-  return null;
-}
+function sharedOsmSegment(fromCandidate,toCandidate,preferredPathId=null,preferredHash=null){return sharedVerifiedSegment(fromCandidate,toCandidate,preferredPathId,preferredHash);}
 
 async function createOutdoorEdgeCandidate(body) {
   const fromCandidateId = String(body.fromCandidateId || '');
@@ -770,19 +694,20 @@ async function createOutdoorEdgeCandidate(body) {
       error.statusCode = 409;
       throw error;
     }
-    const byId = new Map(approvedNodes.rows.map((row) => [row.id, row]));
+    const hydrated=await hydrateCandidateRows(client,approvedNodes.rows);
+    const byId = new Map(hydrated.map((row) => [row.id, row]));
     const fromCandidate = byId.get(fromCandidateId);
     const toCandidate = byId.get(toCandidateId);
-    let pathId = null;
+    let pathId = null;let derivedHash=null;
     let coordinates;
     if (geometryMode === 'OSM_PATH') {
-      const segment = sharedOsmSegment(fromCandidate, toCandidate, requestedPathId);
+      const segment = sharedOsmSegment(fromCandidate, toCandidate, requestedPathId, body.derivedHash||null);
       if (!segment) {
         const error = new Error('두 노드가 공유하는 OSM 원본 경로 구간이 없습니다. 직선 직접 연결을 사용하십시오.');
         error.statusCode = 409;
         throw error;
       }
-      ({ pathId, coordinates } = segment);
+      ({ pathId, derivedHash, coordinates } = segment);
     } else {
       coordinates = [fromCandidate.geometry.coordinates, ...manualWaypoints, toCandidate.geometry.coordinates];
       try {
@@ -792,7 +717,7 @@ async function createOutdoorEdgeCandidate(body) {
         throw error;
       }
     }
-    const sourceKey = `${[fromCandidateId, toCandidateId].sort().join(':')}:${geometryMode}:${pathId || 'DIRECT'}`;
+    const sourceKey = `${[fromCandidateId, toCandidateId].sort().join(':')}:${geometryMode}:${pathId || 'DIRECT'}:${derivedHash||''}`;
     const duplicate = await client.query(`
       select 1 from campus_flow.candidates
       where generator_version_id = $1 and original_payload->>'sourceKey' = $2
@@ -840,7 +765,7 @@ async function createOutdoorEdgeCandidate(body) {
       geoJson,
       JSON.stringify({
         scope: 'OUTDOOR', kind: 'WALK', direction: 'BIDIRECTIONAL', sourceKey,
-        geometryMode, pathId, manualWaypointCount: manualWaypoints.length, fromCandidateId, toCandidateId,
+        geometryMode, pathId, derivedHash, manualWaypointCount: manualWaypoints.length, fromCandidateId, toCandidateId,
         fromNodeId: fromCandidate.promoted_node_id, toNodeId: toCandidate.promoted_node_id,
         coordinates, distanceM: Number(distanceM.toFixed(3))
       })
@@ -870,9 +795,10 @@ async function connectAdjacentApprovedNodes() {
           on stored_path.external_id = ref->>'pathId'
       )
   `);
-  const segments = buildEdgeSegments(approvedNodes.rows);
+  const hydrated=await hydrateCandidateRows(pool,approvedNodes.rows);
+  const segments = buildVerifiedAdjacentSegments(hydrated,{officialOnly:true});
   const uniqueSegments = [...new Map(segments.map((segment) => [
-    `${segment.pathId}:${[segment.fromCandidateId, segment.toCandidateId].sort().join(':')}`,
+    `${segment.pathId}:${segment.derivedHash}:${[segment.fromCandidateId, segment.toCandidateId].sort().join(':')}`,
     segment
   ])).values()];
   let createdCount = 0;
@@ -884,7 +810,7 @@ async function connectAdjacentApprovedNodes() {
         fromCandidateId: segment.fromCandidateId,
         toCandidateId: segment.toCandidateId,
         geometryMode: 'OSM_PATH',
-        pathId: segment.pathId
+        pathId: segment.pathId,derivedHash:segment.derivedHash
       });
       createdCount += 1;
     } catch (error) {
@@ -1279,6 +1205,15 @@ async function runIntegrationValidation() {
 }
 
 async function handleApi(request, response, pathname) {
+  if(request.method==='GET' && pathname.startsWith('/api/local/indoor/source-image/')) {
+    try{const id=pathname.slice('/api/local/indoor/source-image/'.length);if(!/^[0-9a-f-]{36}$/i.test(id))throw Object.assign(new Error('Not found'),{statusCode:404});
+      const f=(await pool.query(`select object_key,media_type from campus_flow.floor_plans where id=$1`,[id])).rows[0];if(!f||!safeMediaKey(f.object_key))throw Object.assign(new Error('Not found'),{statusCode:404});const root=await realpath(mediaRoot),actual=await realpath(path.join(root,f.object_key));if(!actual.startsWith(root+path.sep))throw Object.assign(new Error('Not found'),{statusCode:404});const info=await stat(actual);if(!info.isFile())throw Object.assign(new Error('Not found'),{statusCode:404});applySecurityHeaders(response);response.writeHead(200,{'Content-Type':f.media_type,'Content-Length':info.size});createReadStream(actual).pipe(response);}
+    catch(error){sendJson(response,error.statusCode||404,{error:'로컬 원본 평면도 조회 실패'});}return true;
+  }
+  if(request.method==='GET' && pathname.startsWith('/api/local/indoor/redraw/')){
+    try{const svg=await floorRedrawSvg(pool,pathname.slice('/api/local/indoor/redraw/'.length),{publicOnly:false});applySecurityHeaders(response);response.writeHead(200,{'Content-Type':'image/svg+xml; charset=utf-8'});response.end(svg);}catch(error){sendJson(response,error.statusCode||404,{error:'재도면 조회 실패'});}return true;
+  }
+
   if(pathname==='/api/local/operations'){
     if(!request.localReviewerId){sendJson(response,403,{error:'운영 데이터 관리는 실제 로컬 관리자 인증 필요'});return true;}
     try{
@@ -1290,7 +1225,12 @@ async function handleApi(request, response, pathname) {
   if(pathname==='/api/local/indoor'){
     try{
       if(request.method==='GET'){sendJson(response,200,await listIndoor(pool));return true;}
-      if(request.method==='POST'){requireLocalConfirmation(request);const body=await readJsonBody(request,12*1024*1024);sendJson(response,200,await indoorCommand(pool,mediaRoot,request.localReviewerId??localReviewerId,body,Boolean(request.localReviewerId)));return true;}
+      if(request.method==='POST'){requireLocalConfirmation(request);const body=await readJsonBody(request,12*1024*1024);const actor=request.localReviewerId??localReviewerId,authenticated=Boolean(request.localReviewerId);
+        if(body.action==='analyze_plan'){sendJson(response,200,await analyzeFloorPlan(pool,mediaRoot,actor,body,authenticated));return true;}
+        if(body.action==='review_redraw'){sendJson(response,200,await reviewFloorRedraw(pool,actor,body,authenticated));return true;}
+        if(body.action==='review_room_label'){sendJson(response,200,await reviewRoomLabel(pool,actor,body,authenticated));return true;}
+        if(body.action==='upload_and_analyze'){const plan=await indoorCommand(pool,mediaRoot,actor,{...body,action:'upload_plan'},authenticated);try{const analysis=await analyzeFloorPlan(pool,mediaRoot,actor,{planId:plan.id,roi:body.roi,quad:body.quad},authenticated);sendJson(response,200,{plan,analysis});}catch(e){sendJson(response,200,{plan,analysis:{status:'HOLD',quality:{resubmitReasons:[{message:e.statusCode?e.message:'분석기 준비 상태 확인 필요'}]}}});}return true;}
+        sendJson(response,200,await indoorCommand(pool,mediaRoot,actor,body,authenticated));return true;}
     }catch(error){sendJson(response,error.statusCode||(error.code==='23505'?409:500),{error:error.statusCode?error.message:'로컬 실내 작업 실패'});return true;}
   }
 
@@ -1500,15 +1440,10 @@ async function handleCampusApi(request, response, pathname) {
       if(request.headers['if-none-match']===entry.etag){response.writeHead(304);response.end();return;}
       response.writeHead(200, {'Content-Type':'application/json; charset=utf-8'});response.end(entry.body);return;
     }
-    if(request.method==='GET' && pathname.startsWith('/api/campus/floor-image/')) {
-      const id=pathname.slice('/api/campus/floor-image/'.length);
-      if(!/^[0-9a-f-]{36}$/i.test(id))throw Object.assign(new Error('Not found.'),{statusCode:404});
-      const result=await pool.query(`select object_key,media_type from campus_flow.floor_plans where id=$1 and is_current`,[id]);
-      const file=result.rows[0];if(!file||!safeMediaKey(file.object_key))throw Object.assign(new Error('Not found.'),{statusCode:404});
-      const actual=await realpath(path.join(mediaRoot,file.object_key));const root=await realpath(mediaRoot);
-      if(!actual.startsWith(root+path.sep))throw Object.assign(new Error('Not found.'),{statusCode:404});
-      const info=await stat(actual);if(!info.isFile())throw Object.assign(new Error('Not found.'),{statusCode:404});
-      applySecurityHeaders(response);response.writeHead(200,{'Content-Type':file.media_type,'Content-Length':info.size});createReadStream(actual).pipe(response);return;
+    if(request.method==='GET' && (pathname.startsWith('/api/campus/floor-redraw/') || pathname.startsWith('/api/campus/floor-image/'))) {
+      let id=pathname.split('/').at(-1);if(!/^[0-9a-f-]{36}$/i.test(id))throw Object.assign(new Error('Not found.'),{statusCode:404});
+      if(pathname.startsWith('/api/campus/floor-image/')){const row=(await pool.query(`select id from campus_geo.floor_reconstructions where source_plan_id=$1 and is_active and status='APPROVED'`,[id])).rows[0];if(!row)throw Object.assign(new Error('승인된 재도면이 없습니다.'),{statusCode:404});id=row.id;}
+      const svg=await floorRedrawSvg(pool,id);applySecurityHeaders(response);response.writeHead(200,{'Content-Type':'image/svg+xml; charset=utf-8'});response.end(svg);return;
     }
     if(request.method==='GET' && pathname==='/api/campus/auth/session') {sendJson(response,200,{user:await localAuth.getUser(request),configured:localAuth.configured});return;}
     if(request.method==='POST' && pathname==='/api/campus/auth/login') {sendJson(response,200,{user:await localAuth.login(request,response,await readJsonBody(request,16384))});return;}

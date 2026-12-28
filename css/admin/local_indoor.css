@@ -1,1 +1,3 @@
 #plan-form,#node-form{margin-top:16px}#plan-view{position:relative;display:inline-block;max-width:100%;margin:12px 0;min-height:24px}#plan-image{display:block;max-width:100%;max-height:560px;cursor:crosshair}#points{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#pixel-info{font-family:monospace}header a{white-space:nowrap}td{max-width:580px;overflow-wrap:anywhere}.local-account-link{margin:12px}
+
+#source-image{max-width:100%;max-height:460px;object-fit:contain}#quality-issues{padding:8px 12px;color:#92400e}#quality-issues p{margin:5px 0}#quality-status{font-weight:650}#approve-redraw,#reject-redraw{margin:8px 6px 12px 0}details{margin:14px 0}

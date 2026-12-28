@@ -1,0 +1,253 @@
+{
+  "baselineRemoteCommit": "0319b36eb9c428655312c7d24af64f483885cd32",
+  "baselineEquivalentLocalCommit": "0a2f3ab",
+  "baselineBlobIds": {
+    "js/campus/graph_manager.js": "6c4796f1c7a8fbd83c799a0444f8b237ef29e5cf",
+    "js/campus/pathfinder.js": "1a05fa4cff7e49429f843a1609e8b5d5ea5bf4fc"
+  },
+  "execution": "Dot Cloud Node v24.24.0, synthetic deterministic graph, 16 geometry points per physical edge. Wall-clock after optional explicit GC outside measured regions. 7 build/clone and 9 route observations alternating source order. Node V8 serialized byte length is only a transfer-size proxy. No actual campus service or production timing.",
+  "verification": "Old and current route path, profile, found, cost, visited count and engine version deep-equal on timed fixtures; selected arcs match adjacent path endpoints and new compact / full graphs produce exact same full route. Arc identity tests 9/9; browser mock desktop outdoor, indoor handoff, mobile 3/3 plus approved derived SVG and flexible floor label, page errors zero, external requests allowed zero; existing route and local-runtime 15/15.",
+  "measurements": [
+    {
+      "name": "build 3000 nodes",
+      "oldTimes": [
+        20.08725499999997,
+        21.65907900000002,
+        13.799823999999944,
+        13.157286,
+        19.72261900000001,
+        11.209099000000037,
+        10.931729000000018
+      ],
+      "newTimes": [
+        44.361350000000016,
+        33.279757000000075,
+        52.37172999999996,
+        37.777052000000026,
+        27.96340699999996,
+        27.864751999999953,
+        19.998381999999992
+      ],
+      "medianBefore": 13.799823999999944,
+      "medianAfter": 33.279757000000075,
+      "repetitions": 7,
+      "percentReduction": -141.16
+    },
+    {
+      "name": "worker input build+clone 3000 nodes",
+      "oldTimes": [
+        83.036607,
+        76.58448500000009,
+        76.45071499999995,
+        78.49818000000005,
+        124.46837899999991,
+        77.75980400000003,
+        80.82752700000015
+      ],
+      "newTimes": [
+        33.54298999999992,
+        31.161174999999957,
+        34.03360199999997,
+        31.593586999999843,
+        34.28023499999995,
+        29.835244999999986,
+        31.035959000000275
+      ],
+      "medianBefore": 78.49818000000005,
+      "medianAfter": 31.593586999999843,
+      "repetitions": 7,
+      "percentReduction": 59.75
+    },
+    {
+      "name": "worker serialized bytes 3000 nodes",
+      "sizes": {
+        "old": 5895289,
+        "newFull": 6829405,
+        "newCompact": 2602476
+      },
+      "physicalEdges": 5997,
+      "arcs": 11994,
+      "geometryPointsPerEdge": 16,
+      "compactByteReductionPercent": 55.85
+    },
+    {
+      "name": "route 3000 nodes to 20 (3 profiles, Dijkstra)",
+      "oldTimes": [
+        0.42868499999985943,
+        0.2626340000001619,
+        0.437221000000136,
+        0.3141800000003059,
+        0.227867999999944,
+        0.386967000000368,
+        0.35595799999964584,
+        0.4524100000003273,
+        0.3581930000000284
+      ],
+      "newTimes": [
+        0.4211519999998927,
+        0.6389209999997547,
+        0.5055200000001605,
+        0.5311179999998785,
+        0.24019199999975172,
+        0.23586299999988114,
+        0.41813600000023143,
+        0.36600799999996525,
+        0.3542749999996886
+      ],
+      "medianBefore": 0.3581930000000284,
+      "medianAfter": 0.41813600000023143,
+      "repetitions": 9,
+      "percentReduction": -16.73
+    },
+    {
+      "name": "route 3000 nodes to 2999 (3 profiles, Dijkstra)",
+      "oldTimes": [
+        19.816321000000244,
+        12.349561999999878,
+        12.527366000000256,
+        17.809259999999995,
+        12.346286000000418,
+        15.29970400000002,
+        18.42620799999986,
+        13.681623999999829,
+        8.110548000000108
+      ],
+      "newTimes": [
+        16.854096000000027,
+        9.332422999999835,
+        17.04555500000015,
+        14.497977999999875,
+        21.287896000000273,
+        19.859871999999996,
+        14.834049999999934,
+        8.685146999999688,
+        14.779998999999862
+      ],
+      "medianBefore": 13.681623999999829,
+      "medianAfter": 14.834049999999934,
+      "repetitions": 9,
+      "percentReduction": -8.42
+    },
+    {
+      "name": "build 12000 nodes",
+      "oldTimes": [
+        64.42338700000028,
+        49.54822100000001,
+        56.21961400000055,
+        45.371893999999884,
+        41.192222000000584,
+        54.76104300000043,
+        35.47792500000014
+      ],
+      "newTimes": [
+        109.19269899999972,
+        89.45907399999987,
+        89.33508100000017,
+        105.22133799999938,
+        90.79299000000083,
+        89.70420399999966,
+        88.74070099999972
+      ],
+      "medianBefore": 49.54822100000001,
+      "medianAfter": 89.70420399999966,
+      "repetitions": 7,
+      "percentReduction": -81.04
+    },
+    {
+      "name": "worker input build+clone 12000 nodes",
+      "oldTimes": [
+        407.1701699999994,
+        366.6303230000003,
+        396.5100030000003,
+        533.6816180000005,
+        420.12301599999955,
+        537.4258829999999,
+        435.6051459999999
+      ],
+      "newTimes": [
+        129.8800369999999,
+        141.06632799999988,
+        129.67817899999955,
+        131.6066520000004,
+        141.6882260000002,
+        133.99748499999987,
+        177.74974199999997
+      ],
+      "medianBefore": 420.12301599999955,
+      "medianAfter": 133.99748499999987,
+      "repetitions": 7,
+      "percentReduction": 68.11
+    },
+    {
+      "name": "worker serialized bytes 12000 nodes",
+      "sizes": {
+        "old": 23767277,
+        "newFull": 27509393,
+        "newCompact": 10487469
+      },
+      "physicalEdges": 23997,
+      "arcs": 47994,
+      "geometryPointsPerEdge": 16,
+      "compactByteReductionPercent": 55.87
+    },
+    {
+      "name": "route 12000 nodes to 20 (3 profiles, Dijkstra)",
+      "oldTimes": [
+        0.32234500000049593,
+        0.38251800000034564,
+        0.3619799999996758,
+        0.3158229999989999,
+        0.29666699999870616,
+        0.3088900000002468,
+        0.37183900000127323,
+        0.3379750000003696,
+        0.29908199999954377
+      ],
+      "newTimes": [
+        0.48836800000026415,
+        0.6165789999995468,
+        0.38082500000018626,
+        0.3766670000004524,
+        0.3575110000001587,
+        0.41853699999956007,
+        0.35830299999906856,
+        0.3565500000004249,
+        0.4265820000000531
+      ],
+      "medianBefore": 0.32234500000049593,
+      "medianAfter": 0.38082500000018626,
+      "repetitions": 9,
+      "percentReduction": -18.14
+    },
+    {
+      "name": "route 12000 nodes to 11999 (3 profiles, Dijkstra)",
+      "oldTimes": [
+        46.90738099999908,
+        106.28807799999959,
+        53.29829500000051,
+        45.1280429999988,
+        44.6806830000005,
+        47.389703000000736,
+        50.15544899999986,
+        44.36994799999957,
+        42.36597200000142
+      ],
+      "newTimes": [
+        61.0139650000001,
+        58.12806300000011,
+        71.78192399999898,
+        59.69734700000117,
+        62.42636599999969,
+        56.12516600000163,
+        50.48701099999926,
+        46.972648000000845,
+        57.16267599999992
+      ],
+      "medianBefore": 46.90738099999908,
+      "medianAfter": 58.12806300000011,
+      "repetitions": 9,
+      "percentReduction": -23.92
+    }
+  ],
+  "notes": "Arc precision requires additional main graph build and route result recovery work and measured overhead is retained. Compact worker transport intentionally excludes renderer geometry and main lookup maps; no change of route profile policy. No production SLA claimed."
+}

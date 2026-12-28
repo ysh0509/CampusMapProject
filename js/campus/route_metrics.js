@@ -69,3 +69,41 @@ export function calculateRouteEdgeCost(edge, profile = 'balanced') {
   };
 }
 
+
+/**
+ * Resolve the exact directed arc chosen by the route engine. A node pair alone
+ * is only safe when there is one matching forward arc; no reverse lookup and
+ * no arbitrary choice among parallel edges. Current graph identity must match.
+ */
+export function routeArcAt(route, graphObj, index) {
+  const path = Array.isArray(route) ? route : route?.path;
+  if(!path || index<0 || index>=path.length-1)return null;
+  const from=path[index],to=path[index+1];
+  if(!Array.isArray(route)&&graphObj?.arcMap instanceof Map){
+    if((graphObj.snapshotRevision!=null&&route.graphRevision!==graphObj.snapshotRevision)||!Array.isArray(route.arcIds)||route.arcIds.length!==path.length-1)return null;
+    const edge=graphObj?.arcMap?.get(route.arcIds[index]);
+    return edge?.from===from&&edge?.to===to?edge:null;
+  }
+  const edge=graphObj?.edgeMap?.get(from+'-'+to);
+  return edge?.from===from&&edge?.to===to?edge:null;
+}
+
+/** Preserve the selected arc IDs when slicing path segments for map views. */
+export function splitRouteByType(route, graphObj) {
+  const path=route?.path;
+  if(!Array.isArray(path)||path.length<2)return [];
+  const segments=[];
+  let current=null;
+  for(let i=0;i<path.length-1;i+=1){
+    const edge=routeArcAt(route,graphObj,i);
+    if(!edge)return [];
+    const type=edge.type;
+    if(!current||current.type!==type){
+      current={type,nodes:[path[i]],arcIds:[],graphRevision:route.graphRevision??null};
+      segments.push(current);
+    }
+    current.nodes.push(path[i+1]);
+    current.arcIds.push(edge.arcId);
+  }
+  return segments;
+}

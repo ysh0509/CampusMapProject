@@ -1,393 +1,112 @@
-/**
-  * graph_manager.js
-  * Graph management functions for handling outdoor and indoor navigation graphs
-  * v3.0.7
- */
-
-
+/** Build the common directed graph from an approved campus snapshot. */
 import { loadCampusSnapshot } from './local-data.js';
 
-/* =========================================================
-   PATH LENGTH
-   path_points 기반 거리 계산
-========================================================= */
 function pathLength(pathPoints) {
-
-  if (!pathPoints || !pathPoints.length) {
-    return null;
+  if (!pathPoints?.length) return null;
+  const toLL = p => Array.isArray(p) && p.length >= 2 ? {lat:Number(p[0]),lng:Number(p[1])}
+    : p && p.lat != null && p.lng != null ? {lat:Number(p.lat),lng:Number(p.lng)} : null;
+  let distance = 0;
+  for (let i=1;i<pathPoints.length;i += 1) {
+    const a=toLL(pathPoints[i-1]),b=toLL(pathPoints[i]);
+    if (a&&b) distance+=Math.sqrt((a.lat-b.lat)**2+(a.lng-b.lng)**2);
   }
-
-  // path_points 포맷 통합
-  const toLL = (p) => {
-
-    // [lat, lng]
-    if (Array.isArray(p) && p.length >= 2) {
-      return {
-        lat: Number(p[0]),
-        lng: Number(p[1])
-      };
-    }
-
-    // { lat, lng }
-    if (
-      p &&
-      typeof p === 'object' &&
-      p.lat != null &&
-      p.lng != null
-    ) {
-      return {
-        lat: Number(p.lat),
-        lng: Number(p.lng)
-      };
-    }
-
-    return null;
-  };
-
-  let dist = 0;
-
-  for (let i = 1; i < pathPoints.length; i++) {
-
-    const a = toLL(pathPoints[i - 1]);
-    const b = toLL(pathPoints[i]);
-
-    if (!a || !b) continue;
-
-    const dx = a.lat - b.lat;
-    const dy = a.lng - b.lng;
-
-    dist += Math.sqrt(dx * dx + dy * dy);
-  }
-
-  // 위경도 → 대략 meter 환산
-  return dist * 111000;
+  return distance*111000;
 }
 
-/* =========================================================
-   GRAPH LOAD
-========================================================= */
-export async function loadGraph(snapshot = null) {
-  const tables = (snapshot || await loadCampusSnapshot()).tables;
-  const outN = tables.outdoor_nodes;
-  const inN = tables.indoor_nodes;
-  const outE = tables.outdoor_edges;
-  const inE = tables.indoor_edges;
-  const trE = tables.transfer_edges;
+function physicalEdgeId(edge) {
+  if (edge.id == null || String(edge.id).length === 0) throw new Error('Routing edge identity missing');
+  return String(edge.id);
+}
 
-  const nodes = [];
-  const edges = [];
-
-
-  /* =========================================================
-     OUTDOOR NODES
-  ========================================================= */
-  for (let i = 0; i < outN.length; i++) {
-    const n = outN[i];
-    nodes.push({
-      id: 'out_' + n.id,
-      raw_id: n.id,
-      name: n.name, // ✅ 추가: DB의 name 저장
-      type: 'outdoor',
-      lat: Number(n.lat),
-      lng: Number(n.lng),
-      elevation: n.elevation ?? 0
-    });
+export function buildRoutingGraph(tables, {indoorOnly=false,snapshotRevision=null}={}) {
+  const nodeMap = new Map(), graph = new Map(), edgeMap = new Map(), arcMap = new Map();
+  // Store arrays only for ambiguous pairs; the adjacency/arcMap already
+  // describe unique pairs without another array allocation.
+  const parallelArcs = new Map(), nodeDegreeMap = new Map();
+  const physicalIds = new Set();
+  function addNode(n, indoor) {
+    if(n.id==null||String(n.id).length===0)throw new Error('Routing node identity missing');
+    const id=(indoor?'in_':'out_')+n.id;
+    if (nodeMap.has(id)) throw new Error('Duplicate routing node identity');
+    nodeMap.set(id,indoor
+      ? {id,raw_id:n.id,name:n.name,type:'indoor',x:Number(n.x),y:Number(n.y),building_id:n.building_id,floor_id:n.floor_id,coordinate_space:n.coordinate_space,coordinate_unit:n.coordinate_unit}
+      : {id,raw_id:n.id,name:n.name,type:'outdoor',lat:Number(n.lat),lng:Number(n.lng),elevation:n.elevation??0});
   }
+  if (!indoorOnly) for(const n of tables.outdoor_nodes||[]) addNode(n,false);
+  for(const n of tables.indoor_nodes||[]) addNode(n,true);
 
-  /* =========================================================
-     INDOOR NODES
-  ========================================================= */
-  for (let i = 0; i < inN.length; i++) {
-    const n = inN[i];
-    nodes.push({
-      id: 'in_' + n.id,
-      raw_id: n.id,
-      name: n.name, // ✅ 추가: DB의 name 저장
-      type: 'indoor',
-      x: Number(n.x),
-      y: Number(n.y),
-      building_id: n.building_id,
-      floor_id: n.floor_id
-    });
+  function addArc(edge) {
+    if (!graph.has(edge.from)) graph.set(edge.from,[]);
+    graph.get(edge.from).push({to:edge.to,edge});
+    arcMap.set(edge.arcId,edge);
+    const pairKey=edge.from+'-'+edge.to;
+    const parallel=parallelArcs.get(pairKey);
+    if(parallel)parallel.push(edge.arcId);
+    else if(edgeMap.has(pairKey)){
+      parallelArcs.set(pairKey,[edgeMap.get(pairKey).arcId,edge.arcId]);
+      edgeMap.delete(pairKey);
+    }else edgeMap.set(pairKey,edge);
+    nodeDegreeMap.set(edge.from,(nodeDegreeMap.get(edge.from)||0)+1);
+    nodeDegreeMap.set(edge.to,(nodeDegreeMap.get(edge.to)||0)+1);
   }
-
-
-  /* =========================================================
-     NODE MAP
-  ========================================================= */
-  const nodeMap = new Map();
-
-  for (let i = 0; i < nodes.length; i++) {
-    nodeMap.set(nodes[i].id, nodes[i]);
-  }
-
-  /* =========================================================
-     ELEVATION MAP
-  ========================================================= */
-  const elevationByNode = new Map();
-
-  for (let i = 0; i < nodes.length; i++) {
-
-    const n = nodes[i];
-
-    if (typeof n.elevation === 'number') {
-      elevationByNode.set(n.id, n.elevation);
-    }
-  }
-
-  /* =========================================================
-     ELEVATION DIFF 계산
-  ========================================================= */
-  const calcElevationDiff = (fromId, toId, fallback) => {
-
-    if (fallback != null) {
-      return fallback;
-    }
-
-    const a = elevationByNode.get(fromId);
-    const b = elevationByNode.get(toId);
-
-    if (
-      typeof a === 'number' &&
-      typeof b === 'number'
-    ) {
-      return b - a;
-    }
-
-    return 0;
-  };
-
-  /* =========================================================
-     EDGE NORMALIZER
-  ========================================================= */
-  function norm(e, graphType) {
-
-    const rawDist =
-      e.distance != null
-        ? Number(e.distance)
-        : null;
-
-    const ppDist = rawDist == null ? pathLength(e.path_points) : null;
-
-    const distance =
-      rawDist != null
-        ? rawDist
-        : (ppDist != null ? ppDist : 1);
-
-    let from;
-    let to;
-
-    /* =========================
-       OUTDOOR EDGE
-    ========================= */
-    if (graphType === 'outdoor') {
-
-      from = 'out_' + e.from_node;
-      to   = 'out_' + e.to_node;
-    }
-
-    /* =========================
-       INDOOR EDGE
-    ========================= */
-    else {
-
-      from = 'in_' + e.from_node;
-      to   = 'in_' + e.to_node;
-    }
-
-    const elevation_diff =
-      calcElevationDiff(
-        from,
-        to,
-        e.elevation_diff
-      );
-
-    return {
-
-      from,
-      to,
-
-      distance,
-
-      // outdoor / indoor / transfer
-      type: graphType,
-
-      // stairs / escalator / subway / walk
-      edgeType: e.type ? e.type : 'walk',
-
-      congestion:
-        e.congestion != null
-          ? e.congestion
-          : null,
-
-      restriction_penalty: e.restriction_penalty ?? 0,
-      direction:
-        e.direction
-          ? e.direction
-          : 'bidirectional',
-
-      path_points:
-        e.path_points
-          ? e.path_points
-          : null,
-
-      elevation_diff
+  function addEdge(e,type) {
+    const edgeId=physicalEdgeId(e);
+    if(physicalIds.has(edgeId)) throw new Error('Duplicate physical routing edge identity');
+    physicalIds.add(edgeId);
+    const prefix=type==='indoor'?'in_':'out_';
+    const transferFromIndoor=e.from_node!=null?String(e.from_node)===String(e.indoor_node_id):e.direction==='indoor_to_outdoor';
+    const from=type==='transfer'?(transferFromIndoor?'in_'+e.indoor_node_id:'out_'+e.outdoor_node_id):prefix+e.from_node;
+    const to=type==='transfer'?(transferFromIndoor?'out_'+e.outdoor_node_id:'in_'+e.indoor_node_id):prefix+e.to_node;
+    if(!nodeMap.has(from)||!nodeMap.has(to)) throw new Error('Routing edge endpoint missing from snapshot');
+    const fromNode=nodeMap.get(from),toNode=nodeMap.get(to);
+    const rawDistance=type==='transfer'?e.cost:e.distance;
+    const bidirectional=e.direction==='bidirectional'||(!e.direction&&e.is_bidirectional);
+    const direction=e.direction||(e.is_bidirectional===false?'forward':'bidirectional');
+    const edge={
+      edgeId,arcId:edgeId+':F',from,to,type,edgeType:e.type||'walk',
+      distance:rawDistance!=null?Number(rawDistance):(pathLength(e.path_points)??1),
+      congestion:e.congestion??null,restriction_penalty:e.restriction_penalty??0,
+      direction,path_points:type==='transfer'?null:(e.path_points??null),
+      elevation_diff:e.elevation_diff??((typeof fromNode.elevation==='number'&&typeof toNode.elevation==='number')?toNode.elevation-fromNode.elevation:0),
+      accessible:e.accessible
     };
+    addArc(edge);
+    if(bidirectional||direction==='bidirectional')addArc({...edge,arcId:edgeId+':R',from:to,to:from,elevation_diff:-(edge.elevation_diff||0),path_points:edge.path_points?edge.path_points.slice().reverse():null});
   }
+  if(!indoorOnly)for(const e of tables.outdoor_edges||[])addEdge(e,'outdoor');
+  for(const e of tables.indoor_edges||[])addEdge(e,'indoor');
+  if(!indoorOnly)for(const e of tables.transfer_edges||[])addEdge(e,'transfer');
+  // Stable per-origin traversal regardless of source row order. Equal-cost
+  // parallel arcs choose lexical physical UUID + direction.
+  for(const neighbors of graph.values())if(neighbors.length>1)neighbors.sort((a,b)=>a.edge.arcId<b.edge.arcId?-1:a.edge.arcId>b.edge.arcId?1:0);
+  // Do not infer a selected physical arc from a node pair that is ambiguous.
+  return {graph,nodeMap,edgeMap,arcMap,parallelArcs,nodeDegreeMap,snapshotRevision};
+}
 
-  /* =========================================================
-     OUTDOOR EDGES
-  ========================================================= */
-  for (let i = 0; i < outE.length; i++) {
-    edges.push(
-      norm(outE[i], 'outdoor')
-    );
+export async function loadGraph(snapshot=null) {
+  const data=snapshot||await loadCampusSnapshot();
+  return buildRoutingGraph(data.tables,{snapshotRevision:data.snapshotETag??null});
+}
+
+/**
+ * Worker transport contains routing scalars and identifiers, never duplicate
+ * reverse geometry, renderer lookup maps, or search/display metadata.
+ * Main-thread arcMap remains authoritative for rendering the returned IDs.
+ */
+export function makeRoutingWorkerGraph(graphObj) {
+  const nodeMap=new Map();
+  for(const [key,node] of graphObj.nodeMap)nodeMap.set(key,{
+    type:node.type,lat:node.lat,lng:node.lng,x:node.x,y:node.y,
+    building_id:node.building_id,floor_id:node.floor_id,
+    coordinate_space:node.coordinate_space,coordinate_unit:node.coordinate_unit
+  });
+  const graph=new Map();
+  for(const [from,neighbors] of graphObj.graph){
+    graph.set(from,neighbors.map(({to,edge})=>({to,edge:{
+      arcId:edge.arcId,from:edge.from,to:edge.to,
+      distance:edge.distance,elevation_diff:edge.elevation_diff,edgeType:edge.edgeType,
+      congestion:edge.congestion,restriction_penalty:edge.restriction_penalty
+    }})));
   }
-
-  /* =========================================================
-     INDOOR EDGES
-  ========================================================= */
-  for (let i = 0; i < inE.length; i++) {
-    edges.push(
-      norm(inE[i], 'indoor')
-    );
-  }
-
-  /* =========================================================
-     TRANSFER EDGES
-     outdoor ↔ indoor 연결
-  ========================================================= */
-  for (let i = 0; i < trE.length; i++) {
-
-    const e = trE[i];
-
-    edges.push({
-
-      from: e.direction === 'indoor_to_outdoor' ? 'in_' + e.indoor_node_id : 'out_' + e.outdoor_node_id,
-      to: e.direction === 'indoor_to_outdoor' ? 'out_' + e.outdoor_node_id : 'in_' + e.indoor_node_id,
-
-      distance:
-        e.cost != null
-          ? Number(e.cost)
-          : 1,
-
-      type: 'transfer',
-
-      edgeType:
-        e.type
-          ? e.type
-          : 'walk',
-
-      congestion: e.congestion ?? null,
-      restriction_penalty: e.restriction_penalty ?? 0,
-
-      direction:
-        e.direction
-          ? e.direction
-          : 'bidirectional',
-
-      path_points: null,
-
-      elevation_diff:
-        e.elevation_diff != null
-          ? Number(e.elevation_diff)
-          : 0
-    });
-  }
-
-  /* =========================================================
-     GRAPH
-  ========================================================= */
-  const graph = new Map();
-
-  /* =========================================================
-     EDGE MAP
-  ========================================================= */
-  const edgeMap = new Map();
-
-  const nodeDegreeMap = new Map();
-
-  /* =========================================================
-     GRAPH ADD
-  ========================================================= */
-  function add(from, to, edge) {
-
-    if (!graph.has(from)) {
-      graph.set(from, []);
-    }
-
-    graph.get(from).push({
-      to,
-      edge
-    });
-  nodeDegreeMap.set(from, (nodeDegreeMap.get(from) || 0) + 1);
-  nodeDegreeMap.set(to, (nodeDegreeMap.get(to) || 0) + 1);
-  }
-
-  /* =========================================================
-     GRAPH BUILD
-  ========================================================= */
-  for (let i = 0; i < edges.length; i++) {
-
-    const e = edges[i];
-
-    // 정방향
-    add(e.from, e.to, e);
-
-    edgeMap.set(
-      e.from + '-' + e.to,
-      e
-    );
-
-    /* =========================
-       양방향 처리
-    ========================= */
-    if (e.direction === 'bidirectional') {
-
-      const rev = {
-
-        ...e,
-
-        from: e.to,
-        to: e.from,
-
-        // 경사 반전
-        elevation_diff:
-          -(e.elevation_diff || 0),
-
-        // 경로 reverse
-        path_points:
-          e.path_points
-            ? e.path_points
-                .slice()
-                .reverse()
-            : null
-      };
-
-      add(
-        rev.from,
-        rev.to,
-        rev
-      );
-
-      edgeMap.set(
-        rev.from + '-' + rev.to,
-        rev
-      );
-    }
-  }
-
-  /* =========================================================
-     RETURN
-  ========================================================= */
-  return {
-
-    graph,
-
-    nodeMap,
-
-    edgeMap,
-
-    nodeDegreeMap
-  };
+  return {graph,nodeMap,arcIdentityVersion:'UUID_DIRECTION_V1',snapshotRevision:graphObj.snapshotRevision??null};
 }

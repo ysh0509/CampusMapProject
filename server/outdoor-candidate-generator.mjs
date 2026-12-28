@@ -87,53 +87,76 @@ class NearbyPoints {
     // Very small cells may yield unsafe integer indices; retain exact scan.
     if (this.cell < 1e-12) this.cell = null;
     this.items = [];
+    // Integer x -> integer y -> chronological bucket. Avoid building nine
+    // string keys and generator objects on every geometric proximity query.
     this.grid = new Map();
+    this.nextOrder = 0;
   }
 
   add(coordinate, value) {
-    const item = { coordinate, value, order: this.items.length };
-    this.items.push(item);
-    if (!this.cell) return;
-    const key = this.key(coordinate);
-    if (!this.grid.has(key)) this.grid.set(key, []);
-    this.grid.get(key).push(item);
-  }
-
-  key(coordinate) {
-    return `${Math.floor(coordinate[0] / this.cell)}:${Math.floor(coordinate[1] / this.cell)}`;
-  }
-
-  *nearby(coordinate) {
+    const item = { coordinate, value, order: this.nextOrder++ };
     if (!this.cell) {
-      yield* this.items;
+      this.items.push(item);
       return;
     }
     const x = Math.floor(coordinate[0] / this.cell);
     const y = Math.floor(coordinate[1] / this.cell);
-    for (let dx = -1; dx <= 1; dx += 1) {
-      for (let dy = -1; dy <= 1; dy += 1) {
-        const items = this.grid.get(`${x + dx}:${y + dy}`);
-        if (items) yield* items;
-      }
-    }
+    let column = this.grid.get(x);
+    if (!column) this.grid.set(x, column = new Map());
+    let bucket = column.get(y);
+    if (!bucket) column.set(y, bucket = []);
+    bucket.push(item);
   }
 
-  any(coordinate, predicate = () => true, strict = false) {
-    for (const item of this.nearby(coordinate)) {
-      if (!predicate(item.value)) continue;
+  matches(items, coordinate, excludedValue, strict) {
+    if (!items) return false;
+    for (const item of items) {
+      // Values are either a string path ID or the null seen-point marker.
+      if (item.value === excludedValue) continue;
       const distance = distanceMetres(item.coordinate, coordinate);
       if (strict ? distance < this.radius : distance <= this.radius) return true;
     }
     return false;
   }
 
-  first(coordinate) {
-    let match = null;
-    // The first matching candidate in input order, not the nearest candidate.
-    for (const item of this.nearby(coordinate)) {
-      if ((!match || item.order < match.order)
-          && distanceMetres(item.coordinate, coordinate) <= this.radius) match = item;
+  any(coordinate, excludedValue, strict = false) {
+    if (!this.cell) return this.matches(this.items, coordinate, excludedValue, strict);
+    const x = Math.floor(coordinate[0] / this.cell);
+    const y = Math.floor(coordinate[1] / this.cell);
+    for (let dx = -1; dx <= 1; dx += 1) {
+      const column = this.grid.get(x + dx);
+      if (!column) continue;
+      for (let dy = -1; dy <= 1; dy += 1) {
+        if (this.matches(column.get(y + dy), coordinate, excludedValue, strict)) return true;
+      }
     }
+    return false;
+  }
+
+  firstInBucket(items, coordinate, match) {
+    if (!items) return match;
+    for (const item of items) {
+      // Each bucket is chronological: once we reach a later item, all
+      // remaining items cannot win. The original global order is retained.
+      if (match && item.order >= match.order) break;
+      if (distanceMetres(item.coordinate, coordinate) <= this.radius) return item;
+    }
+    return match;
+  }
+
+  first(coordinate) {
+    if (!this.cell) return this.firstInBucket(this.items, coordinate, null)?.value;
+    const x = Math.floor(coordinate[0] / this.cell);
+    const y = Math.floor(coordinate[1] / this.cell);
+    let match = null;
+    for (let dx = -1; dx <= 1; dx += 1) {
+      const column = this.grid.get(x + dx);
+      if (!column) continue;
+      for (let dy = -1; dy <= 1; dy += 1) {
+        match = this.firstInBucket(column.get(y + dy), coordinate, match);
+      }
+    }
+    // The first matching candidate in input order, not the nearest candidate.
     return match?.value;
   }
 }
@@ -365,7 +388,7 @@ export function generateNodeCandidates(rawPaths, options = {}) {
   for (const path of paths) {
     path.coordinates.forEach((coordinate, sourceIndex) => {
       const isEndpoint = sourceIndex === 0 || sourceIndex === path.coordinates.length - 1;
-      const isIntersection = allPoints.any(coordinate, id => id !== path.id);
+      const isIntersection = allPoints.any(coordinate, path.id);
       const turn = isEndpoint ? 0 : turnDegrees(
         path.coordinates[sourceIndex - 1], coordinate, path.coordinates[sourceIndex + 1]
       );
@@ -400,7 +423,7 @@ export async function generateNodeCandidatesAsync(rawPaths, options = {}, onProg
     const path = paths[pathIndex];
     path.coordinates.forEach((coordinate, sourceIndex) => {
       const isEndpoint = sourceIndex === 0 || sourceIndex === path.coordinates.length - 1;
-      const isIntersection = allPoints.any(coordinate, id => id !== path.id);
+      const isIntersection = allPoints.any(coordinate, path.id);
       const turn = isEndpoint ? 0 : turnDegrees(path.coordinates[sourceIndex - 1], coordinate, path.coordinates[sourceIndex + 1]);
       if (!isEndpoint && !isIntersection && turn < turnThresholdDeg) return;
       const signals = [];

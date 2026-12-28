@@ -5,10 +5,10 @@ import { createHash } from 'node:crypto';
 // legacy Leaflet indoor canvas is bottom-left and spans 0..1000 on both axes.
 export const PUBLIC_SNAPSHOT_SQL = `
 with plans as (
-  select distinct on (floor_id) floor_id, id, pixel_width, pixel_height, object_key
-  from campus_flow.floor_plans where is_current order by floor_id, version desc
+  select distinct on (p.floor_id) p.floor_id,p.id,coalesce(r.width,p.pixel_width) pixel_width,coalesce(r.height,p.pixel_height) pixel_height,r.id as reconstruction_id
+  from campus_flow.floor_plans p left join campus_geo.floor_reconstructions r on r.source_plan_id=p.id and r.is_active and r.status='APPROVED' where p.is_current order by p.floor_id,p.version desc
 ), nodes as (
-  select n.id, n.name, n.scope::text, n.kind::text, n.building_id, n.floor_id,
+  select n.id,coalesce((select string_agg(rv.label,' / ' order by rv.label) from campus_geo.current_room_reviews rv where rv.door_node_id=n.id),n.name) as name,n.name as base_name,n.scope::text, n.kind::text, n.building_id, n.floor_id,
          n.coordinate_space::text, n.elevation_m,
          case when n.scope = 'OUTDOOR' then st_x(n.position)
               when n.coordinate_space = 'FLOOR_IMAGE' and p.pixel_width > 0
@@ -18,8 +18,8 @@ with plans as (
                    then 1000 - st_y(n.position) * 1000 / p.pixel_height end as y,
          p.pixel_width, p.pixel_height
   from campus_flow.routing_nodes n left join plans p on p.floor_id = n.floor_id
-  where n.is_active and n.approved_at is not null and n.approved_by is not null
-    and (n.scope = 'OUTDOOR' or (n.scope = 'INDOOR' and n.coordinate_space = 'FLOOR_IMAGE' and p.id is not null and n.source_position->>'planId' = p.id::text
+  where n.campus_id=$1 and n.is_active and n.approved_at is not null and n.approved_by is not null
+    and ((n.scope = 'OUTDOOR' and exists(select 1 from campus_flow.service_areas s where s.id=n.service_area_id and s.campus_id=n.campus_id and s.is_active)) or (n.scope = 'INDOOR' and exists(select 1 from campus_flow.buildings bu join campus_flow.floors f on f.building_id=bu.id where bu.id=n.building_id and bu.campus_id=n.campus_id and f.id=n.floor_id) and n.coordinate_space = 'FLOOR_IMAGE' and p.id is not null and n.floor_plan_id = p.id and n.reconstruction_id is not distinct from p.reconstruction_id
       and st_x(n.position) between 0 and p.pixel_width and st_y(n.position) between 0 and p.pixel_height))
 ), edges as (
   select e.id, e.from_node_id, e.to_node_id, e.scope::text, e.kind::text,
@@ -33,15 +33,15 @@ with plans as (
   from campus_flow.routing_edges e join nodes a on a.id = e.from_node_id join nodes b on b.id = e.to_node_id
   left join campus_ops.current_route_reviews cg on cg.edge_id=e.id and cg.review_kind='CONGESTION'
   left join campus_ops.current_route_reviews rs on rs.edge_id=e.id and rs.review_kind='RESTRICTION'
-  where coalesce(rs.restriction,'OPEN')<>'CLOSED' and e.is_active and e.walkable and e.approved_at is not null and e.approved_by is not null
+  where e.campus_id=$1 and coalesce(rs.restriction,'OPEN')<>'CLOSED' and e.is_active and e.walkable and e.approved_at is not null and e.approved_by is not null
     and ((e.scope = 'OUTDOOR' and a.scope = 'OUTDOOR' and b.scope = 'OUTDOOR')
       or (e.scope = 'INDOOR' and a.scope = 'INDOOR' and b.scope = 'INDOOR')
       or (e.scope = 'TRANSFER' and a.scope <> b.scope))
 )
 select jsonb_build_object(
- 'buildings', coalesce((select jsonb_agg(jsonb_build_object('id',id,'name',name) order by id) from campus_flow.buildings), '[]'::jsonb),
- 'floors', coalesce((select jsonb_agg(jsonb_build_object('id',f.id,'building_id',f.building_id,'floor_number',f.floor_number,'name',f.label,
-  'plan_id',p.id,'object_key',p.object_key) order by f.id) from campus_flow.floors f left join plans p on p.floor_id=f.id), '[]'::jsonb),
+ 'buildings', coalesce((select jsonb_agg(jsonb_build_object('id',id,'name',name) order by id) from campus_flow.buildings where campus_id=$1), '[]'::jsonb),
+ 'floors', coalesce((select jsonb_agg(jsonb_build_object('id',f.id,'building_id',f.building_id,'floor_number',f.floor_number,'floor_key',f.floor_key,'name',f.label,
+  'plan_id',p.id,'reconstruction_id',p.reconstruction_id) order by f.id) from campus_flow.floors f left join plans p on p.floor_id=f.id join campus_flow.buildings b on b.id=f.building_id where b.campus_id=$1), '[]'::jsonb),
  'nodes', coalesce((select jsonb_agg(to_jsonb(nodes) order by id) from nodes),'[]'::jsonb),
  'edges', coalesce((select jsonb_agg(to_jsonb(edges) order by id) from edges),'[]'::jsonb)
 ) as snapshot, (select version::text from campus_ops.map_revision where singleton) as revision, least((select min(effective_until) from campus_ops.current_route_reviews),(select min(effective_from) from campus_ops.route_reviews where effective_from>now())) as next_expiry`;
@@ -50,7 +50,7 @@ function kind(value) { return String(value || 'WALK').toLowerCase(); }
 function safeMediaKey(key) { return typeof key === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,180}\.(?:png|jpe?g)$/i.test(key) && !key.includes('..'); }
 export function projectSnapshot(raw) {
   const tables = {buildings:raw.buildings, floors:[], indoor_nodes:[], outdoor_nodes:[], indoor_edges:[], outdoor_edges:[], transfer_edges:[], node_status:[]};
-  tables.floors = raw.floors.map(({plan_id, object_key, ...floor})=>({...floor,map_image_url:plan_id && safeMediaKey(object_key) ? `/api/campus/floor-image/${encodeURIComponent(plan_id)}` : null}));
+  tables.floors = raw.floors.map(({plan_id, reconstruction_id,object_key,...floor})=>({...floor,reconstruction_id:reconstruction_id??null,map_image_url:reconstruction_id ? `/api/campus/floor-redraw/${encodeURIComponent(reconstruction_id)}` : null}));
   for (const n of raw.nodes) {
     const common={id:n.id,name:n.name,type:kind(n.kind)};
     if(n.scope==='OUTDOOR') tables.outdoor_nodes.push({...common,lat:n.y,lng:n.x,elevation:n.elevation_m});
@@ -64,7 +64,7 @@ export function projectSnapshot(raw) {
   }
   return {source:'LOCAL_POSTGRESQL',dynamicState:'LOCAL_REVIEWED_ONLY',tables};
 }
-export function makeSnapshotReader(pool, {ttlMs=500, now=Date.now, checkRevision=false}={}) {
+export function makeSnapshotReader(pool, {ttlMs=500, now=Date.now, checkRevision=false,campusId='10000000-0000-0000-0000-000000000001'}={}) {
   let cached=null,pending=null,generation=0;
   return {
     invalidate(){generation++;cached=null;pending=null;},
@@ -79,7 +79,7 @@ export function makeSnapshotReader(pool, {ttlMs=500, now=Date.now, checkRevision
             cached={...cached,at:now()};return cached;
           }
         }
-        const result=await pool.query(PUBLIC_SNAPSHOT_SQL);
+        const result=await pool.query(PUBLIC_SNAPSHOT_SQL,[campusId]);
         const payload=projectSnapshot(result.rows[0].snapshot);
         const body=JSON.stringify(payload);
         const entry={body,etag:`"${createHash('sha256').update(body).digest('hex')}"`,at:now(),revision:result.rows[0].revision??null,expiresAt:result.rows[0].next_expiry?new Date(result.rows[0].next_expiry).getTime():null};

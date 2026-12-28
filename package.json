@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "npm run test:schema && npm run test:routing && npm run test:phase4 && node --test database/tests/routing-candidate-performance.test.mjs database/tests/local-campus-runtime.test.mjs && node --test database/tests/candidate-view-index.test.mjs",
+    "test": "npm run test:schema && npm run test:routing && npm run test:phase4 && node --test database/tests/routing-candidate-performance.test.mjs database/tests/local-campus-runtime.test.mjs && node --test database/tests/candidate-view-index.test.mjs && node --test database/tests/routing-arc-identity.test.mjs database/tests/outdoor-path-evidence.test.mjs",
     "local:validation": "node server/local-validation-server.mjs",
     "local:validation:docker": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-local-validation.ps1",
     "test:schema": "node database/tests/run-contract-tests.mjs",
@@ -12,7 +12,8 @@
     "start": "node server/local-validation-server.mjs",
     "local:admin:bootstrap": "node scripts/bootstrap-local-admin.mjs",
     "local:upgrade": "node scripts/apply-local-upgrade.mjs",
-    "local:legacy:inspect": "node scripts/legacy-backup-stage.mjs"
+    "local:legacy:inspect": "node scripts/legacy-backup-stage.mjs",
+    "test:floorplan": "python database/tests/floorplan-vectorizer.test.py"
   },
   "dependencies": {
     "pg": "8.23.0"

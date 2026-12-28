@@ -38,3 +38,6 @@ build/
 # Private local media and credentials
 .local-media/
 .local-admin.env
+
+!vision/floorplan_vectorizer.py
+!vision/floorplan-requirements.txt

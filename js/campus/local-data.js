@@ -9,7 +9,7 @@ export async function loadCampusSnapshot({force=false}={}) {
     if(!response.ok)throw new Error(`로컬 지도 데이터 조회 실패 (${response.status})`);
     const data=await response.json();
     if(data.source!=='LOCAL_POSTGRESQL'||!data.tables)throw new Error('로컬 지도 응답 계약 불일치');
-    snapshot=data;etag=response.headers.get('ETag');fetchedAt=Date.now();return data;
+    etag=response.headers.get('ETag');data.snapshotETag=etag;snapshot=data;fetchedAt=Date.now();return data;
   })();pending=task;
   try{return await task;}finally{if(pending===task)pending=null;}
 }
@@ -29,4 +29,16 @@ export function subscribeCampusSnapshot(onChange,onError=()=>{}) {
   const stop=()=>{stopped=true;clearTimeout(timer);source?.close();};
   if(typeof window!=='undefined')window.addEventListener('pagehide',stop,{once:true});
   return stop;
+}
+
+// Floor keys can describe mezzanines, basement sections or roofs. Prefer
+// the reviewed display label; never stringify a missing number as "nullF".
+export function floorDisplayLabel(floor) {
+  const text=String(floor?.name||floor?.label||floor?.floor_key||'').trim();
+  return text||(floor?.floor_number!=null?`${floor.floor_number}층`:'층 정보 없음');
+}
+export function compareFloorLabels(a,b) {
+  const an=a.floor_number,bn=b.floor_number;
+  if(an!=null&&bn!=null&&Number.isFinite(Number(an))&&Number.isFinite(Number(bn))&&Number(an)!==Number(bn))return Number(an)-Number(bn);
+  return floorDisplayLabel(a).localeCompare(floorDisplayLabel(b),undefined,{numeric:true});
 }

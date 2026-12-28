@@ -1,3 +1,4 @@
+import { routeArcAt } from './route_metrics.js';
 /**
  * renderer.js
  * 
@@ -45,16 +46,23 @@ function appendPathPoints(coords, edge, forward) {
   }
 }
 
-export function drawPath(map, path, graphObj) {
+export function drawPath(map, route, graphObj) {
+  const path=Array.isArray(route)?route:route?.path;
+  if(!Array.isArray(path))return [];
   const nodeMap = graphObj.nodeMap;
-  const edgeMap = graphObj.edgeMap;
   const lines = [];
+  const selectedArcs=[];
+  for(let i=0;i<path.length-1;i+=1){
+    const edge=routeArcAt(route,graphObj,i);
+    if(!edge)return [];
+    selectedArcs.push(edge);
+  }
 
   for (let i = 0; i < path.length - 1; i++) {
     const a = path[i];
     const b = path[i + 1];
 
-    let edge = edgeMap.get(a + '-' + b) || edgeMap.get(b + '-' + a);
+    const edge = selectedArcs[i];
     if (!edge) continue;
 
     const from = nodeMap.get(a);
@@ -74,7 +82,7 @@ export function drawPath(map, path, graphObj) {
     appendPathPoints(
       coords,
       edge,
-      edge.from === a || edge.to === b
+      true
     );
 
     coords.push([to.lat, to.lng]);
