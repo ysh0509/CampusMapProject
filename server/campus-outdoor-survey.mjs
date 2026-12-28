@@ -6,6 +6,7 @@ const sourceUrl=new URL('../database/seed/dgu-seoul-campus-outdoor-osm-evidence.
 const topoUrl=new URL('../database/seed/dgu-seoul-topographic-elevation-evidence.json',import.meta.url);
 const footprintsUrl=new URL('../database/seed/dgu-seoul-campus-building-footprints-osm-evidence.json',import.meta.url);
 const observationsUrl=new URL('../database/seed/dgu-campus-current-observations.json',import.meta.url);
+const stationExtensionUrl=new URL('../database/seed/dgu-seoul-station-approach-extension-evidence.json',import.meta.url);
 const stationApproachUrl=new URL('../database/seed/dgu-seoul-station-approach-evidence.json',import.meta.url);
 const surroundingUrl=new URL('../database/seed/dgu-seoul-surroundings-osm-context.json',import.meta.url);
 const spaceUrl=new URL('../database/seed/dgu-seoul-campus-public-space-evidence.json',import.meta.url);
@@ -57,11 +58,11 @@ export function buildCampusOutdoorSurvey(evidence,topography=null,footprints=nul
 }
 let cachedSurvey=null;
 export async function loadCampusOutdoorSurvey(){
- const files=[sourceUrl,topoUrl,footprintsUrl,observationsUrl,nativeDemUrl,spaceUrl,stationApproachUrl];
+ const files=[sourceUrl,topoUrl,footprintsUrl,observationsUrl,nativeDemUrl,spaceUrl,stationApproachUrl,stationExtensionUrl];
  const stamp=await Promise.all(files.map(p=>stat(p).then(s=>s.size+':'+s.mtimeMs).catch(e=>{if(e.code==='ENOENT')return 'missing';throw e;})));
  const key=stamp.join('|');if(cachedSurvey?.key===key)return cachedSurvey.promise;
  const optional=p=>readFile(p,'utf8').catch(e=>{if(e.code==='ENOENT')return null;throw e;});
- const promise=Promise.all([readFile(sourceUrl,'utf8'),optional(topoUrl),optional(footprintsUrl),optional(observationsUrl),optional(nativeDemUrl),readFile(spaceUrl,'utf8'),readFile(stationApproachUrl,'utf8')]).then(([raw,topo,buildings,observations,native,spaces,stationApproaches])=>({...buildCampusOutdoorSurvey(JSON.parse(raw),topo?JSON.parse(topo):null,buildings?JSON.parse(buildings):null,native?JSON.parse(native):null),observations:observations?JSON.parse(observations).issues:[],publicSpaces:validatedAdminSpaces(JSON.parse(spaces)),stationApproaches:validateStationApproaches(JSON.parse(stationApproaches))}));
+ const promise=Promise.all([readFile(sourceUrl,'utf8'),optional(topoUrl),optional(footprintsUrl),optional(observationsUrl),optional(nativeDemUrl),readFile(spaceUrl,'utf8'),readFile(stationApproachUrl,'utf8'),readFile(stationExtensionUrl,'utf8')]).then(([raw,topo,buildings,observations,native,spaces,stationApproaches,stationExtension])=>({...buildCampusOutdoorSurvey(JSON.parse(raw),topo?JSON.parse(topo):null,buildings?JSON.parse(buildings):null,native?JSON.parse(native):null),observations:observations?JSON.parse(observations).issues:[],publicSpaces:validatedAdminSpaces(JSON.parse(spaces)),stationApproaches:[...validateStationApproaches(JSON.parse(stationApproaches)),...validateStationApproaches(JSON.parse(stationExtension))]}));
  cachedSurvey={key,promise};try{return await promise;}catch(e){if(cachedSurvey?.promise===promise)cachedSurvey=null;throw e;}
 }
 
@@ -107,7 +108,7 @@ export async function loadCampusMapContext(){
 export function validateStationApproaches(evidence){
  if(evidence.schemaVersion!=='DGU-STATION-APPROACH-EVIDENCE-V1'||!Array.isArray(evidence.routes))throw Error('Invalid station approach evidence');
  for(const r of evidence.routes){
-  if(!r.noInventedStationConnector||r.routeStatus!=='FIELD_REVIEW_REQUIRED'||r.nodes.length!==r.edges.length+1||r.nodes[0].id!==r.startNodeId||r.nodes.at(-1).id!==r.campusAnchorId||r.stationExit.sourceNodeId===r.startNodeId||r.edges.length>128||new Set(r.nodes.map(n=>n.id)).size!==r.nodes.length)throw Error('Invalid station approach topology');
+  if(!r.noInventedStationConnector||r.routeStatus!=='FIELD_REVIEW_REQUIRED'||r.nodes.length!==r.edges.length+1||r.nodes[0].id!==r.startNodeId||r.nodes.at(-1).id!==r.campusAnchorId||(r.stationExit.sourceNodeId===r.startNodeId?(r.stationExitBinding!=='EXACT_OSM_SHARED_NODE'||r.unconnectedExitGapM!==0||!r.sharedApproachId||JSON.stringify(r.stationExit.coordinate)!==JSON.stringify(r.nodes[0].coordinate)):r.stationExitBinding==='EXACT_OSM_SHARED_NODE')||r.edges.length>128||new Set(r.nodes.map(n=>n.id)).size!==r.nodes.length)throw Error('Invalid station approach topology');
   for(let i=0;i<r.edges.length;i++){const e=r.edges[i];if(e.from!==r.nodes[i].id||e.to!==r.nodes[i+1].id||JSON.stringify(e.coordinates)!==JSON.stringify([r.nodes[i].coordinate,r.nodes[i+1].coordinate])||e.tags?.area==='yes'||!['WALK','STAIRS'].includes(e.kind)||!finite(e.lengthM)||e.lengthM<=0)throw Error('Invalid station segment');}
  }
  return evidence.routes;

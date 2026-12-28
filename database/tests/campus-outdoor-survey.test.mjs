@@ -31,6 +31,6 @@ test('surrounding reference includes both access stations, while external route 
  const {loadCampusMapContext}=await import('../../server/campus-outdoor-survey.mjs');const c=await loadCampusMapContext(),s=await loadCampusOutdoorSurvey();
  assert.equal(c.surrounding.routingEligible,false);assert.deepEqual(new Set(c.surrounding.stations.map(x=>x.name)),new Set(['충무로역','동대입구역']));
  assert.equal(c.surrounding.entrances.length,6);assert.ok(c.surrounding.buildingPolygons.length>300);assert.equal(c.stationApproaches,undefined);
- assert.equal(s.stationApproaches.length,2);for(const r of s.stationApproaches){assert.equal(r.noInventedStationConnector,true);assert.notEqual(r.startNodeId,r.stationExit.sourceNodeId);assert.ok(r.edges.every(e=>e.tags.area!=='yes'));assert.equal(r.campusAnchorId,r.edges.at(-1).to);}
+ assert.equal(s.stationApproaches.length,3);for(const r of s.stationApproaches){assert.equal(r.noInventedStationConnector,true);if(r.stationExitBinding==='EXACT_OSM_SHARED_NODE'){assert.equal(r.startNodeId,r.stationExit.sourceNodeId);assert.equal(r.unconnectedExitGapM,0);}else assert.notEqual(r.startNodeId,r.stationExit.sourceNodeId);assert.ok(r.edges.every(e=>e.tags.area!=='yes'));assert.equal(r.campusAnchorId,r.edges.at(-1).to);}
  assert.equal(s.stationApproaches.find(x=>x.id==='DONGDAE-6').fieldClosureHold,true);
 });

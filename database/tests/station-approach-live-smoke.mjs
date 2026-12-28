@@ -15,7 +15,8 @@ try{
   const rows=(await p.query(`select original_payload p,status::text,st_asgeojson(original_geometry)::jsonb geometry from campus_flow.candidates where processing_job_id=$1 order by entity_kind,id`,[r.jobId])).rows;
   assert.equal(rows.length,r.edgeCandidateIds.length+r.nodeCandidateIds.length);assert.ok(rows.every(x=>x.status==='CANDIDATE'));
   for(const e of a.edges){const row=rows.find(x=>x.p.id===e.id);assert.deepEqual(row.geometry.coordinates,e.coordinates);}
-  assert.ok(rows.every(x=>x.p.sourceNodeId!==a.stationExit.sourceNodeId));
+  if(a.stationExitBinding==='EXACT_OSM_SHARED_NODE'){assert.ok(rows.some(x=>x.p.sourceNodeId===a.stationExit.sourceNodeId));const end=rows.find(x=>x.p.id===a.edges.at(-1).id),anchor=(await p.query("select id from campus_flow.candidates where original_payload->>'stationApproachId'=$1 and original_payload->>'sourceNodeId'=$2",[a.sharedApproachId,a.campusAnchorId])).rows;assert.equal(anchor.length,1);assert.equal(end.p.toCandidateId,anchor[0].id);assert.ok(end.p.linkedServiceAreaId);}
+  else assert.ok(rows.every(x=>x.p.sourceNodeId!==a.stationExit.sourceNodeId));
   if(a.fieldClosureHold)await assert.rejects(reviewCampusSurveyCandidate(p,actor,{candidateId:r.nodeCandidateIds[0],decision:'APPROVED',confirmObserved:true,reason:'DISPOSABLE test should block'},true),/공사/);
   results.push({id:a.id,nodes:r.nodeCandidateIds.length,edges:r.edgeCandidateIds.length,exitGapM:a.unconnectedExitGapM,closureHold:a.fieldClosureHold});
  }

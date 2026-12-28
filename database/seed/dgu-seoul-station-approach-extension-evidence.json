@@ -1,0 +1,144 @@
+{
+  "schemaVersion": "DGU-STATION-APPROACH-EVIDENCE-V1",
+  "license": "© OpenStreetMap contributors, ODbL",
+  "scope": "Exact station source node to existing reviewed-candidate approach anchor; no duplicated suffix or field approval.",
+  "routes": [
+    {
+      "id": "CHUNGMURO-8",
+      "label": "충무로역 8번 출구 원천 연결",
+      "stationExit": {
+        "sourceNodeId": "3403067521",
+        "coordinate": [
+          126.9956066,
+          37.5616913
+        ],
+        "sourceUrl": "https://www.openstreetmap.org/node/3403067521"
+      },
+      "startNodeId": "3403067521",
+      "campusAnchorId": "7166211471",
+      "sharedApproachId": "CHUNGMURO-1",
+      "stationExitBinding": "EXACT_OSM_SHARED_NODE",
+      "unconnectedExitGapM": 0,
+      "noInventedStationConnector": true,
+      "fieldClosureHold": false,
+      "routeStatus": "FIELD_REVIEW_REQUIRED",
+      "nodes": [
+        {
+          "id": "3403067521",
+          "coordinate": [
+            126.9956066,
+            37.5616913
+          ],
+          "version": "6"
+        },
+        {
+          "id": "7343288816",
+          "coordinate": [
+            126.9956961,
+            37.5617176
+          ],
+          "version": "2"
+        },
+        {
+          "id": "11694743744",
+          "coordinate": [
+            126.9957702,
+            37.5614463
+          ],
+          "version": "1"
+        },
+        {
+          "id": "7166211471",
+          "coordinate": [
+            126.9957722,
+            37.5614391
+          ],
+          "version": "2"
+        }
+      ],
+      "edges": [
+        {
+          "id": "CHUNGMURO-8-0",
+          "from": "3403067521",
+          "to": "7343288816",
+          "coordinates": [
+            [
+              126.9956066,
+              37.5616913
+            ],
+            [
+              126.9956961,
+              37.5617176
+            ]
+          ],
+          "lengthM": 8.413,
+          "sourceWayId": "1125773048",
+          "sourceWayVersion": "1",
+          "sourceUrl": "https://www.openstreetmap.org/way/1125773048",
+          "tags": {
+            "footway": "sidewalk",
+            "highway": "footway"
+          },
+          "kind": "WALK"
+        },
+        {
+          "id": "CHUNGMURO-8-1",
+          "from": "7343288816",
+          "to": "11694743744",
+          "coordinates": [
+            [
+              126.9956961,
+              37.5617176
+            ],
+            [
+              126.9957702,
+              37.5614463
+            ]
+          ],
+          "lengthM": 30.866,
+          "sourceWayId": "785611872",
+          "sourceWayVersion": "4",
+          "sourceUrl": "https://www.openstreetmap.org/way/785611872",
+          "tags": {
+            "crossing": "marked",
+            "footway": "crossing",
+            "highway": "footway",
+            "lit": "no",
+            "surface": "asphalt"
+          },
+          "kind": "WALK"
+        },
+        {
+          "id": "CHUNGMURO-8-2",
+          "from": "11694743744",
+          "to": "7166211471",
+          "coordinates": [
+            [
+              126.9957702,
+              37.5614463
+            ],
+            [
+              126.9957722,
+              37.5614391
+            ]
+          ],
+          "lengthM": 0.82,
+          "sourceWayId": "785611872",
+          "sourceWayVersion": "4",
+          "sourceUrl": "https://www.openstreetmap.org/way/785611872",
+          "tags": {
+            "crossing": "marked",
+            "footway": "crossing",
+            "highway": "footway",
+            "lit": "no",
+            "surface": "asphalt"
+          },
+          "kind": "WALK"
+        }
+      ],
+      "lengthM": 40.1,
+      "totalLengthM": 459.29,
+      "officialDirections": "https://www.dongguk.edu/campus/contact/seoul"
+    }
+  ]
+}
