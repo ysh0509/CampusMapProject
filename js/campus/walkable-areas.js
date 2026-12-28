@@ -20,6 +20,31 @@ export function segmentInWalkableArea(a,b,rings){
  t.sort((x,y)=>x-y);for(let i=1;i<t.length;i++){if(t[i]-t[i-1]<EPS)continue;const k=(t[i]+t[i-1])/2;const p=[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k];if(!pointInWalkableArea(p,rings))return false;}return true;
 }
 function validRing(ring){if(!Array.isArray(ring)||ring.length<4||ring.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)))return false;return distance(ring[0],ring.at(-1))<EPS;}
+// The cache is scoped to the immutable polygon snapshot, never to the whole
+// campus route or a matrix of destination pairs. Recheck its geometry digest
+// if callers replace coordinates in-place; bound temporary-point entries.
+const visibilityByPolygon=new WeakMap();
+function convex(ring){
+ if(new Set(ring.slice(0,-1).map(p=>p.join(','))).size!==ring.length-1)return false;
+ let sign=0;
+ for(let i=1;i<ring.length;i++){
+  const a=ring[i-1],v=sub(ring[i],a);if(distance(a,ring[i])<EPS)continue;
+  for(let j=0;j<ring.length-1;j++){const c=cross(v,sub(ring[j],a));if(Math.abs(c)<=EPS)continue;const t=Math.sign(c);if(!sign)sign=t;else if(t!==sign)return false;}
+ }
+ return sign!==0;
+}
+function visibility(polygon,rings){
+ const signature=JSON.stringify(rings);let cached=visibilityByPolygon.get(polygon);
+ if(cached?.signature!==signature){cached={signature,convex:rings.length===1&&convex(rings[0]),pairs:new Map()};visibilityByPolygon.set(polygon,cached);}
+ return (a,b)=>{
+  if(distance(a,b)<EPS)return false;
+  if(cached.convex)return true; // all supplied endpoints already lie in validated convex area
+  const x=a.join(','),y=b.join(','),key=x<y?x+'|'+y:y+'|'+x;
+  if(cached.pairs.has(key))return cached.pairs.get(key);
+  if(cached.pairs.size>=20000)cached.pairs.clear();
+  const yes=segmentInWalkableArea(a,b,rings);cached.pairs.set(key,yes);return yes;
+ };
+}
 export function expandWalkableAreas(tables){
  const areas=tables.walkable_areas||[];if(!areas.length)return tables;
  const indoor_nodes=[...(tables.indoor_nodes||[])],indoor_edges=[...(tables.indoor_edges||[])],byId=new Map(indoor_nodes.map(n=>[String(n.id),n]));
@@ -27,6 +52,7 @@ export function expandWalkableAreas(tables){
   const rings=area.polygon?.coordinates;if(area.polygon?.type!=='Polygon'||!Array.isArray(rings)||!rings.every(validRing)||rings.reduce((n,r)=>n+r.length,0)>128)continue;
   const scale=Number(area.pixels_per_metre),width=Number(area.pixel_width),height=Number(area.pixel_height);
   if(!(scale>0&&width>0&&height>0)||!Array.isArray(area.portals)||area.portals.length<2||area.portals.length>34)continue;
+  const visible=visibility(area.polygon,rings);
   const normalized=p=>[p[0]*1000/width,1000-p[1]*1000/height],vertices=[];
   const portalIds=new Set();let malformed=false;
   for(const p of area.portals){
@@ -44,7 +70,7 @@ export function expandWalkableAreas(tables){
   // Visibility adjacency is bounded to a single verified navigation area.
   // It is generated from approved geometry, never persisted as all-pairs routes.
   for(let i=0;i<vertices.length;i++)for(let j=i+1;j<vertices.length;j++){
-   const a=vertices[i],b=vertices[j];if(!segmentInWalkableArea(a.point,b.point,rings))continue;
+   const a=vertices[i],b=vertices[j];if(!visible(a.point,b.point))continue;
    indoor_edges.push({id:'area-'+area.id+'-edge-'+i+'-'+j,from_node:a.id,to_node:b.id,distance:distance(a.point,b.point)/scale,type:'walk',direction:'bidirectional',is_bidirectional:true,congestion:area.congestion??0,restriction_penalty:0,elevation_diff:0,path_points:[normalized(a.point),normalized(b.point)],virtual:true});
   }
  }

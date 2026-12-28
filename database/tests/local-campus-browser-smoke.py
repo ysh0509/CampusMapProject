@@ -21,6 +21,15 @@ async def main():
   snap=await (await page.request.get(ORIGIN+'/api/campus/snapshot')).json();tables=snap['tables'];floor=tables['floors'][0];nodes=[n for n in tables['indoor_nodes'] if n['floor_id']==floor['id']];assert len(nodes)>=2
   await page.goto(ORIGIN+'/html/campus/map_indoor.html',wait_until='domcontentloaded');await page.locator('#btn-start').click();await page.locator('#buildingSel').select_option(floor['building_id']);await page.locator('#floorSel').select_option(floor['id']);await page.locator('#enterMap').click();await expect(page.locator('#statusText')).to_contain_text('실내 지도 탐색 중')
   await page.locator('#startFloor').select_option(floor['id']);await page.locator('#endFloor').select_option(floor['id']);await page.locator('#startNode').select_option(nodes[0]['id']);await page.locator('#endNode').select_option(nodes[1]['id']);await page.locator('#runRoute').click();await expect(page.locator('#floorOverlay')).to_contain_text('층 이동');assert await page.locator('.leaflet-overlay-pane path').count()>=1
+  await page.goto(ORIGIN+'/html/campus/navigate.html',wait_until='domcontentloaded')
+  await expect(page.locator('#startBuilding option')).not_to_have_count(1,timeout=10000)
+  for target,node in [('start',nodes[0]),('end',nodes[1])]:
+   await page.locator('#'+target+'Toggle [data-type=indoor]').click()
+   await page.locator('#'+target+'Building').select_option(floor['building_id'])
+   await page.locator('#'+target+'FloorSel').select_option(floor['id'])
+   await page.locator('#'+target+'IndoorSel').select_option('in_'+node['id'])
+  await page.locator('#runRoute').click();await expect(page.locator('#statusText')).to_contain_text('경로 탐색 완료',timeout=10000)
+  await expect(page.locator('#routeDetailCard')).to_be_visible()
   await page.goto(ORIGIN+'/html/admin/admin_login.html');await page.locator('#email').fill('synthetic-admin@example.invalid');await page.locator('#password').fill('synthetic-local-only-2026');await page.locator('#login-btn').click();await page.wait_for_url('**/html/admin/local/local_db_validation.html')
   await page.goto(ORIGIN+'/html/admin/local/local_accounts.html');await expect(page.locator('#status')).to_contain_text('2개 계정')
   await page.goto(ORIGIN+'/html/admin/local/local_indoor.html');await expect(page.locator('#status')).to_contain_text('현재 평면도 1')
@@ -55,6 +64,6 @@ async def main():
   assert not errors,errors
   screenshot=os.environ.get('CAMPUS_SCREENSHOT');
   if screenshot:await page.screenshot(path=screenshot)
-  print(json.dumps({'browser':'chromium','outdoorProfiles':3,'outdoorSnapshotRequests':outdoor_requests,'indoorRouteUI':True,'localAuthenticationUI':True,'localAccountsUI':True,'indoorAdminUI':True,'operationsUI':True,'pageErrors':errors,'externalRequestsBlocked':len(remote),'hostedDatabaseRequests':sum('supabase' in u.lower() for u in remote)}))
+  print(json.dumps({'browser':'chromium','outdoorProfiles':3,'outdoorSnapshotRequests':outdoor_requests,'indoorRouteUI':True,'integratedRouteUI':True,'localAuthenticationUI':True,'localAccountsUI':True,'indoorAdminUI':True,'operationsUI':True,'pageErrors':errors,'externalRequestsBlocked':len(remote),'hostedDatabaseRequests':sum('supabase' in u.lower() for u in remote)}))
   await browser.close()
 asyncio.run(main())

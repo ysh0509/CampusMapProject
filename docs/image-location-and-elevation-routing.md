@@ -78,3 +78,16 @@ GeoJSON을 승인해 적재하기 전에는 좌표 기반 운영 판정을 활�
 반환 결과에는 총 비용뿐 아니라 총 수평거리, 총 3D 이동거리, 누적 상승/하강,
 예상 시간, 차단 사유를 합산해 UI에서 경로 선택 이유를 설명하도록 한다.
 
+
+### 원본 DEM 격자 ingest (선택적)
+GDAL Python bindings (system package `python3-gdal`)로 사용자가 별도 제공한 native raster의 원래 셀을 조회한다. 리샘플링하지 않으며 원본 CRS, 파일 SHA-256, 셀 간격, 결측 및 중첩 불일치의 근거를 보존한다. 예시:
+
+```sh
+/usr/bin/python3 vision/sample_native_dem.py --dem /path/to/terrain.tif \
+  --survey database/seed/dgu-seoul-campus-outdoor-osm-evidence.json \
+  --output database/seed/dgu-seoul-native-dem-evidence.json \
+  --source-url 'official-source-url' --license 'applicable source terms' \
+  --terrain-type DTM --vertical-datum 'documented vertical datum'
+```
+
+선택 파일은 기본 Git 제외: 원본의 이용 조건을 확인하기 전에는 배포하지 않는다. 실제 DTM 및 명시된 수직 기준, 양끝 셀, 구간 길이 10m 및 최대 격자 간격의 3배 이상을 모두 충족하는 경우에만 추정 경사 후보를 만들며, 관리자 검토 전에는 경로에 반영되지 않는다. DSM 및 기준 불명은 사용하지 않는다. 5m 격자 합성 자료로 단위 검증했으며 실제 국토지리정보원 5m 자료 확보나 실제 측정 정확도 검증을 의미하지 않는다.

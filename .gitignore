@@ -41,3 +41,7 @@ build/
 
 !vision/floorplan_vectorizer.py
 !vision/floorplan-requirements.txt
+!vision/sample_native_dem.py
+
+# Native DEM evidence may be user-supplied under separate terms; explicitly review license before tracking.
+/database/seed/dgu-seoul-native-dem-evidence.json

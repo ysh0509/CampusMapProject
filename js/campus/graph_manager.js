@@ -21,10 +21,10 @@ function physicalEdgeId(edge) {
 
 export function buildRoutingGraph(tables, {indoorOnly=false,snapshotRevision=null}={}) {
   tables=expandWalkableAreas(tables);
-  const nodeMap = new Map(), graph = new Map(), edgeMap = new Map(), arcMap = new Map();
+  const nodeMap = new Map(), graph = new Map(), arcMap = new Map();
   // Store arrays only for ambiguous pairs; the adjacency/arcMap already
   // describe unique pairs without another array allocation.
-  const parallelArcs = new Map(), nodeDegreeMap = new Map();
+  const nodeDegreeMap = new Map();
   const physicalIds = new Set();
   function addNode(n, indoor) {
     if(n.id==null||String(n.id).length===0)throw new Error('Routing node identity missing');
@@ -41,13 +41,6 @@ export function buildRoutingGraph(tables, {indoorOnly=false,snapshotRevision=nul
     if (!graph.has(edge.from)) graph.set(edge.from,[]);
     graph.get(edge.from).push({to:edge.to,edge});
     arcMap.set(edge.arcId,edge);
-    const pairKey=edge.from+'-'+edge.to;
-    const parallel=parallelArcs.get(pairKey);
-    if(parallel)parallel.push(edge.arcId);
-    else if(edgeMap.has(pairKey)){
-      parallelArcs.set(pairKey,[edgeMap.get(pairKey).arcId,edge.arcId]);
-      edgeMap.delete(pairKey);
-    }else edgeMap.set(pairKey,edge);
     nodeDegreeMap.set(edge.from,(nodeDegreeMap.get(edge.from)||0)+1);
     nodeDegreeMap.set(edge.to,(nodeDegreeMap.get(edge.to)||0)+1);
   }
@@ -82,7 +75,21 @@ export function buildRoutingGraph(tables, {indoorOnly=false,snapshotRevision=nul
   // parallel arcs choose lexical physical UUID + direction.
   for(const neighbors of graph.values())if(neighbors.length>1)neighbors.sort((a,b)=>a.edge.arcId<b.edge.arcId?-1:a.edge.arcId>b.edge.arcId?1:0);
   // Do not infer a selected physical arc from a node pair that is ambiguous.
-  return {graph,nodeMap,edgeMap,arcMap,parallelArcs,nodeDegreeMap,snapshotRevision};
+  // Legacy node-pair access is constructed on demand, preserving physical
+  // arc insertion order and the exact ambiguous-pair rejection contract.
+  let pairIndex=null;
+  function pairs(){
+    if(pairIndex)return pairIndex;
+    const edgeMap=new Map(),parallelArcs=new Map();
+    for(const edge of arcMap.values()){
+      const key=edge.from+'-'+edge.to,parallel=parallelArcs.get(key);
+      if(parallel)parallel.push(edge.arcId);
+      else if(edgeMap.has(key)){parallelArcs.set(key,[edgeMap.get(key).arcId,edge.arcId]);edgeMap.delete(key);}
+      else edgeMap.set(key,edge);
+    }
+    return pairIndex={edgeMap,parallelArcs};
+  }
+  return {graph,nodeMap,arcMap,nodeDegreeMap,snapshotRevision,get edgeMap(){return pairs().edgeMap;},get parallelArcs(){return pairs().parallelArcs;}};
 }
 
 export async function loadGraph(snapshot=null) {

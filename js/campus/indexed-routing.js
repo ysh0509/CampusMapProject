@@ -3,7 +3,7 @@
 import {routingEdgeCost,routingDistance,ROUTING_PROFILES,ROUTING_ENGINE_VERSION} from './pathfinder.js';
 const VERSION='CSR_ROUTING_V1';
 function cleanGrade(edge,distance){return edge.slope_ratio!=null?Number(edge.slope_ratio):edge.elevation_diff!=null&&distance>0?Number(edge.elevation_diff)/distance:NaN;}
-function gradeCode(e){if(e.type!=='outdoor'||e.grade_quality==null)return 0;if(['UNKNOWN','LEGACY_UNVERIFIED'].includes(e.grade_quality))return 1;if(['COARSE_ESTIMATE','TOPOGRAPHIC_TIN_ESTIMATE'].includes(e.grade_quality))return 2;return 3;}
+function gradeCode(e){if(e.type!=='outdoor'||e.grade_quality==null)return 0;if(['UNKNOWN','LEGACY_UNVERIFIED'].includes(e.grade_quality))return 1;if(['COARSE_ESTIMATE','TOPOGRAPHIC_TIN_ESTIMATE','NATIVE_DEM_ESTIMATE'].includes(e.grade_quality))return 2;return 3;}
 export function buildIndexedRoutingWorkerGraph(graphObj){
  const ids=[...graphObj.nodeMap.keys()],n=ids.length,lookup=new Map(ids.map((id,i)=>[id,i]));if(n>=0xffffffff)throw Error('Indexed graph node capacity exceeded');
  const rank=new Uint32Array(n),order=ids.map((_,i)=>i).sort((a,b)=>String(ids[a]).localeCompare(String(ids[b])));for(let i=0;i<n;i++)rank[order[i]]=i;

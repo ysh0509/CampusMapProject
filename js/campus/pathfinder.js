@@ -240,7 +240,7 @@ function findRouteInternal(graphObj, start, goal, mode, options, request) {
           hasGradeProvenance=true;const len=normalizedDistance(edge);gradeSummary.outdoorDistanceM+=len;
           const grade=edge.slope_ratio!=null?Number(edge.slope_ratio):edge.elevation_diff!=null&&len>0?Number(edge.elevation_diff)/len:NaN;
           if(!Number.isFinite(grade)||['UNKNOWN','LEGACY_UNVERIFIED'].includes(edge.grade_quality)){gradeSummary.unknownSegments++;}
-          else{gradeSummary.knownGradeDistanceM+=len;if(['COARSE_ESTIMATE','TOPOGRAPHIC_TIN_ESTIMATE'].includes(edge.grade_quality))gradeSummary.estimatedSegments++;else gradeSummary.reviewedSegments++;gradeSummary.maxUphillPct=Math.max(gradeSummary.maxUphillPct??0,grade*100);}
+          else{gradeSummary.knownGradeDistanceM+=len;if(['COARSE_ESTIMATE','TOPOGRAPHIC_TIN_ESTIMATE','NATIVE_DEM_ESTIMATE'].includes(edge.grade_quality))gradeSummary.estimatedSegments++;else gradeSummary.reviewedSegments++;gradeSummary.maxUphillPct=Math.max(gradeSummary.maxUphillPct??0,grade*100);}
         }
       }
       // Do not return an internally inconsistent arc chain or cost.

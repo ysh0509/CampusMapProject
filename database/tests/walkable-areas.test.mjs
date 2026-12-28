@@ -6,3 +6,11 @@ test('convex lobby yields straight measured route and closure removes it',()=>{c
 test('misbound floor portal and concave crossing rejected without partial topology',()=>{const concave=[[0,0],[100,0],[100,30],[30,30],[30,100],[0,100],[0,0]];assert.equal(segmentInWalkableArea([10,90],[90,10],[concave]),false);const f=fixture();f.indoor_nodes[1].floor_id='wrong';assert.equal(expandWalkableAreas(f).indoor_edges.length,0);});
 
 test('arbitrary request points attach only inside approved area, no persistence or hole crossing',()=>{const tables=fixture();const a=attachTemporaryAreaPoint(tables,{floorId:'f',x:150,y:500,key:'start'});assert.ok(a);assert.equal(attachTemporaryAreaPoint(tables,{floorId:'f',x:500,y:500,key:'end'}),null);const b=attachTemporaryAreaPoint(a.tables,{floorId:'f',x:850,y:500,key:'end'});assert.ok(b);const r=findRoute(buildRoutingGraph(b.tables),'in_'+a.nodeId,'in_'+b.nodeId);assert.ok(r.found);assert.ok(r.distanceM>35);assert.equal(tables.indoor_nodes.length,2);const same=attachTemporaryAreaPoint(b.tables,{floorId:'f',x:150,y:500,key:'end'});assert.equal(same.nodeId,a.nodeId);});
+
+test('cached visibility invalidates when same polygon geometry changes',()=>{
+ const tables=fixture([square]);const first=findRoute(buildRoutingGraph(tables),'in_a','in_b');assert.equal(first.distanceM,40);
+ tables.walkable_areas[0].polygon.coordinates.push(hole);
+ const second=findRoute(buildRoutingGraph(tables),'in_a','in_b');assert.ok(second.found&&second.distanceM>40);
+ tables.walkable_areas[0].polygon.coordinates.pop();
+ assert.equal(findRoute(buildRoutingGraph(tables),'in_a','in_b').distanceM,40);
+});
