@@ -1,3 +1,4 @@
+import {prepareMapContextResponse,acceptsGzip,matchesMapContextEtag} from './map-context-response.mjs';
 import {getFloorMigrationPreview} from './floorplan-migration.mjs';
 import {listOutdoorWalkableAreas,outdoorWalkableAreaCommand} from './outdoor-walkable-area-review.mjs';
 import {floorReplacementCommand} from './floorplan-replacement.mjs';
@@ -1475,9 +1476,12 @@ async function handleCampusApi(request, response, pathname) {
       response.on('close',()=>{clearInterval(heartbeat);snapshotListeners.delete(response);});return;
     }
     if(request.method==='GET' && pathname==='/api/campus/context'){
-      const context=await loadCampusMapContext();
-      applySecurityHeaders(response);response.setHeader('Cache-Control','public, max-age=300');
-      response.writeHead(200,{'Content-Type':'application/json; charset=utf-8'});response.end(JSON.stringify(context));return;
+      const context=prepareMapContextResponse(await loadCampusMapContext());
+      applySecurityHeaders(response);response.setHeader('Cache-Control','public, max-age=300');response.setHeader('Vary','Accept-Encoding');response.setHeader('ETag',context.etag);
+      if(matchesMapContextEtag(request.headers['if-none-match'],context.etag)){response.writeHead(304);response.end();return;}
+      const gzip=acceptsGzip(request.headers['accept-encoding']),payload=gzip?context.gzip:context.body;
+      if(gzip)response.setHeader('Content-Encoding','gzip');
+      response.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Content-Length':payload.byteLength});response.end(payload);return;
     }
     if (request.method === 'GET' && pathname === '/api/campus/snapshot') {
       const entry = await publicSnapshot.read();
