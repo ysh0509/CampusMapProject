@@ -1,6 +1,7 @@
 /** Build the common directed graph from an approved campus snapshot. */
 import { loadCampusSnapshot } from './local-data.js';
 import {expandWalkableAreas} from './walkable-areas.js';
+import {expandOutdoorWalkableAreas} from './outdoor-walkable-areas.js';
 
 function pathLength(pathPoints) {
   if (!pathPoints?.length) return null;
@@ -20,7 +21,7 @@ function physicalEdgeId(edge) {
 }
 
 export function buildRoutingGraph(tables, {indoorOnly=false,snapshotRevision=null}={}) {
-  tables=expandWalkableAreas(tables);
+  tables=expandWalkableAreas(tables);if(!indoorOnly)tables=expandOutdoorWalkableAreas(tables);
   const nodeMap = new Map(), graph = new Map(), arcMap = new Map();
   // Store arrays only for ambiguous pairs; the adjacency/arcMap already
   // describe unique pairs without another array allocation.
@@ -32,7 +33,7 @@ export function buildRoutingGraph(tables, {indoorOnly=false,snapshotRevision=nul
     if (nodeMap.has(id)) throw new Error('Duplicate routing node identity');
     nodeMap.set(id,indoor
       ? {id,raw_id:n.id,name:n.name,type:'indoor',x:Number(n.x),y:Number(n.y),building_id:n.building_id,floor_id:n.floor_id,coordinate_space:n.coordinate_space,coordinate_unit:n.coordinate_unit,virtual:n.virtual===true}
-      : {id,raw_id:n.id,name:n.name,type:'outdoor',lat:Number(n.lat),lng:Number(n.lng),elevation:n.elevation??null,estimated_elevation:n.estimated_elevation??null,elevation_quality:n.elevation_quality??null,accessibility_status:n.accessibility_status??null});
+      : {id,raw_id:n.id,name:n.name,type:'outdoor',lat:Number(n.lat),lng:Number(n.lng),elevation:n.elevation??null,estimated_elevation:n.estimated_elevation??null,elevation_quality:n.elevation_quality??null,accessibility_status:n.accessibility_status??null,...(n.virtual===true?{virtual:true}:{})});
   }
   if (!indoorOnly) for(const n of tables.outdoor_nodes||[]) addNode(n,false);
   for(const n of tables.indoor_nodes||[]) addNode(n,true);
@@ -62,7 +63,7 @@ export function buildRoutingGraph(tables, {indoorOnly=false,snapshotRevision=nul
       distance:rawDistance!=null?Number(rawDistance):(pathLength(e.path_points)??1),
       congestion:e.congestion??null,restriction_penalty:e.restriction_penalty??0,
       direction,path_points:type==='transfer'?null:(e.path_points??null),
-      elevation_diff:e.elevation_diff??((typeof fromNode.elevation==='number'&&typeof toNode.elevation==='number')?toNode.elevation-fromNode.elevation:null),slope_ratio:e.slope_ratio??null,
+      elevation_diff:e.virtual===true&&type==='outdoor'?null:e.elevation_diff??((typeof fromNode.elevation==='number'&&typeof toNode.elevation==='number')?toNode.elevation-fromNode.elevation:null),slope_ratio:e.slope_ratio??null,
       accessible:e.accessible,accessibility_status:e.accessibility_status??null,grade_quality:e.grade_quality??null,shared_structure_link_id:e.shared_structure_link_id??null,connector_class:e.connector_class??null
     };
     addArc(edge);

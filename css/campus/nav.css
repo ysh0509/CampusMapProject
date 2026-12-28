@@ -338,3 +338,24 @@ body, html {
     .control-panel { width: calc(100% - 40px); height: auto; bottom: 20px; top: auto; }
     .detail-panel { width: calc(100% - 40px); bottom: 20px; top: auto; }
 }
+
+/* Campus-wide compact visual system; explicitly selected dark theme retained. */
+[data-theme=light]{--bg-base:#f5f8f7;--bg-panel:#fff;--glass-border:#dce6e2;--glass-bg:#f3f6f5;--text-primary:#243b3b;--text-secondary:#657778;--accent-blue:#176b63;--accent-green:#16805f;--accent-red:#b85e55;--accent-yellow:#c8753a;--shadow:0 5px 20px rgba(21,55,46,.10)}
+body{display:grid;grid-template-columns:330px minmax(0,1fr);grid-template-rows:60px minmax(0,1fr);font-family:system-ui,"Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+#map{grid-column:2;grid-row:2;min-height:0;background:#edf1ef}
+.top-overlay{position:relative;grid-column:1/-1;grid-row:1;left:auto;top:auto;transform:none;justify-content:flex-end;gap:10px;padding:0 18px;background:var(--bg-panel);border-bottom:1px solid var(--glass-border)}
+.unified-brand{margin-right:auto;display:flex;align-items:center;gap:8px;color:var(--text-primary);text-decoration:none;font-size:15px}.unified-brand span{display:grid;place-items:center;background:var(--accent-blue);color:#fff;width:32px;height:32px;border-radius:8px;font-weight:750}.unified-brand small{font-size:11px;color:var(--text-secondary)}
+.status-badge,.icon-btn{box-shadow:none;backdrop-filter:none;border-radius:8px}.status-badge{border:0;background:var(--glass-bg);padding:8px 11px}.pulse-dot{animation:none}.icon-btn{width:36px;height:36px}.icon-btn svg{width:19px;height:19px}
+.control-panel{position:relative;grid-row:2;grid-column:1;top:auto;left:auto;width:auto;max-height:none;border:0;border-right:1px solid var(--glass-border);border-radius:0;box-shadow:none;padding:20px 18px;gap:17px;backdrop-filter:none}
+.panel-header h1{background:none;-webkit-text-fill-color:var(--text-primary);color:var(--text-primary);font-size:22px;letter-spacing:-.04em}.panel-header p{font-size:12px}
+.toggle-group,.mode-group{border-radius:8px;padding:3px}.toggle,.modeBtn{border-radius:6px}.search-box input,.indoor-controls select,.btn-primary,.btn-secondary{border-radius:8px}
+.search-section .input-group{margin-bottom:12px}.indoor-controls{background:var(--glass-bg);border-radius:8px;padding:8px}
+.detail-panel{top:72px;right:12px;width:290px;max-height:calc(100dvh - 84px);overflow:auto;border-radius:10px;padding:16px;backdrop-filter:none}.detail-panel .panel-header{display:flex;align-items:center;justify-content:space-between;gap:10px}.close-btn{width:32px;height:32px;border:0;border-radius:6px;background:var(--glass-bg);color:var(--text-primary);font-size:20px;cursor:pointer}
+.map-controls{display:none}.btn-accent{border:0;border-radius:8px;background:var(--accent-blue);color:#fff;padding:12px;cursor:pointer}
+.dropdown-list{position:absolute;top:100%;left:0;right:0;z-index:110;max-height:180px;overflow:auto;padding:4px;background:var(--bg-panel);border:1px solid var(--glass-border);border-radius:8px;box-shadow:var(--shadow)}
+.selection-info{color:var(--text-secondary);font-size:12px;line-height:1.5}
+button:focus-visible,input:focus-visible,select:focus-visible,.toggle:focus-visible{outline:3px solid #a5cfc2;outline-offset:2px}
+@media(max-width:768px){html,body{height:auto;min-height:100%;overflow:auto}body{display:flex;flex-direction:column}.top-overlay{order:0;position:sticky;top:0;min-height:58px;padding:0 12px}.unified-brand small{display:none}.unified-brand b{font-size:13px}.status-badge{max-width:45%;font-size:11px}.status-badge #statusText{font-size:10px}#map{order:1;position:relative;height:44dvh;min-height:280px;flex:0 0 auto}.control-panel{order:2;width:100%;height:auto;max-height:none;padding:16px;gap:14px;border:0;border-top:1px solid var(--glass-border);overflow:visible}.detail-panel{order:3;position:relative;inset:auto;width:calc(100% - 24px);max-height:none;margin:0 12px 20px}.action-section{display:grid;grid-template-columns:1fr 84px}.btn-primary,.btn-secondary{padding:13px 8px}
+ .campus-local-map .leaflet-control-layers{position:absolute;top:0;right:0;left:auto;bottom:auto;margin:6px}.campus-local-map .leaflet-control-zoom{position:absolute;top:auto;bottom:5px;left:5px}.campus-local-map .campus-fit-control{position:absolute;top:auto;bottom:75px;left:5px}.campus-local-map .leaflet-control-scale{position:absolute;top:auto;bottom:100px;left:5px}.campus-local-map .campus-map-data-status{position:absolute;top:auto;right:0;bottom:65px;left:auto;margin:8px}}
+
+.search-result,.search-empty{display:block;text-align:left;padding:8px;border:0;background:transparent;width:100%;font-size:12px;color:var(--text-primary)}.search-result:hover,.search-result:focus{background:var(--glass-bg);cursor:pointer}.search-empty{color:var(--text-secondary)}

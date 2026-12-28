@@ -9,3 +9,9 @@
 #batch-review-form{margin:15px 0;padding:10px;border:1px solid #b6d4d4;border-radius:8px;background:#f5faf9}#batch-review-form h3{font-size:14px;margin:3px 0}#batch-review-form label{display:flex;flex-direction:column;font-size:12px;font-weight:600;gap:4px;margin:8px 0}#batch-review-form label.check{flex-direction:row;align-items:center}#batch-edges{max-height:160px;overflow:auto;border:1px solid #d6e4e3;border-radius:5px;padding:4px 8px;background:white}.map-feature.batch-selected{stroke:#0e7488!important;stroke-width:4.4!important;filter:drop-shadow(0 0 3px #0ea5e9)}
 
 #batch-review-form[hidden]{display:none!important}
+
+#outdoor-area-form label{display:flex;flex-direction:column;font-size:12px;font-weight:600;margin:8px 0;gap:4px}#outdoor-area-form label.check{flex-direction:row;align-items:center}#outdoor-area-form textarea,#outdoor-area-form select{width:100%}
+
+/* Match the public map system while keeping evidence controls dense. */
+:root{color:#243b3b;background:#f2f6f3;--accent:#176b63;font-family:system-ui,"Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+header{padding:13px 22px;border-color:#dce6e2}h1{font-size:22px;letter-spacing:-.04em}main{gap:12px;padding:12px;grid-template-columns:minmax(0,1fr) 355px}section{border-color:#dce6e2;border-radius:10px;padding:14px}aside{gap:10px}.count{background:#eef5f1}.map-toolbar b{font-size:15px}#survey-map{background:#f8faf7;min-height:400px}button{border-radius:6px}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #9ccfbd;outline-offset:2px}@media(max-width:900px){main{grid-template-columns:1fr}#survey-map{min-height:360px}}

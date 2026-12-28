@@ -59,7 +59,7 @@ export function renderCampusBase(map,tables,{passivePois=false}={}){
     map.on('zoomend',()=>{const show=map.getZoom()>=18;if(show!==entry.labelsVisible){entry.labelsVisible=show;if(show)entry.labels.addTo(map);else entry.labels.removeFrom(map);}});
   }
   entry.base.clearLayers();entry.labels.clearLayers();
-  let paths=0,buildings=0,zones=0,pois=0;
+  let paths=0,buildings=0,zones=0,pois=0,areas=0;
   // All layers are local. Use a dedicated lower pane so selection and the
   // active route are unambiguous even when the network has many branches.
   for(const b of tables.buildings||[]){
@@ -78,6 +78,10 @@ export function renderCampusBase(map,tables,{passivePois=false}={}){
     approvedPaths[e.type==='stairs'?'stairs':'walk'].push(p);paths++;
   }
   for(const [kind,lines] of Object.entries(approvedPaths))if(lines.length)entry.base.addLayer(L.polyline(lines,{pane:'campus-base',className:'campus-base-route',interactive:false,color:kind==='stairs'?'#aa8453':'#627e86',weight:kind==='stairs'?3:4,opacity:.9,dashArray:kind==='stairs'?'3 4':null,lineJoin:'round',lineCap:'round'}));
+  for(const a of tables.outdoor_walkable_areas||[]){
+    if(!a.polygon||a.polygon.type!=='Polygon')continue;
+    const layer=L.geoJSON(a.polygon,{pane:'campus-base',interactive:false,style:{className:'campus-walkable-area',color:'#278a68',weight:1.5,fillColor:'#a4dcc1',fillOpacity:.30,dashArray:'4 3'}});entry.base.addLayer(layer);areas++;
+  }
   for(const z of tables.construction_zones||[]){
     if(!z.geometry||!['Polygon','MultiPolygon'].includes(z.geometry.type))continue;
     const layer=L.geoJSON(z.geometry,{pane:'campus-base',interactive:false,style:{className:'campus-base-closure',color:'#b82525',weight:2,dashArray:'6 5',fillColor:'#e45858',fillOpacity:.20}});entry.base.addLayer(layer);zones++;
@@ -91,7 +95,7 @@ export function renderCampusBase(map,tables,{passivePois=false}={}){
   const show=map.getZoom()>=18;
   if(show!==entry.labelsVisible){entry.labelsVisible=show;if(show)entry.labels.addTo(map);else entry.labels.removeFrom(map);}
   const host=map.getContainer(),status=host.querySelector('.campus-map-data-status');
-  if(status)status.textContent=paths?'등록된 보행 구간 '+paths+'개 · 회색 점선은 참고용':'승인된 실외 보행 구간 없음 · 회색 점선은 참고용';
-  host.dataset.campusBasePaths=String(paths);host.dataset.campusBaseBuildings=String(buildings);host.dataset.campusBaseZones=String(zones);host.dataset.campusBasePois=String(pois);
-  return {paths,buildings,zones,pois};
+  if(status)status.textContent=paths?'등록된 보행 구간 '+paths+'개 · 개방 영역 '+areas+'개 · 회색 점선은 참고용':'승인된 실외 보행 구간 없음 · 개방 영역 '+areas+'개 · 회색 점선은 참고용';
+  host.dataset.campusBasePaths=String(paths);host.dataset.campusBaseBuildings=String(buildings);host.dataset.campusBaseZones=String(zones);host.dataset.campusBasePois=String(pois);host.dataset.campusBaseAreas=String(areas);
+  return {paths,buildings,zones,pois,areas};
 }

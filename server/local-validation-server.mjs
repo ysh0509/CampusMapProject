@@ -1,3 +1,6 @@
+import {getFloorMigrationPreview} from './floorplan-migration.mjs';
+import {listOutdoorWalkableAreas,outdoorWalkableAreaCommand} from './outdoor-walkable-area-review.mjs';
+import {floorReplacementCommand} from './floorplan-replacement.mjs';
 import { createReadStream } from 'node:fs';
 import { readFile, stat, realpath } from 'node:fs/promises';
 import { makeSnapshotReader, safeMediaKey } from './campus-public-data.mjs';
@@ -1211,6 +1214,7 @@ async function runIntegrationValidation() {
 }
 
 async function handleApi(request, response, pathname) {
+  if(request.method==='GET'&&pathname.startsWith('/api/local/indoor/replacement-preview/')){try{sendJson(response,200,await getFloorMigrationPreview(pool,pathname.slice('/api/local/indoor/replacement-preview/'.length)));}catch(e){sendJson(response,e.statusCode||500,{error:e.statusCode?e.message:'교체 대응표 조회 실패'});}return true;}
   if(request.method==='GET' && pathname.startsWith('/api/local/indoor/source-image/')) {
     try{const id=pathname.slice('/api/local/indoor/source-image/'.length);if(!/^[0-9a-f-]{36}$/i.test(id))throw Object.assign(new Error('Not found'),{statusCode:404});
       const f=(await pool.query(`select object_key,media_type from campus_flow.floor_plans where id=$1`,[id])).rows[0];if(!f||!safeMediaKey(f.object_key))throw Object.assign(new Error('Not found'),{statusCode:404});const root=await realpath(mediaRoot),actual=await realpath(path.join(root,f.object_key));if(!actual.startsWith(root+path.sep))throw Object.assign(new Error('Not found'),{statusCode:404});const info=await stat(actual);if(!info.isFile())throw Object.assign(new Error('Not found'),{statusCode:404});applySecurityHeaders(response);response.writeHead(200,{'Content-Type':f.media_type,'Content-Length':info.size});createReadStream(actual).pipe(response);}
@@ -1235,10 +1239,11 @@ async function handleApi(request, response, pathname) {
         if(body.action==='analyze_plan'){sendJson(response,200,await analyzeFloorPlan(pool,mediaRoot,actor,body,authenticated));return true;}
         if(body.action==='review_redraw'){sendJson(response,200,await reviewFloorRedraw(pool,actor,body,authenticated));return true;}
         if(body.action==='resolve_floor_gap'){sendJson(response,200,await resolveFloorRedrawGap(pool,actor,body,authenticated));return true;}
+        if(['activate_replacement','activate_mapped_replacement','cancel_replacement'].includes(body.action)){sendJson(response,200,await floorReplacementCommand(pool,actor,body,authenticated));return true;}
         if(['create_walkable_area','review_walkable_area'].includes(body.action)){sendJson(response,200,await walkableAreaCommand(pool,actor,body,authenticated));return true;}
         if(body.action==='review_facility'){sendJson(response,200,await reviewFacility(pool,actor,body,authenticated));return true;}
         if(body.action==='review_room_label'){sendJson(response,200,await reviewRoomLabel(pool,actor,body,authenticated));return true;}
-        if(body.action==='upload_and_analyze'){const plan=await indoorCommand(pool,mediaRoot,actor,{...body,action:'upload_plan'},authenticated);try{const analysis=await analyzeFloorPlan(pool,mediaRoot,actor,{planId:plan.id,roi:body.roi,quad:body.quad},authenticated);sendJson(response,200,{plan,analysis});}catch(e){sendJson(response,200,{plan,analysis:{status:'HOLD',quality:{resubmitReasons:[{message:e.statusCode?e.message:'분석기 준비 상태 확인 필요'}]}}});}return true;}
+        if(body.action==='upload_and_analyze'||body.action==='upload_draft_and_analyze'){const plan=await indoorCommand(pool,mediaRoot,actor,{...body,action:body.action==='upload_draft_and_analyze'?'upload_replacement_draft':'upload_plan'},authenticated);try{const analysis=await analyzeFloorPlan(pool,mediaRoot,actor,{planId:plan.id,roi:body.roi,quad:body.quad},authenticated);sendJson(response,200,{plan,analysis});}catch(e){sendJson(response,200,{plan,analysis:{status:'HOLD',quality:{resubmitReasons:[{message:e.statusCode?e.message:'분석기 준비 상태 확인 필요'}]}}});}return true;}
         sendJson(response,200,await indoorCommand(pool,mediaRoot,actor,body,authenticated));return true;}
     }catch(error){sendJson(response,error.statusCode||(error.code==='23505'?409:500),{error:error.statusCode?error.message:'로컬 실내 작업 실패'});return true;}
   }
@@ -1248,6 +1253,9 @@ async function handleApi(request, response, pathname) {
   }
   if(pathname==='/api/local/construction-zones'){
     try{if(request.method==='GET'){sendJson(response,200,await listConstructionZones(pool));return true;}if(request.method==='POST'){requireLocalConfirmation(request);sendJson(response,200,await constructionZoneCommand(pool,request.localReviewerId??localReviewerId,await readJsonBody(request),Boolean(request.localReviewerId)));return true;}}catch(e){sendJson(response,e.statusCode||500,{error:e.statusCode?e.message:'공사 구역 검토 실패'});return true;}
+  }
+  if(pathname==='/api/local/outdoor-walkable-areas'){
+    try{if(request.method==='GET'){sendJson(response,200,await listOutdoorWalkableAreas(pool));return true;}if(request.method==='POST'){requireLocalConfirmation(request);const actor=request.localReviewerId??localReviewerId;sendJson(response,200,await outdoorWalkableAreaCommand(pool,actor,await readJsonBody(request),Boolean(request.localReviewerId)));return true;}}catch(e){sendJson(response,e.statusCode||500,{error:e.statusCode?e.message:'실외 개방형 보행 영역 처리 실패'});return true;}
   }
   if(pathname==='/api/local/outdoor-survey'){
     try{

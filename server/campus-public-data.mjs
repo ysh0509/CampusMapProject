@@ -47,6 +47,11 @@ select jsonb_build_object(
  'nodes', coalesce((select jsonb_agg(to_jsonb(nodes) order by id) from nodes),'[]'::jsonb),
  'edges', coalesce((select jsonb_agg(to_jsonb(edges) order by id) from edges),'[]'::jsonb),
  'construction_zones', coalesce((select jsonb_agg(jsonb_build_object('id',z.id,'name',z.name,'geometry',st_asgeojson(z.geometry)::jsonb) order by z.id) from campus_ops.current_construction_zones z where z.campus_id=$1),'[]'::jsonb),
+ 'outdoor_walkable_areas',coalesce((select jsonb_agg(jsonb_build_object('id',a.id,'name',a.name,'polygon',st_asgeojson(a.polygon)::jsonb,'portals',q.portals,'congestion',ar.congestion,'state','OPEN') order by a.id)
+  from campus_geo.outdoor_walkable_areas a join campus_geo.current_outdoor_walkable_area_reviews ar on ar.area_id=a.id and ar.state='OPEN'
+  join campus_flow.service_areas s on s.id=a.service_area_id and s.campus_id=a.campus_id and s.is_active and st_coveredby(a.polygon,s.boundary)
+  join lateral(select jsonb_agg(jsonb_build_object('id',n.id,'point',st_asgeojson(rn.position)::jsonb->'coordinates') order by n.id) as portals,count(*) as count from campus_geo.outdoor_walkable_area_portals ap join nodes n on n.id=ap.node_id and n.scope='OUTDOOR' join campus_flow.routing_nodes rn on rn.id=n.id and rn.service_area_id=a.service_area_id where ap.area_id=a.id and st_coveredby(rn.position,a.polygon)) q on q.count>=2 and q.count=(select count(*) from campus_geo.outdoor_walkable_area_portals ap where ap.area_id=a.id)
+  where a.campus_id=$1),'[]'::jsonb),
  'walkable_areas', coalesce((select jsonb_agg(jsonb_build_object('id',a.id,'name',a.name,'floor_id',p.floor_id,'building_id',f.building_id,'polygon',st_asgeojson(a.polygon)::jsonb,'pixels_per_metre',s.pixels_per_metre,'pixel_width',p.pixel_width,'pixel_height',p.pixel_height,'congestion',ar.congestion,'portals',q.portals) order by a.id)
   from campus_geo.walkable_areas a join campus_geo.current_walkable_area_reviews ar on ar.area_id=a.id and ar.state='OPEN'
   join plans p on p.reconstruction_id=a.reconstruction_id join campus_flow.floors f on f.id=p.floor_id join campus_flow.buildings b on b.id=f.building_id and b.campus_id=$1
@@ -58,7 +63,7 @@ select jsonb_build_object(
 function kind(value) { return String(value || 'WALK').toLowerCase(); }
 function safeMediaKey(key) { return typeof key === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,180}\.(?:png|jpe?g)$/i.test(key) && !key.includes('..'); }
 export function projectSnapshot(raw) {
-  const tables = {buildings:raw.buildings, floors:[], indoor_nodes:[], outdoor_nodes:[], indoor_edges:[], outdoor_edges:[], transfer_edges:[], node_status:[],walkable_areas:raw.walkable_areas||[],outdoor_pois:raw.outdoor_pois||[],construction_zones:raw.construction_zones||[]};
+  const tables = {buildings:raw.buildings, floors:[], indoor_nodes:[], outdoor_nodes:[], indoor_edges:[], outdoor_edges:[], transfer_edges:[], node_status:[],walkable_areas:raw.walkable_areas||[],outdoor_walkable_areas:raw.outdoor_walkable_areas||[],outdoor_pois:raw.outdoor_pois||[],construction_zones:raw.construction_zones||[]};
   tables.floors = raw.floors.map(({plan_id, reconstruction_id,object_key,...floor})=>({...floor,reconstruction_id:reconstruction_id??null,map_image_url:reconstruction_id ? `/api/campus/floor-redraw/${encodeURIComponent(reconstruction_id)}` : null}));
   for (const n of raw.nodes) {
     const common={id:n.id,name:n.name,type:kind(n.kind)};

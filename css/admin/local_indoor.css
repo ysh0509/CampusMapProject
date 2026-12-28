@@ -7,3 +7,7 @@
 
 #gap-review-form[hidden]{display:none!important}
 #gap-review-form:not([hidden]){display:block}
+
+#replacement-status[hidden]{display:none!important}#replacement-status{background:#edf6fa;border:1px solid #b7d4e0;padding:12px;border-radius:8px;margin:12px 0}#replacement-status h3{margin:2px 0}#replacement-form textarea{min-width:200px}
+
+#mapped-replacement-form[hidden]{display:none!important}.migration-mappings{width:100%;background:white;padding:10px;border-radius:8px}.migration-mappings label{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:5px 0}.migration-mappings h4{margin:7px 0}#migration-blockers p{color:#a43a28}
