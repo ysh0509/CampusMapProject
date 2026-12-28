@@ -1,7 +1,7 @@
 // OpenStreetMap source topology only. ODbL: © OpenStreetMap contributors.
 // Never connect geometrically crossing ways without a shared source node or
 // silently turn a review candidate into a public route.
-import {readFile} from 'node:fs/promises';
+import {readFile,stat} from 'node:fs/promises';
 const sourceUrl=new URL('../database/seed/dgu-seoul-campus-outdoor-osm-evidence.json',import.meta.url);
 const topoUrl=new URL('../database/seed/dgu-seoul-topographic-elevation-evidence.json',import.meta.url);
 const footprintsUrl=new URL('../database/seed/dgu-seoul-campus-building-footprints-osm-evidence.json',import.meta.url);
@@ -36,4 +36,12 @@ export function buildCampusOutdoorSurvey(evidence,topography=null,footprints=nul
  const pois=(evidence.pois||[]).filter(p=>p.scope==='INSIDE').map(p=>({...p,reviewStatus:'REVIEW_REQUIRED'}));
  return {schema:'CAMPUS_OUTDOOR_SURVEY_V1',campusBoundary:evidence.campusBoundary,attribution:evidence.license,asOf:evidence.asOf,nodes:[...nodes.values()],edges,pois,buildingFootprints:footprints?.schemaVersion==='DGU-CAMPUS-BUILDING-FOOTPRINT-CANDIDATES-v1'?footprints.footprints:[],officialCafeInventory:evidence.officialCafeInventory??[],elevationPolicy:evidence.elevationPolicy,topographicElevation:topography?{source:topography.source,confidence:topography.confidence,method:topography.method,limits:topography.limits}:null,activation:'NOT_APPROVED',limitations:evidence.limitations};
 }
-export async function loadCampusOutdoorSurvey(){const optional=p=>readFile(p,'utf8').catch(e=>{if(e.code==='ENOENT')return null;throw e;});const [raw,topo,buildings,observations]=await Promise.all([readFile(sourceUrl,'utf8'),optional(topoUrl),optional(footprintsUrl),optional(observationsUrl)]);return {...buildCampusOutdoorSurvey(JSON.parse(raw),topo?JSON.parse(topo):null,buildings?JSON.parse(buildings):null),observations:observations?JSON.parse(observations).issues:[]};}
+let cachedSurvey=null;
+export async function loadCampusOutdoorSurvey(){
+ const files=[sourceUrl,topoUrl,footprintsUrl,observationsUrl];
+ const stamp=await Promise.all(files.map(p=>stat(p).then(s=>s.size+':'+s.mtimeMs).catch(e=>{if(e.code==='ENOENT')return 'missing';throw e;})));
+ const key=stamp.join('|');if(cachedSurvey?.key===key)return cachedSurvey.promise;
+ const optional=p=>readFile(p,'utf8').catch(e=>{if(e.code==='ENOENT')return null;throw e;});
+ const promise=Promise.all([readFile(sourceUrl,'utf8'),optional(topoUrl),optional(footprintsUrl),optional(observationsUrl)]).then(([raw,topo,buildings,observations])=>({...buildCampusOutdoorSurvey(JSON.parse(raw),topo?JSON.parse(topo):null,buildings?JSON.parse(buildings):null),observations:observations?JSON.parse(observations).issues:[]}));
+ cachedSurvey={key,promise};try{return await promise;}catch(e){if(cachedSurvey?.promise===promise)cachedSurvey=null;throw e;}
+}
