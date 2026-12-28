@@ -36,6 +36,7 @@ function showToast(message, error = false) {
 
 async function requestJson(url) {
   const response = await fetch(`${LOCAL_API_ORIGIN}${url}`);
+  if (response.status === 401) { window.location.href = '/html/admin/admin_login.html'; throw new Error('로컬 관리자 로그인 필요'); }
   const payload = await response.json();
   if (!response.ok) throw new Error(payload.error || '테이블을 불러오지 못했습니다.');
   return payload;

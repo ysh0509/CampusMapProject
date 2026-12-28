@@ -19,7 +19,7 @@ with plans as (
          p.pixel_width, p.pixel_height
   from campus_flow.routing_nodes n left join plans p on p.floor_id = n.floor_id
   where n.is_active and n.approved_at is not null and n.approved_by is not null
-    and (n.scope = 'OUTDOOR' or (n.scope = 'INDOOR' and n.coordinate_space = 'FLOOR_IMAGE' and p.id is not null
+    and (n.scope = 'OUTDOOR' or (n.scope = 'INDOOR' and n.coordinate_space = 'FLOOR_IMAGE' and p.id is not null and n.source_position->>'planId' = p.id::text
       and st_x(n.position) between 0 and p.pixel_width and st_y(n.position) between 0 and p.pixel_height))
 ), edges as (
   select e.id, e.from_node_id, e.to_node_id, e.scope::text, e.kind::text,

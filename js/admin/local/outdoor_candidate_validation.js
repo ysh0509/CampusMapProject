@@ -91,6 +91,7 @@ function showToast(message, error = false) {
 
 async function requestJson(url, options = {}) {
   const response = await fetch(`${LOCAL_API_ORIGIN}${url}`, options);
+  if (response.status === 401) { window.location.href = '/html/admin/admin_login.html'; throw new Error('로컬 관리자 로그인 필요'); }
   const payload = await response.json();
   if (!response.ok) {
     const error = new Error(payload.error || '요청을 완료하지 못했습니다.');

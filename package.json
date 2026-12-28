@@ -9,7 +9,9 @@
     "test:schema": "node database/tests/run-contract-tests.mjs",
     "test:routing": "node database/tests/routing-engine-contract.test.mjs && node database/tests/image-location-and-route-metrics.test.mjs",
     "test:phase4": "node database/tests/phase4-outdoor-generator.test.mjs",
-    "start": "node server/local-validation-server.mjs"
+    "start": "node server/local-validation-server.mjs",
+    "local:admin:bootstrap": "node scripts/bootstrap-local-admin.mjs",
+    "local:upgrade": "node scripts/apply-local-upgrade.mjs"
   },
   "dependencies": {
     "pg": "8.23.0"

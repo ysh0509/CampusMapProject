@@ -1,0 +1,66 @@
+{
+  "outdoor": {
+    "checks": 12,
+    "fixture": "DISPOSABLE_SYNTHETIC",
+    "candidateCount": 5,
+    "liveRouteProfiles": 3,
+    "dbBatch": {
+      "rows": 512,
+      "queryCountOld": 512,
+      "queryCountNew": 2,
+      "times": {
+        "old": [
+          241.23143199999998,
+          153.32940700000006,
+          175.34861399999988,
+          169.15914599999996,
+          173.73248799999988
+        ],
+        "new": [
+          18.09553399999993,
+          16.518302000000062,
+          22.095559999999978,
+          17.674142999999958,
+          15.557336999999961
+        ]
+      },
+      "medianOld": 173.73248799999988,
+      "medianNew": 17.674142999999958
+    }
+  },
+  "indoorAuth": {
+    "checks": 10,
+    "fixture": "DISPOSABLE_SYNTHETIC",
+    "indoorRouteNodes": 3,
+    "authRequired": true,
+    "approvedReviews": 4
+  },
+  "operations": {
+    "checks": 8,
+    "fixture": "DISPOSABLE_SYNTHETIC",
+    "deviceTransport": "NOT_CONNECTED",
+    "firmware": "STAGED"
+  },
+  "outdoorBrowser": {
+    "browser": "chromium-headless-shell 156",
+    "routeCards": 3,
+    "pageErrors": [],
+    "snapshotRequests": 1,
+    "externalBlocked": 25,
+    "hostedDatabaseRequests": 0
+  },
+  "scope": "Dot cloud PostgreSQL 17.12/PostGIS 3.5.2 and actual Chromium, intentionally disposable synthetic DB. No real user data/hardware or remote hosted service.",
+  "fullBrowser": {
+    "browser": "chromium",
+    "outdoorProfiles": 3,
+    "outdoorSnapshotRequests": 1,
+    "indoorRouteUI": true,
+    "localAuthenticationUI": true,
+    "localAccountsUI": true,
+    "indoorAdminUI": true,
+    "operationsUI": true,
+    "pageErrors": [],
+    "externalRequestsBlocked": 26,
+    "hostedDatabaseRequests": 0
+  }
+}

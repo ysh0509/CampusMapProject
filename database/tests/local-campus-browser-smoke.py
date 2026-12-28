@@ -1,0 +1,33 @@
+"""Requires a disposable synthetic fixture populated by live smoke tests; no external requests are permitted."""
+import asyncio, json, os
+from playwright.async_api import async_playwright, expect
+if os.environ.get('CAMPUS_E2E_DISPOSABLE') != '1': raise RuntimeError('Disposable fixture only')
+ORIGIN='http://127.0.0.1:'+os.environ.get('LOCAL_VALIDATION_PORT','4174')
+async def main():
+ async with async_playwright() as p:
+  args={'args':['--no-sandbox','--disable-dev-shm-usage']}
+  if os.environ.get('CAMPUS_CHROMIUM'):args['executable_path']=os.environ['CAMPUS_CHROMIUM']
+  browser=await p.chromium.launch(**args);page=await browser.new_page(viewport={'width':1300,'height':900});errors=[];remote=[];requests=[]
+  page.on('pageerror',lambda e:errors.append(str(e)))
+  async def gate(route):
+   url=route.request.url
+   if url.startswith(ORIGIN+'/'):requests.append(url);await route.continue_()
+   else:remote.append(url);await route.abort()
+  await page.route('**/*',gate)
+  await page.goto(ORIGIN+'/html/campus/map_outdoor.html',wait_until='domcontentloaded');await expect(page.locator('#status')).to_contain_text('출발/도착 유형',timeout=10000)
+  await page.locator('.landing-btns button').first.click();await page.locator('#startToggle [data-type=outdoor]').click();await page.locator('#endToggle [data-type=outdoor]').click();markers=page.locator('.leaflet-overlay-pane path.leaflet-interactive');await markers.first.wait_for(timeout=5000)
+  await markers.first.click();await markers.last.click();await page.locator('#runRoute').click();await expect(page.locator('#status')).to_contain_text('경로 탐색 완료',timeout=10000);assert await page.locator('.route-card:not(.disabled)').count()==3
+  outdoor_requests=sum('/api/campus/snapshot' in r for r in requests)
+  snap=await (await page.request.get(ORIGIN+'/api/campus/snapshot')).json();tables=snap['tables'];floor=tables['floors'][0];nodes=[n for n in tables['indoor_nodes'] if n['floor_id']==floor['id']];assert len(nodes)>=2
+  await page.goto(ORIGIN+'/html/campus/map_indoor.html',wait_until='domcontentloaded');await page.locator('#btn-start').click();await page.locator('#buildingSel').select_option(floor['building_id']);await page.locator('#floorSel').select_option(floor['id']);await page.locator('#enterMap').click();await expect(page.locator('#statusText')).to_contain_text('실내 지도 탐색 중')
+  await page.locator('#startFloor').select_option(floor['id']);await page.locator('#endFloor').select_option(floor['id']);await page.locator('#startNode').select_option(nodes[0]['id']);await page.locator('#endNode').select_option(nodes[1]['id']);await page.locator('#runRoute').click();await expect(page.locator('#floorOverlay')).to_contain_text('층 이동');assert await page.locator('.leaflet-overlay-pane path').count()>=1
+  await page.goto(ORIGIN+'/html/admin/admin_login.html');await page.locator('#email').fill('synthetic-admin@example.invalid');await page.locator('#password').fill('synthetic-local-only-2026');await page.locator('#login-btn').click();await page.wait_for_url('**/html/admin/local/local_db_validation.html')
+  await page.goto(ORIGIN+'/html/admin/local/local_accounts.html');await expect(page.locator('#status')).to_contain_text('2개 계정')
+  await page.goto(ORIGIN+'/html/admin/local/local_indoor.html');await expect(page.locator('#status')).to_contain_text('현재 평면도 1')
+  await page.goto(ORIGIN+'/html/admin/local/local_operations.html');await expect(page.locator('#status')).to_contain_text('장치 1')
+  assert not errors,errors
+  screenshot=os.environ.get('CAMPUS_SCREENSHOT');
+  if screenshot:await page.screenshot(path=screenshot)
+  print(json.dumps({'browser':'chromium','outdoorProfiles':3,'outdoorSnapshotRequests':outdoor_requests,'indoorRouteUI':True,'localAuthenticationUI':True,'localAccountsUI':True,'indoorAdminUI':True,'operationsUI':True,'pageErrors':errors,'externalRequestsBlocked':len(remote),'hostedDatabaseRequests':sum('supabase' in u.lower() for u in remote)}))
+  await browser.close()
+asyncio.run(main())

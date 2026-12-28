@@ -65,6 +65,7 @@ function renderCampusScope(campuses, connection) {
 
 async function requestJson(url, options) {
   const response = await fetch(`${LOCAL_API_ORIGIN}${url}`, options);
+  if (response.status === 401) { window.location.href = '/html/admin/admin_login.html'; throw new Error('로컬 관리자 로그인 필요'); }
   const payload = await response.json();
   if (!response.ok) throw new Error(payload.detail || payload.error || '요청에 실패했습니다.');
   return payload;

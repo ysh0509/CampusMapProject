@@ -12,6 +12,8 @@ const schemaFiles = [
   'database/schema/040_dongguk_seoul_reference_data.sql',
   'database/schema/050_phase4_reference_data.sql'
   ,'database/schema/060_phase4_osm_collections.sql'
+  ,'database/schema/070_local_auth.sql'
+  ,'database/schema/080_local_operations.sql'
 ];
 
 const readSchema = async () => (await Promise.all(

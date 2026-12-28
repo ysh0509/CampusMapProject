@@ -297,6 +297,7 @@ async function runRoute() {
   state.lines = [];
   state.routes = [];
 
+  if (!state.graph) { setStatus('로컬 지도 데이터를 먼저 확인해주세요.'); return; }
   if (!routeWorker) initializeRouteWorker(state.graph);
   const requestId = ++routeRequestId;
   runBtn.disabled = true;
@@ -330,6 +331,7 @@ async function runRoute() {
     setStatus('경로 탐색 완료');
   };
 
+  routeWorker.onerror = () => { runBtn.disabled = false; setStatus('경로 계산 실패'); };
   routeWorker.postMessage({
     type: 'route-batch',
     requestId,

@@ -3,6 +3,9 @@ import { readFile, stat, realpath } from 'node:fs/promises';
 import { makeSnapshotReader, safeMediaKey } from './campus-public-data.mjs';
 import { makeLocalAdminAuth } from './local-admin-auth.mjs';
 import { insertNodeCandidateBatches } from './candidate-persistence.mjs';
+import { listAccounts,changeAccount } from './local-admin-accounts.mjs';
+import { listIndoor,indoorCommand } from './local-indoor.mjs';
+import { operationsOverview,operationsCommand } from './local-operations.mjs';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { Pool } from 'pg';
@@ -1268,6 +1271,21 @@ async function runIntegrationValidation() {
 }
 
 async function handleApi(request, response, pathname) {
+  if(pathname==='/api/local/operations'){
+    if(!request.localReviewerId){sendJson(response,403,{error:'운영 데이터 관리는 실제 로컬 관리자 인증 필요'});return true;}
+    try{
+      if(request.method==='GET'){sendJson(response,200,await operationsOverview(pool));return true;}
+      if(request.method==='POST'){requireLocalConfirmation(request);const body=await readJsonBody(request,24*1024*1024);sendJson(response,200,await operationsCommand(pool,mediaRoot,request.localReviewerId,body));return true;}
+    }catch(error){sendJson(response,error.statusCode||(error.code==='23503'?409:500),{error:error.statusCode?error.message:'로컬 운영 작업 실패'});return true;}
+  }
+
+  if(pathname==='/api/local/indoor'){
+    try{
+      if(request.method==='GET'){sendJson(response,200,await listIndoor(pool));return true;}
+      if(request.method==='POST'){requireLocalConfirmation(request);const body=await readJsonBody(request,12*1024*1024);sendJson(response,200,await indoorCommand(pool,mediaRoot,request.localReviewerId??localReviewerId,body));return true;}
+    }catch(error){sendJson(response,error.statusCode||(error.code==='23505'?409:500),{error:error.statusCode?error.message:'로컬 실내 작업 실패'});return true;}
+  }
+
   if (request.method === 'GET' && pathname === '/api/local/outdoor-candidates') {
     try {
       sendJson(response, 200, await queryOutdoorCandidateDashboard());
@@ -1407,6 +1425,26 @@ async function handleApi(request, response, pathname) {
 }
 
 async function serveStatic(response, pathname) {
+  const legacyRedirects = new Map([
+    ['/html/admin/admin_dashboard.html','/html/admin/local/local_db_validation.html'],
+    ['/html/admin/admin_nodes.html','/html/admin/local/outdoor_candidate_validation.html'],
+    ['/html/admin/admin_edges.html','/html/admin/local/outdoor_candidate_validation.html'],
+    ['/html/admin/outdoor/admin_outdoor_map.html','/html/admin/local/outdoor_candidate_validation.html'],
+    ['/html/admin/outdoor/admin_elevation_editor.html','/html/admin/local/outdoor_candidate_validation.html'],
+    ['/html/admin/indoor/admin_indoor.html','/html/admin/local/local_indoor.html'],
+    ['/html/admin/indoor/admin_indoor_reconstruction.html','/html/admin/local/local_indoor.html'],
+    ['/html/admin/indoor/transfer_edges.html','/html/admin/local/local_indoor.html'],
+    ['/html/admin/admin_spatial_analysis.html','/html/admin/local/local_indoor.html'],
+    ['/html/admin/admin_hardware_mgmt.html','/html/admin/local/local_operations.html'],
+    ['/html/admin/admin_camera_map.html','/html/admin/local/local_operations.html'],
+    ['/html/admin/admin_vision_control.html','/html/admin/local/local_operations.html'],
+    ['/html/admin/admin_device_log.html','/html/admin/local/local_operations.html'],
+    ['/html/admin/admin_firmwareupdate.html','/html/admin/local/local_operations.html'],
+    ['/html/admin/admin_occupancy.html','/html/admin/local/local_operations.html'],
+    ['/html/admin/sadmin.html','/html/admin/local/local_accounts.html'],
+    ['/html/admin/admin_signup.html','/html/admin/local/local_accounts.html']
+  ]);
+  if(legacyRedirects.has(pathname)){applySecurityHeaders(response);response.writeHead(302,{Location:legacyRedirects.get(pathname)});response.end();return;}
   const requestedPath = pathname === '/' ? '/index.html' : pathname;
   let decoded;
   try { decoded = decodeURIComponent(requestedPath); } catch { sendJson(response,400,{error:'Invalid path.'});return; }
@@ -1461,6 +1499,14 @@ async function handleCampusApi(request, response, pathname) {
     if(request.method==='GET' && pathname==='/api/campus/auth/session') {sendJson(response,200,{user:await localAuth.getUser(request),configured:localAuth.configured});return;}
     if(request.method==='POST' && pathname==='/api/campus/auth/login') {sendJson(response,200,{user:await localAuth.login(request,response,await readJsonBody(request,16384))});return;}
     if(request.method==='POST' && pathname==='/api/campus/auth/logout') {localAuth.revoke(request,response);sendJson(response,200,{user:null});return;}
+    if(pathname==='/api/campus/admin/accounts') {
+      if(!localAuth.databaseAuth){sendJson(response,503,{error:'로컬 DB 인증 모드가 필요합니다.'});return;}
+      const user=await localAuth.getUser(request);
+      if(!user){sendJson(response,401,{error:'관리자 로그인 필요'});return;}
+      if(request.method==='GET'){sendJson(response,200,{accounts:await listAccounts(pool,user)});return;}
+      if(request.method==='POST'){sendJson(response,200,{account:await changeAccount(pool,user,await readJsonBody(request,16384))});return;}
+    }
+
     sendJson(response,404,{error:'Unknown campus endpoint.'});
   } catch(error){sendJson(response,error.statusCode || (error.code==='ENOENT'?404:503),{error:error.statusCode?error.message:'Local data unavailable.'});}
 }
