@@ -160,7 +160,7 @@ function performSearch(query) {
 function renderSuggestions(list) {
     suggestionList.replaceChildren();
     if (!list.length) {const li=document.createElement('li');li.className='suggestion-item';li.textContent='검색 결과가 없습니다.';suggestionList.append(li);}
-    else for (const item of list) {const li=document.createElement('li');li.className='suggestion-item';const info=document.createElement('div');info.className='suggestion-info';const name=document.createElement('span');name.className='suggestion-main';name.textContent=item.displayName;const sub=document.createElement('span');sub.className='suggestion-sub';sub.textContent=item.subDisplay;info.append(name,sub);li.append(info);li.onclick=()=>window.selectNode(item.id,item.displayName);suggestionList.append(li);}
+    else for (const item of list) {const li=document.createElement('li');li.className='suggestion-item';li.dataset.id=item.id;const info=document.createElement('div');info.className='suggestion-info';const name=document.createElement('span');name.className='suggestion-main';name.textContent=item.displayName;const sub=document.createElement('span');sub.className='suggestion-sub';sub.textContent=item.subDisplay;info.append(name,sub);li.append(info);li.onclick=()=>window.selectNode(item.id,item.displayName);suggestionList.append(li);}
     suggestionList.classList.remove('hidden');
 }
 

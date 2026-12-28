@@ -1,3 +1,4 @@
+import {makeStaticArchive} from './static-release-archive.mjs';
 import {prepareMapContextResponse,acceptsGzip,matchesMapContextEtag} from './map-context-response.mjs';
 import {getFloorMigrationPreview} from './floorplan-migration.mjs';
 import {listOutdoorWalkableAreas,outdoorWalkableAreaCommand} from './outdoor-walkable-area-review.mjs';
@@ -63,6 +64,7 @@ const recentRuns = [];
 const osmPathCache = new Map();
 const outdoorNodeJobProgress = new Map();
 let validationRunning = false;
+let staticExportRunning=false;
 const localReviewerId = '22000000-0000-0000-0000-000000000001';
 
 const tableCatalog = [
@@ -1215,6 +1217,15 @@ async function runIntegrationValidation() {
 }
 
 async function handleApi(request, response, pathname) {
+  if(pathname==='/api/local/static-export'&&request.method==='GET'){
+    if(!request.localReviewerId){sendJson(response,403,{error:'실제 관리자 인증 필요'});return true;}
+    try{requireLocalConfirmation(request);}catch(e){sendJson(response,e.statusCode,{error:e.message});return true;}
+    if(staticExportRunning){sendJson(response,409,{error:'정적 지도 생성 중입니다.'});return true;}
+    staticExportRunning=true;
+    try{const {bytes,release}=await makeStaticArchive(pool);applySecurityHeaders(response);response.writeHead(200,{'Content-Type':'application/zip','Content-Length':bytes.length,'Content-Disposition':`attachment; filename="campus-static-${release.revision.slice(0,12)}.zip"`,'X-Campus-Release':release.revision});response.end(bytes);}
+    catch(e){sendJson(response,500,{error:'정적 지도 내보내기 실패'});}finally{staticExportRunning=false;}return true;
+  }
+
   if(request.method==='GET'&&pathname==='/api/local/indoor/preview'){
     try{const records=(await pool.query(`select r.id,r.version,r.status,r.width,r.height,r.is_active,p.version plan_version,b.id building_id,b.name building_name,f.id floor_id,f.label floor_label from campus_geo.floor_reconstructions r join campus_flow.floor_plans p on p.id=r.source_plan_id join campus_flow.floors f on f.id=p.floor_id join campus_flow.buildings b on b.id=f.building_id where b.campus_id='10000000-0000-0000-0000-000000000001' order by b.name,f.floor_number,f.floor_key,r.is_active desc,p.version desc,r.version desc limit 2000`)).rows;sendJson(response,200,{records});}catch(e){sendJson(response,500,{error:'재도면 목록 조회 실패'});}return true;
   }

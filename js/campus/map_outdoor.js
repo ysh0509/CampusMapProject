@@ -10,6 +10,7 @@
  * 
  */
 
+import {staticRelease} from './runtime-mode.js';
 import { loadCampusSnapshot, subscribeCampusSnapshot } from './local-data.js';
 import { initMap, renderCampusBase } from '../campus/map_core.js';
 import { loadGraph, makeRoutingWorkerGraph } from '../campus/graph_manager.js';
@@ -110,7 +111,7 @@ async function init() {
     setStatus('출발/도착 유형을 선택하세요');
   } catch (e) {
     console.error('Initialization Error:', e);
-    setStatus('초기화 실패');
+    setStatus(staticRelease?'정적 지도 초기화 실패 · 새로고침하거나 최신 배포를 확인하세요':'초기화 실패');
   }
 }
 
@@ -123,7 +124,7 @@ function applyRequestGraph(result){
 function refreshRequestGraph(){if(state.snapshot)applyRequestGraph(materializeOutdoorRequest(state.snapshot,{start:state.start,end:state.end}));}
 function initializeRouteWorker(graph) {
   if (!routeWorker) {
-    routeWorker = new Worker('/js/campus/pathWorker.js', { type: 'module' });
+    routeWorker = new Worker(new URL('./pathWorker.js',import.meta.url), { type: 'module' });
   }
   try{const packed=buildIndexedRoutingWorkerGraph(graph);routeWorker.postMessage({type:'init',graphObj:packed},indexedTransferList(packed));}catch{routeWorker.postMessage({type:'init',graphObj:makeRoutingWorkerGraph(graph)});}
 }
@@ -472,7 +473,7 @@ function fillIndoorNodes(buildingId, targetSel,query='') {
 
 function openIndoorRoute() {
   if (localStorage.getItem('indoorRoute')) {
-    location.href = '/html/campus/map_indoor.html';
+    location.href = new URL('../../html/campus/map_indoor.html',import.meta.url).href;
   } else {
     setStatus('실내 경로 데이터가 없습니다.');
   }

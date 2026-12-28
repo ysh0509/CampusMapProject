@@ -330,7 +330,7 @@ let routeWorker=null,requestId=0;
 function applyOutdoorRequest(result){requestId++;clearAllVisuals();state.graph=result.graph;for(const key of ['start','end']){state[key].id=result.ids[key];if(result.invalid.includes(key)){state[key].point=null;const input=document.getElementById(key+'Search');if(input)input.value='';}}initializeWorker();updateSelectionVisuals();}
 function refreshOutdoorRequest(){if(state.snapshot)applyOutdoorRequest(materializeOutdoorRequest(state.snapshot,{start:state.start,end:state.end}));}
 
-function initializeWorker(){if(!routeWorker){routeWorker=new Worker('/js/campus/pathWorker.js',{type:'module'});routeWorker.onerror=()=>setStatus('경로 계산 오류');}try{const packed=buildIndexedRoutingWorkerGraph(state.graph);routeWorker.postMessage({type:'init',graphObj:packed},indexedTransferList(packed));}catch{routeWorker.postMessage({type:'init',graphObj:makeRoutingWorkerGraph(state.graph)});}}
+function initializeWorker(){if(!routeWorker){routeWorker=new Worker(new URL('./pathWorker.js',import.meta.url),{type:'module'});routeWorker.onerror=()=>setStatus('경로 계산 오류');}try{const packed=buildIndexedRoutingWorkerGraph(state.graph);routeWorker.postMessage({type:'init',graphObj:packed},indexedTransferList(packed));}catch{routeWorker.postMessage({type:'init',graphObj:makeRoutingWorkerGraph(state.graph)});}}
 async function runIntegratedRoute() {
     if (!state.graph || !state.start.id || !state.end.id) {setStatus('출발지와 도착지를 모두 설정해주세요.');return;}
     setStatus('🧭 경로 계산 중...');clearAllVisuals();if(!routeWorker)initializeWorker();const rid=++requestId;

@@ -244,3 +244,14 @@ document.querySelectorAll('.nav-item').forEach((link) => {
 });
 
 refreshAll({ quiet: true });
+
+const staticExportButton=document.getElementById('static-export-btn');
+staticExportButton?.addEventListener('click',async()=>{
+ if(!confirm('현재 승인된 지도·벡터만 정적 웹 ZIP으로 내보냅니다. 관리자 데이터와 실시간 상태는 포함하지 않습니다. 외부 배포는 수행하지 않습니다.'))return;
+ staticExportButton.disabled=true;staticExportButton.textContent='정적 지도 생성 중…';
+ try{const response=await fetch('/api/local/static-export',{headers:{'X-Local-Validation':'true'}});
+  if(!response.ok){const info=await response.json();throw Error(info.error||'내보내기 실패');}
+  const revision=response.headers.get('X-Campus-Release')||'local',url=URL.createObjectURL(await response.blob()),a=document.createElement('a');
+  a.href=url;a.download='campus-static-'+revision.slice(0,12)+'.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);showToast('승인된 정적 지도 ZIP을 준비했습니다.');
+ }catch(error){showToast(error.message,true);}finally{staticExportButton.disabled=false;staticExportButton.textContent='정적 웹 ZIP 내보내기';}
+});

@@ -8,6 +8,7 @@
 /* =========================================================
    IMPORT
 ========================================================= */
+import {staticRelease,releaseBytes} from './runtime-mode.js';
 import {attachTemporaryAreaPoint} from './walkable-areas.js';
 import { findRoute } from './pathfinder.js';
 import { buildRoutingGraph } from './graph_manager.js';
@@ -23,7 +24,8 @@ const map = L.map('map', {
   fadeAnimation: true
 });
 
-let imageLayer = null;
+let imageLayer = null,staticObjectUrl=null,floorLoadEpoch=0;
+window.addEventListener('pagehide',()=>{if(staticObjectUrl)URL.revokeObjectURL(staticObjectUrl);},{once:true});
 
 /* =========================================================
    GLOBAL STATE
@@ -195,7 +197,7 @@ function fillNodeSelectByFloor(floorId, sel) {
 function bindEvents() {
   // [추가] Hero 버튼 연동
   if (btnStart) btnStart.onclick = startService;
-  if (btnMap) btnMap.onclick = () => { window.location.href = '/html/campus/map_outdoor.html'; };
+  if (btnMap) btnMap.onclick = () => { window.location.href = new URL('../../html/campus/map_outdoor.html',import.meta.url).href; };
 
   // 1. 가이드 패널: 지도 진입
   enterMap.onclick = async () => {
@@ -360,16 +362,24 @@ function bindEvents() {
 ========================================================= */
 async function loadFloorAnimated() {
   if (imageLayer) imageLayer.setOpacity(0);
-  await loadFloor();
-  if (imageLayer) imageLayer.setOpacity(1);
+  const loaded=await loadFloor();
+  if (loaded&&imageLayer) imageLayer.setOpacity(1);return loaded;
 }
 
 async function loadFloor() {
-  const floor = floors.find(f => String(f.id) === String(currentFloorId));
-  if (!floor) return;
-  loadImage(floor.map_image_url);
-  nodes = allNodes.filter(n => String(n.floor_id) === String(currentFloorId));
-  renderNodes();
+  const epoch=++floorLoadEpoch,floorId=currentFloorId;
+  const floor = floors.find(f => String(f.id) === String(floorId));
+  if (!floor) return false;
+  let url=floor.map_image_url,objectUrl=null;
+  if(staticRelease&&url){try{
+    const file='map-data/floors/'+floor.reconstruction_id+'.svg';
+    const bytes=await releaseBytes(file);objectUrl=URL.createObjectURL(new Blob([bytes],{type:'image/svg+xml'}));url=objectUrl;
+  }catch(error){if(epoch===floorLoadEpoch){loadImage(null);clearRoute();clearRouteNodeMarkers();document.getElementById('statusText').textContent=error.message;}return false;}}
+  if(epoch!==floorLoadEpoch){if(objectUrl)URL.revokeObjectURL(objectUrl);return false;}
+  if(staticObjectUrl)URL.revokeObjectURL(staticObjectUrl);
+  staticObjectUrl=objectUrl;loadImage(url);
+  nodes = allNodes.filter(n => String(n.floor_id) === String(floorId));
+  renderNodes();return true;
 }
 
 function loadImage(url) {
@@ -487,7 +497,7 @@ async function goNextFloorStep() {
   floorMini.value = currentFloorId;
   clearRoute();
   clearRouteNodeMarkers();
-  await loadFloorAnimated();
+  if(!await loadFloorAnimated())return;
   await drawFloorStepRoute(step);
   showFloorOverlay(currentFloorId);
   currentFloorStepIndex++;

@@ -1,3 +1,4 @@
+import {campusContextUrl,staticRelease,releaseJson} from './runtime-mode.js';
 /** Local, reviewed campus map. External background tiles are opt-in only. */
 export function initMap(containerId) {
   const map=L.map(containerId,{zoomControl:false,zoomSnap:.25,zoomDelta:.75}).setView([37.5585,126.9980],18);
@@ -22,14 +23,14 @@ export function initMap(containerId) {
   L.control.zoom({position:'bottomleft'}).addTo(map);
   L.control.scale({imperial:false,position:'bottomleft'}).addTo(map);
   const status=L.control({position:'bottomright'});
-  status.onAdd=()=>{const el=L.DomUtil.create('div','campus-map-data-status');el.setAttribute('role','status');el.textContent='교내 검토 지도 불러오는 중';return el;};status.addTo(map);
+  status.onAdd=()=>{const el=L.DomUtil.create('div','campus-map-data-status');el.setAttribute('role','status');el.textContent=staticRelease?'정적 지도 · 실시간 상태 미연동':'교내 검토 지도 불러오는 중';return el;};status.addTo(map);
   map.attributionControl.addAttribution('교내 검토 데이터 · 일부 경로 미등록 가능 · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL)');
   return map;
 }
 let contextRequest=null;
 async function loadReferenceContext(map,layer){
  try{
-  if(!contextRequest)contextRequest=fetch('/api/campus/context',{cache:'default'}).then(r=>{if(!r.ok)throw Error('reference map unavailable');return r.json();}).catch(e=>{contextRequest=null;throw e;});
+  if(!contextRequest)contextRequest=(staticRelease?releaseJson('map-data/context.json'):fetch(campusContextUrl(),{cache:'default'}).then(r=>{if(!r.ok)throw Error('reference map unavailable');return r.json();})).catch(e=>{contextRequest=null;throw e;});
   const data=await contextRequest;
   if(data.schema!=='DGU_LOCAL_REFERENCE_MAP_V1'||data.routingEligible!==false)throw Error('invalid reference contract');
   if(data.boundary)layer.addLayer(L.geoJSON(data.boundary,{pane:'campus-reference',interactive:false,style:{className:'campus-reference-boundary',color:'#7f9890',weight:1.2,fillColor:'#dce8da',fillOpacity:.24,dashArray:'6 6'}}));
@@ -147,7 +148,7 @@ export function renderCampusBase(map,tables,{passivePois=false}={}){
   const show=map.getZoom()>=18;
   if(show!==entry.labelsVisible){entry.labelsVisible=show;if(show)entry.labels.addTo(map);else entry.labels.removeFrom(map);}
   const host=map.getContainer(),status=host.querySelector('.campus-map-data-status');
-  if(status)status.textContent=paths?'등록된 보행 구간 '+paths+'개 · 개방 영역 '+areas+'개 · 회색 점선은 참고용':'승인된 실외 보행 구간 없음 · 개방 영역 '+areas+'개 · 회색 점선은 참고용';
+  if(status)status.textContent=(staticRelease?'정적 지도 · 실시간 미연동 · ':'')+(paths?'등록된 보행 구간 '+paths+'개 · 개방 영역 '+areas+'개 · 회색 점선은 참고용':'승인된 실외 보행 구간 없음 · 개방 영역 '+areas+'개 · 회색 점선은 참고용');
   host.dataset.campusBasePaths=String(paths);host.dataset.campusBaseBuildings=String(buildings);host.dataset.campusBaseZones=String(zones);host.dataset.campusBasePois=String(pois);host.dataset.campusBaseAreas=String(areas);
   return {paths,buildings,zones,pois,areas};
 }
