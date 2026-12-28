@@ -18,6 +18,28 @@ async def main():
   await page.locator('.landing-btns button').first.click();await page.locator('#startToggle [data-type=outdoor]').click();await page.locator('#endToggle [data-type=outdoor]').click();markers=page.locator('.leaflet-overlay-pane path.leaflet-interactive');await markers.first.wait_for(timeout=5000)
   await markers.first.click();await markers.last.click();await page.locator('#runRoute').click();await expect(page.locator('#status')).to_contain_text('경로 탐색 완료',timeout=10000);assert await page.locator('.route-card:not(.disabled)').count()==3
   outdoor_requests=sum('/api/campus/snapshot' in r for r in requests)
+  assert int(await page.locator('#map').get_attribute('data-campus-base-paths'))>=1
+  await expect(page.locator('#map')).to_have_attribute('data-reference-status','REFERENCE_ONLY',timeout=10000)
+  assert int(await page.locator('#map').get_attribute('data-reference-paths'))>=200
+  assert 0<await page.locator('.campus-reference-route').count()<=2
+  assert await page.locator('.campus-base-route').count()>=1
+  assert not remote,remote
+  control=page.get_by_text('외부 OpenStreetMap 배경',exact=True);await expect(control).to_be_visible()
+  await expect(control).to_be_enabled()
+  if os.environ.get('CAMPUS_LOCAL_BASEMAP_SCREENSHOT'):await page.screenshot(path=os.environ['CAMPUS_LOCAL_BASEMAP_SCREENSHOT'])
+  await page.locator('.campus-fit-control').click()
+  await page.wait_for_timeout(300)
+  assert await page.locator('.campus-reference-boundary').count()==1
+  if os.environ.get('CAMPUS_LOCAL_REFERENCE_SCREENSHOT'):await page.screenshot(path=os.environ['CAMPUS_LOCAL_REFERENCE_SCREENSHOT'])
+  # Explicit tile toggle must attempt external context without losing the local map.
+  if os.environ.get('CAMPUS_TEST_OPTIONAL_TILES')=='1':
+   await page.get_by_text('외부 OpenStreetMap 배경',exact=True).click()
+   await page.wait_for_timeout(500)
+   assert any('tile.openstreetmap.org' in u for u in remote)
+   await page.get_by_text('외부 OpenStreetMap 배경',exact=True).click()
+   await page.wait_for_timeout(200)
+   assert await page.locator('.campus-base-route').count()>=1
+   remote.clear()
   snap=await (await page.request.get(ORIGIN+'/api/campus/snapshot')).json();tables=snap['tables'];floor=tables['floors'][0];nodes=[n for n in tables['indoor_nodes'] if n['floor_id']==floor['id']];assert len(nodes)>=2
   await page.goto(ORIGIN+'/html/campus/map_indoor.html',wait_until='domcontentloaded');await page.locator('#btn-start').click();await page.locator('#buildingSel').select_option(floor['building_id']);await page.locator('#floorSel').select_option(floor['id']);await page.locator('#enterMap').click();await expect(page.locator('#statusText')).to_contain_text('실내 지도 탐색 중')
   await page.locator('#startFloor').select_option(floor['id']);await page.locator('#endFloor').select_option(floor['id']);await page.locator('#startNode').select_option(nodes[0]['id']);await page.locator('#endNode').select_option(nodes[1]['id']);await page.locator('#runRoute').click();await expect(page.locator('#floorOverlay')).to_contain_text('층 이동');assert await page.locator('.leaflet-overlay-pane path').count()>=1
@@ -30,9 +52,25 @@ async def main():
    await page.locator('#'+target+'IndoorSel').select_option('in_'+node['id'])
   await page.locator('#runRoute').click();await expect(page.locator('#statusText')).to_contain_text('경로 탐색 완료',timeout=10000)
   await expect(page.locator('#routeDetailCard')).to_be_visible()
+  assert int(await page.locator('#map').get_attribute('data-campus-base-paths'))>=1
+  assert not remote,remote
   await page.goto(ORIGIN+'/html/admin/admin_login.html');await page.locator('#email').fill('synthetic-admin@example.invalid');await page.locator('#password').fill('synthetic-local-only-2026');await page.locator('#login-btn').click();await page.wait_for_url('**/html/admin/local/local_db_validation.html')
   await page.goto(ORIGIN+'/html/admin/local/local_accounts.html');await expect(page.locator('#status')).to_contain_text('2개 계정')
   await page.goto(ORIGIN+'/html/admin/local/local_indoor.html');await expect(page.locator('#status')).to_contain_text('현재 평면도 1')
+  await page.locator('#plan').select_option(index=1)
+  await page.locator('#source-details summary').click()
+  source=page.locator('#source-image');await expect(source).to_be_visible()
+  await page.wait_for_function("document.querySelector('#source-image').naturalWidth>=64")
+  box=await source.bounding_box();assert box and box['width']>0 and box['height']>0
+  async def point(x,y):await source.click(position={'x':box['width']*x,'y':box['height']*y})
+  await page.locator('#crop-roi').click();await point(.10,.10);await point(.90,.90)
+  roi=await page.locator('#analyze-form [name=roi]').input_value();assert len(roi.split(','))==4
+  assert not await page.locator('#analyze-form [name=quad]').input_value()
+  await page.locator('#crop-quad').click()
+  for x,y in [(.10,.10),(.90,.10),(.90,.90),(.10,.90)]:await point(x,y)
+  quad=await page.locator('#analyze-form [name=quad]').input_value();assert len(quad.split(','))==8
+  assert not await page.locator('#analyze-form [name=roi]').input_value()
+  await page.locator('#crop-reset').click();assert not await page.locator('#analyze-form [name=quad]').input_value()
   await page.goto(ORIGIN+'/html/admin/local/local_operations.html');await expect(page.locator('#status')).to_contain_text('장치 1')
   if os.environ.get('CAMPUS_EXPECT_SURVEY')=='1':
    await page.goto(ORIGIN+'/html/admin/local/campus_outdoor_survey.html')
@@ -62,8 +100,9 @@ async def main():
 
    if os.environ.get('CAMPUS_SURVEY_SCREENSHOT'):await page.screenshot(path=os.environ['CAMPUS_SURVEY_SCREENSHOT'])
   assert not errors,errors
+  assert not remote,remote
   screenshot=os.environ.get('CAMPUS_SCREENSHOT');
   if screenshot:await page.screenshot(path=screenshot)
-  print(json.dumps({'browser':'chromium','outdoorProfiles':3,'outdoorSnapshotRequests':outdoor_requests,'indoorRouteUI':True,'integratedRouteUI':True,'localAuthenticationUI':True,'localAccountsUI':True,'indoorAdminUI':True,'operationsUI':True,'pageErrors':errors,'externalRequestsBlocked':len(remote),'hostedDatabaseRequests':sum('supabase' in u.lower() for u in remote)}))
+  print(json.dumps({'browser':'chromium','outdoorProfiles':3,'outdoorSnapshotRequests':outdoor_requests,'indoorRouteUI':True,'integratedRouteUI':True,'localVectorBasemap':True,'optionalTileControl':os.environ.get('CAMPUS_TEST_OPTIONAL_TILES')=='1','localAuthenticationUI':True,'localAccountsUI':True,'indoorAdminUI':True,'sourceCropUI':True,'operationsUI':True,'pageErrors':errors,'externalRequestsBlocked':len(remote),'hostedDatabaseRequests':sum('supabase' in u.lower() for u in remote)}))
   await browser.close()
 asyncio.run(main())

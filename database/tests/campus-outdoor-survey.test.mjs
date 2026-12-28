@@ -11,3 +11,10 @@ test('native DTM estimates retain spacing, reject short segments, DSM, unknown d
  native.source.terrainType='DTM';native.source.verticalDatum='UNKNOWN';assert.equal(buildCampusOutdoorSurvey(e,null,null,native).edges[0].nativeDemGradeRatio,null);
  native.nodes[0].lon=99;assert.throws(()=>buildCampusOutdoorSurvey(e,null,null,native),/node mismatch/);
 });
+
+test('local public context contains display geometry only, no review state, elevation or graph links',async()=>{
+ const {loadCampusMapContext}=await import('../../server/campus-outdoor-survey.mjs');const c=await loadCampusMapContext();
+ assert.equal(c.routingEligible,false);assert.equal(c.schema,'DGU_LOCAL_REFERENCE_MAP_V1');assert.ok(c.paths.length>200&&c.footprints.length>20);
+ assert.deepEqual(Object.keys(c.paths[0]).sort(),['coordinates','kind']);assert.deepEqual(Object.keys(c.footprints[0]).sort(),['geometry','name']);
+ assert.equal(c.observations,undefined);assert.equal(c.nodes,undefined);assert.equal(c.nativeDemSource,undefined);assert.equal(c.accessApproaches,undefined);
+});

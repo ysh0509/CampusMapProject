@@ -11,7 +11,7 @@
  */
 
 import { loadCampusSnapshot, subscribeCampusSnapshot } from './local-data.js';
-import { initMap } from '../campus/map_core.js';
+import { initMap, renderCampusBase } from '../campus/map_core.js';
 import { loadGraph, makeRoutingWorkerGraph } from '../campus/graph_manager.js';
 import {buildIndexedRoutingWorkerGraph,indexedTransferList} from './indexed-routing.js';
 import { drawPath, clearPath } from '../campus/renderer.js';
@@ -88,7 +88,7 @@ async function init() {
         building_id: node.building_id,
         floor_id: node.floor_id
       }));
-    state.buildings = buildingRes.data || [];state.outdoorPois=snapshot.tables.outdoor_pois||[];state.constructionZones=snapshot.tables.construction_zones||[];renderLandmarks();
+    state.buildings = buildingRes.data || [];state.outdoorPois=snapshot.tables.outdoor_pois||[];state.constructionZones=snapshot.tables.construction_zones||[];renderCampusBase(map,snapshot.tables);renderLandmarks();
     initializeRouteWorker(graph);
     
     // 초기 혼잡도 데이터 로드
@@ -381,8 +381,6 @@ function label(type) {
 
 function renderLandmarks(){
   if(state.landmarkLayer)state.landmarkLayer.clearLayers();else state.landmarkLayer=L.layerGroup().addTo(map);
-  for(const building of state.buildings||[]){if(!building.footprint)continue;const layer=L.geoJSON(building.footprint,{style:{color:'#8aa0a4',weight:1,fillColor:'#dbe7e6',fillOpacity:.22,interactive:false}});state.landmarkLayer.addLayer(layer);}
-  for(const zone of state.constructionZones||[]){if(!zone.geometry)continue;const layer=L.geoJSON(zone.geometry,{style:{color:'#b91c1c',weight:2,fillColor:'#ef4444',fillOpacity:.18}});const title=document.createElement('span');title.textContent=zone.name+' · 통행 제한';layer.bindTooltip(title);state.landmarkLayer.addLayer(layer);}
   for(const poi of state.outdoorPois||[]){const linked=poi.routing_node_id?'out_'+poi.routing_node_id:null;const color=poi.poi_kind==='CAFE'?'#7c53a2':poi.poi_kind==='BUILDING_ENTRY'?'#247a84':'#4e7b53';const marker=L.circleMarker([poi.lat,poi.lng],{radius:6,color:'white',weight:1.6,fillColor:color,fillOpacity:.95});const title=document.createElement('span');title.textContent=poi.label+(linked?'':' (경로 미연결)');marker.bindTooltip(title);marker.on('click',()=>{if(!linked||!state.graph?.nodeMap.has(linked)){setStatus(poi.label+' · 경로 연결 미확인');return;}if(state.start.type==='outdoor'&&!state.start.id){state.start.id=linked;setStatus(poi.label+' 출발지 선택 완료');}else if(state.end.type==='outdoor'&&!state.end.id){state.end.id=linked;setStatus(poi.label+' 도착지 선택 완료');}else setStatus(poi.label+' · 출발/도착 선택 후 누르세요');renderOutdoor(state.outdoorPathSet);});state.landmarkLayer.addLayer(marker);}
 }
 function renderOutdoor(pathSet = null) {
@@ -496,7 +494,7 @@ function resetAll() {
 function subscribeRealtime() {
   subscribeCampusSnapshot(async snapshot => {
     state.graph = await loadGraph(snapshot);
-    state.buildings = snapshot.tables.buildings;state.outdoorPois=snapshot.tables.outdoor_pois||[];state.constructionZones=snapshot.tables.construction_zones||[];renderLandmarks();
+    state.buildings = snapshot.tables.buildings;state.outdoorPois=snapshot.tables.outdoor_pois||[];state.constructionZones=snapshot.tables.construction_zones||[];renderCampusBase(map,snapshot.tables);renderLandmarks();
     state.indoorNodes = snapshot.tables.indoor_nodes;
     state.nodeStatus = new Map(snapshot.tables.node_status.map(s=>[`${s.node_scope}_${s.node_id}`,s.last_congestion_level]));
     initializeRouteWorker(state.graph);

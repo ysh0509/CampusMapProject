@@ -61,3 +61,20 @@ export async function loadCampusOutdoorSurvey(){
  const promise=Promise.all([readFile(sourceUrl,'utf8'),optional(topoUrl),optional(footprintsUrl),optional(observationsUrl),optional(nativeDemUrl)]).then(([raw,topo,buildings,observations,native])=>({...buildCampusOutdoorSurvey(JSON.parse(raw),topo?JSON.parse(topo):null,buildings?JSON.parse(buildings):null,native?JSON.parse(native):null),observations:observations?JSON.parse(observations).issues:[]}));
  cachedSurvey={key,promise};try{return await promise;}catch(e){if(cachedSurvey?.promise===promise)cachedSurvey=null;throw e;}
 }
+
+// Display-only public OSM background. Deliberately omit private observations,
+// candidate review state, elevation, user geometry, database IDs and bindings.
+export function projectCampusMapContext(survey){
+ const boundary=survey.campusBoundary?.geometry;
+ if(!boundary||!['Polygon','MultiPolygon'].includes(boundary.type))throw Error('Public OSM boundary geometry missing');
+ return {schema:'DGU_LOCAL_REFERENCE_MAP_V1',source:'OPENSTREETMAP_PUBLIC_REFERENCE',routingEligible:false,asOf:survey.asOf,attribution:'© OpenStreetMap contributors (ODbL)',
+  boundary,footprints:(survey.buildingFootprints||[]).map(f=>({geometry:f.geometry,name:typeof f.name==='string'?f.name.slice(0,160):null})),
+  paths:(survey.edges||[]).map(e=>({coordinates:e.coordinates,kind:e.kind==='STAIRS'?'STAIRS':'WALK'}))};
+}
+let contextCache=null;
+export async function loadCampusMapContext(){
+ const paths=[sourceUrl,footprintsUrl];const stamp=(await Promise.all(paths.map(p=>stat(p)))).map(s=>s.size+':'+s.mtimeMs).join('|');
+ if(contextCache?.stamp===stamp)return contextCache.promise;
+ const promise=Promise.all(paths.map(p=>readFile(p,'utf8'))).then(([raw,foot])=>projectCampusMapContext(buildCampusOutdoorSurvey(JSON.parse(raw),null,JSON.parse(foot),null)));
+ contextCache={stamp,promise};try{return await promise;}catch(e){if(contextCache?.promise===promise)contextCache=null;throw e;}
+}

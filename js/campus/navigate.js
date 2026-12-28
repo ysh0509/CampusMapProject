@@ -12,7 +12,7 @@
 
 
 import { loadCampusSnapshot, subscribeCampusSnapshot, floorDisplayLabel, compareFloorLabels } from './local-data.js';
-import { initMap } from './map_core.js';
+import { initMap, renderCampusBase } from './map_core.js';
 import { loadGraph, makeRoutingWorkerGraph } from './graph_manager.js';
 import {buildIndexedRoutingWorkerGraph,indexedTransferList} from './indexed-routing.js';
 import { drawPath, clearPath } from './renderer.js';
@@ -54,7 +54,7 @@ async function init() {
     console.log("🚀 Advanced Navigation Engine Initializing...");
     
     state.map = initMap('map');
-    // initMap already adds the exterior tile layer; avoid duplicate requests.
+    // The reviewed local base is rendered from the same snapshot as routing.
 
     applyTheme(state.theme);
 
@@ -75,8 +75,9 @@ async function loadAllData() {
     state.indoorNodes = snapshot.tables.indoor_nodes;
     state.buildings = snapshot.tables.buildings;
     state.floors = snapshot.tables.floors;
+    renderCampusBase(state.map,snapshot.tables,{passivePois:true});
     initializeWorker();
-    subscribeCampusSnapshot(async next=>{state.graph=await loadGraph(next);state.indoorNodes=next.tables.indoor_nodes;state.buildings=next.tables.buildings;state.floors=next.tables.floors;initializeWorker();if(state.start.id&&state.end.id)await runIntegratedRoute();});
+    subscribeCampusSnapshot(async next=>{state.graph=await loadGraph(next);state.indoorNodes=next.tables.indoor_nodes;state.buildings=next.tables.buildings;state.floors=next.tables.floors;renderCampusBase(state.map,next.tables,{passivePois:true});initializeWorker();if(state.start.id&&state.end.id)await runIntegratedRoute();});
 
     // 초기 데이터 채우기
     populateInitialUI();

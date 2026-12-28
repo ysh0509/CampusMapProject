@@ -3,7 +3,7 @@ import { readFile, stat, realpath } from 'node:fs/promises';
 import { makeSnapshotReader, safeMediaKey } from './campus-public-data.mjs';
 import { makeLocalAdminAuth } from './local-admin-auth.mjs';
 import {stageCampusSurvey,listCampusSurveyCandidates,reviewCampusSurveyCandidate,reviewCampusSurveyLandmark,proposeCampusSurveyCorrection,stageKnownAccessApproach} from './campus-survey-stage.mjs';
-import {loadCampusOutdoorSurvey} from './campus-outdoor-survey.mjs';
+import {loadCampusOutdoorSurvey,loadCampusMapContext} from './campus-outdoor-survey.mjs';
 import {listSharedStructures,sharedStructureCommand} from './shared-structure-review.mjs';
 import {constructionZoneCommand,listConstructionZones} from './construction-zone-review.mjs';
 import {walkableAreaCommand} from './walkable-area-review.mjs';
@@ -1452,6 +1452,11 @@ async function handleCampusApi(request, response, pathname) {
       applySecurityHeaders(response);response.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Connection':'keep-alive'});response.write(': ready\n\n');
       snapshotListeners.add(response);const heartbeat=setInterval(()=>{if(!response.destroyed)response.write(': keepalive\n\n');},15000);heartbeat.unref();
       response.on('close',()=>{clearInterval(heartbeat);snapshotListeners.delete(response);});return;
+    }
+    if(request.method==='GET' && pathname==='/api/campus/context'){
+      const context=await loadCampusMapContext();
+      applySecurityHeaders(response);response.setHeader('Cache-Control','public, max-age=300');
+      response.writeHead(200,{'Content-Type':'application/json; charset=utf-8'});response.end(JSON.stringify(context));return;
     }
     if (request.method === 'GET' && pathname === '/api/campus/snapshot') {
       const entry = await publicSnapshot.read();

@@ -1,5 +1,7 @@
+import {initSourceCrop} from './source-crop-controller.js';
 const $=id=>document.getElementById(id),status=$('status'),view=$('plan-image'),planSel=$('plan'),canvas=$('points');let state=null, clicks=[],currentRedraw=null;
 let shared=null;
+const sourceCrop=initSourceCrop({image:$('source-image'),overlay:$('source-crop-overlay'),details:$('source-details'),form:$('analyze-form'),status:$('source-crop-status'),roiButton:$('crop-roi'),quadButton:$('crop-quad'),resetButton:$('crop-reset')});
 async function sharedCall(body){const r=await fetch('/api/local/shared-structures',body?{method:'POST',headers:{'Content-Type':'application/json','X-Local-Validation':'true'},body:JSON.stringify(body)}:{});const j=await r.json();if(!r.ok)throw Error(j.error||'공유 구조 작업 실패');return j;}
 function renderShared(){const obs=$('structure-observations');obs.replaceChildren();for(const row of shared?.access||[]){const p=txt('p',row.level_label+' · '+row.verification_state+' · '+(row.position?'좌표 있음':'정확 위치 미확인'));obs.append(p);}
  for(const row of shared?.connectionObservations||[])obs.append(txt('p',row.stated_level_label+' 연결통로 · 공식 층별 안내 확인 · 실제 연결점/높이 미검증'));
@@ -12,7 +14,7 @@ for(const [fid,action] of [['structure-member-form','review_structure_member'],[
 async function call(body){const r=await fetch('/api/local/indoor',body?{method:'POST',headers:{'Content-Type':'application/json','X-Local-Validation':'true'},body:JSON.stringify(body)}:{});const j=await r.json();if(r.status===401){location.href='/html/admin/admin_login.html';throw Error('관리자 로그인 필요');}if(!r.ok)throw Error(j.error||'작업 실패');return j;}
 function options(el,rows,format){const current=el.value;el.replaceChildren(new Option('선택하세요',''),...rows.map(r=>new Option(format(r),r.id)));if(rows.some(r=>r.id===current))el.value=current;}
 function renderPlan(){
- const p=state?.plans.find(p=>p.id===planSel.value);clicks=[];const source=$('source-image');
+ const p=state?.plans.find(p=>p.id===planSel.value);clicks=[];const source=$('source-image');sourceCrop.setSource(p?.id??null);
  if(p){source.src=`/api/local/indoor/source-image/${p.id}`;source.hidden=false;}
  else{source.removeAttribute('src');source.hidden=true;}
  const versions=state?.reconstructions.filter(r=>r.source_plan_id===planSel.value)||[];options($('redraw'),versions,r=>`v${r.version} · ${r.status}`);if(!$('redraw').value&&versions.length)$('redraw').value=(versions.find(r=>r.is_active)||versions[0]).id;
