@@ -70,7 +70,7 @@ export function buildRoutingGraph(tables, {indoorOnly=false,snapshotRevision=nul
       congestion:e.congestion??null,restriction_penalty:e.restriction_penalty??0,
       direction,path_points:type==='transfer'?null:(e.path_points??null),
       elevation_diff:e.elevation_diff??((typeof fromNode.elevation==='number'&&typeof toNode.elevation==='number')?toNode.elevation-fromNode.elevation:null),slope_ratio:e.slope_ratio??null,
-      accessible:e.accessible,accessibility_status:e.accessibility_status??null,grade_quality:e.grade_quality??null
+      accessible:e.accessible,accessibility_status:e.accessibility_status??null,grade_quality:e.grade_quality??null,shared_structure_link_id:e.shared_structure_link_id??null,connector_class:e.connector_class??null
     };
     addArc(edge);
     if(bidirectional||direction==='bidirectional')addArc({...edge,arcId:edgeId+':R',from:to,to:from,elevation_diff:edge.elevation_diff==null?null:-edge.elevation_diff,slope_ratio:edge.slope_ratio==null?null:-Number(edge.slope_ratio),path_points:edge.path_points?edge.path_points.slice().reverse():null});

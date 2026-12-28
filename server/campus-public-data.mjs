@@ -25,15 +25,16 @@ with plans as (
   select e.id, e.from_node_id, e.to_node_id, e.scope::text, e.kind::text,
          e.direction::text,e.distance_m,e.coordinate_space::text,e.slope_ratio,e.accessible,e.accessibility_status,case when e.grade_quality='UNKNOWN' and a.elevation_m is not null and b.elevation_m is not null and a.elevation_quality in('MEASURED','OSM_TAG_REVIEWED') and b.elevation_quality in('MEASURED','OSM_TAG_REVIEWED') then 'REVIEWED_NODE_DELTA' else e.grade_quality end grade_quality,
          a.scope as from_scope,b.scope as to_scope,
-         b.elevation_m-a.elevation_m as elevation_diff,
+         case when sl.id is not null then case when sl.from_floor_id=a.floor_id then sl.physical_elevation_difference_m else -sl.physical_elevation_difference_m end else b.elevation_m-a.elevation_m end as elevation_diff,e.shared_structure_link_id,sl.connector_class,
          case when e.scope = 'OUTDOOR' then st_asgeojson(e.path_geometry)::jsonb->'coordinates'
               when e.scope = 'INDOOR' and e.coordinate_space = 'FLOOR_IMAGE' and a.floor_id = b.floor_id
                    then st_asgeojson(e.path_geometry)::jsonb->'coordinates' end as coordinates,
          a.pixel_width, a.pixel_height, coalesce(cg.value,0) as congestion, coalesce(rs.value,0) as restriction_penalty
   from campus_flow.routing_edges e join nodes a on a.id = e.from_node_id join nodes b on b.id = e.to_node_id
+  left join campus_geo.structure_floor_links sl on sl.id=e.shared_structure_link_id
   left join campus_ops.current_route_reviews cg on cg.edge_id=e.id and cg.review_kind='CONGESTION'
   left join campus_ops.current_route_reviews rs on rs.edge_id=e.id and rs.review_kind='RESTRICTION'
-  where e.campus_id=$1 and not(e.scope='OUTDOOR' and exists(select 1 from campus_ops.current_construction_zones z where z.campus_id=e.campus_id and st_intersects(z.geometry,e.path_geometry))) and coalesce(rs.restriction,'OPEN')<>'CLOSED' and e.is_active and e.walkable and e.approved_at is not null and e.approved_by is not null
+  where e.campus_id=$1 and (e.shared_structure_link_id is null or campus_geo.valid_shared_structure_connector(e.shared_structure_link_id,a.floor_id,b.floor_id,e.kind::campus_flow.edge_kind)) and not(e.scope='OUTDOOR' and exists(select 1 from campus_ops.current_construction_zones z where z.campus_id=e.campus_id and st_intersects(z.geometry,e.path_geometry))) and coalesce(rs.restriction,'OPEN')<>'CLOSED' and e.is_active and e.walkable and e.approved_at is not null and e.approved_by is not null
     and ((e.scope = 'OUTDOOR' and a.scope = 'OUTDOOR' and b.scope = 'OUTDOOR')
       or (e.scope = 'INDOOR' and a.scope = 'INDOOR' and b.scope = 'INDOOR')
       or (e.scope = 'TRANSFER' and a.scope <> b.scope))
@@ -65,7 +66,7 @@ export function projectSnapshot(raw) {
     else tables.indoor_nodes.push({...common,x:n.x,y:n.y,building_id:n.building_id,floor_id:n.floor_id});
   }
   for (const e of raw.edges) {
-    const common={id:e.id,from_node:e.from_node_id,to_node:e.to_node_id,distance:e.distance_m,type:kind(e.kind),direction:e.direction==='BIDIRECTIONAL'?'bidirectional':'forward',elevation_diff:e.elevation_diff,slope_ratio:e.slope_ratio??null,grade_quality:e.grade_quality??null,accessible:e.accessible,accessibility_status:e.accessibility_status,congestion:e.congestion??0,restriction_penalty:e.restriction_penalty??0};
+    const common={id:e.id,from_node:e.from_node_id,to_node:e.to_node_id,distance:e.distance_m,type:kind(e.kind),direction:e.direction==='BIDIRECTIONAL'?'bidirectional':'forward',elevation_diff:e.elevation_diff,slope_ratio:e.slope_ratio??null,grade_quality:e.grade_quality??null,accessible:e.accessible,accessibility_status:e.accessibility_status,shared_structure_link_id:e.shared_structure_link_id??null,connector_class:e.connector_class??null,congestion:e.congestion??0,restriction_penalty:e.restriction_penalty??0};
     if(e.scope==='OUTDOOR') tables.outdoor_edges.push({...common,path_points:e.coordinates?.map(([lng,lat])=>[lat,lng])??null});
     else if(e.scope==='INDOOR') tables.indoor_edges.push({...common,path_points:e.coordinates?.map(([x,y])=>[x*1000/e.pixel_width,1000-y*1000/e.pixel_height])??null,is_bidirectional:common.direction==='bidirectional'});
     else tables.transfer_edges.push({...common,outdoor_node_id:e.from_scope==='OUTDOOR'?e.from_node_id:e.to_node_id,indoor_node_id:e.from_scope==='INDOOR'?e.from_node_id:e.to_node_id,cost:e.distance_m,direction:common.direction==='bidirectional'?'bidirectional':e.from_scope==='INDOOR'?'indoor_to_outdoor':'outdoor_to_indoor'});

@@ -556,7 +556,8 @@ async function drawFloorStepRoute(step) {
 function showFloorOverlay(floorId) {
   const floor = floors.find(f => String(f.id) === String(floorId));
   const text=floorDisplayLabel(floor);
-  floorOverlay.textContent = `${text} · 층 이동`;
+  const building=buildings.find(b=>String(b.id)===String(floor?.building_id));
+  floorOverlay.textContent = `${building?.name||''} ${text} · 층 이동`.trim();
   floorOverlay.classList.remove('hidden');
   setTimeout(() => floorOverlay.classList.add('hidden'), 1500);
 }

@@ -17,7 +17,7 @@
     "confirmedDescriptions": [
       "필동로 방향 골목을 통한 남산학사 및 행정팀 접근",
       "캠퍼스 내부 중앙도서관/본관 옆 계단 및 신공학관 내부 엘리베이터로 1층 하행",
-      "공식 층별 안내에 1층·3층 등의 신공학관 연결통로 명시됨; 층 번호는 시설별 local floor label"
+      "공식 층별안내의 1F 및 3F 목록에 신공학관 연결통로가 각각 명시됨; 3M 별도 층 표기도 존재하며 층 번호는 시설별 local floor label"
     ],
     "userCorrection": "3층 출입구만 지도에 있으며 1층 출입구 누락.",
     "osmBuildingObjects": [
@@ -55,11 +55,34 @@
       "url": "https://map.naver.com/p/search/동국대학교%20남산학사/place/21052289?p=FBNFbA-vpWfx1ykcrTMYRA,108.57,10,80,Float",
       "observation": "Lower building-facing public approach and paved forecourt visible; Dongguk University branding, pedestrian activity, neighboring steps and inclined approach visible. Door sign/floor label obstructed by foliage/vehicles; official dorm guide supports a lower 1F candidate.",
       "coordinatesFromProtectedImagery": null,
-      "status": "APPROACH_VISUALLY_OBSERVED_DOOR_AND_FLOOR_LABEL_UNVERIFIED"
+      "status": "APPROACH_VISUALLY_OBSERVED_DOOR_AND_FLOOR_LABEL_UNVERIFIED",
+      "supplementaryObservations": [
+        {
+          "captureDate": "2026-09",
+          "panoId": "tQ-mSXJl0CeDau_YIfkVOA",
+          "observation": "Alternative lower frontage viewpoint shows same recessed front structure; door and floor identification remain obstructed."
+        },
+        {
+          "captureDate": "2025-03",
+          "panoId": "LVo_VxVuGM9ftL1FER67Xw",
+          "observation": "Same lower frontage visible; door and floor identification remain obstructed."
+        },
+        {
+          "captureDate": "2022-01",
+          "panoId": "dLktYmm_JgWSphua8DjFcQ",
+          "observation": "Same lower frontage visible; door and floor identification remain obstructed."
+        },
+        {
+          "captureDate": "2012-06",
+          "panoId": "wWMTc9JKDcgjxiTluh1Uyg",
+          "url": "https://map.naver.com/p/search/동국대학교%20남산학사/place/21052289?p=wWMTc9JKDcgjxiTluh1Uyg,96.99,9.85,45,Float",
+          "observation": "Campus branding and two recessed openings visible; right sign still too blurry to identify accurately; parked vehicle obscures lower door region. Historical imagery does not establish current access."
+        }
+      ]
     },
     "kakaoRoadview": "Place found, opening roadview twice with reload caused temporary-unavailable message. No imagery retrieved.",
     "requiredFieldVerification": [
-      "1F door exact location and sign photo",
+      "1F door exact location, public-facing door/floor sign photograph and continuous pedestrian connection to Pildong-ro 1-gil",
       "1F and 3F exterior-to-interior physical level relationship and cross-facility walking connection",
       "whether actual path is authorized to public/registered residents; avoid exposing private dorm access"
     ]
@@ -72,7 +95,18 @@
     "osmNameMatchCount": 0,
     "geometry": null,
     "routeStatus": "MISSING_SOURCE_ROUTE_AND_LOCATION",
-    "requiredFieldVerification": "현장 사진 또는 공개 허용된 정확한 좌표와 연결 보행로/출입구 자료."
+    "requiredFieldVerification": "조소실습장 출입구 표지판과 대운동장 또는 캠퍼스 도로 분기점에서 실제 출입구까지 연속 경로 사진, 또는 공개 허용된 GPS 좌표/웨이포인트 및 이동 가능 여부.",
+    "naverPlaceReference": "https://pcmap.place.naver.com/school/1417784300/home",
+    "roadview": {
+      "provider": "NAVER Map public browser",
+      "observedAt": "2026-12-28",
+      "captureDate": "2023-10",
+      "panoId": "axmwUrOgDENO0GrO8hcTFQ",
+      "url": "https://map.naver.com/p/search/동국대학교%20조소실습장?p=axmwUrOgDENO0GrO8hcTFQ,-102.21,2.11,80,Float",
+      "observation": "Adjacent wooded area shows a long paved staircase with wooden railings and pedestrians. The panorama does not show or identify a workshop entrance; the route may be outside the campus boundary.",
+      "coordinatesFromProtectedImagery": null,
+      "status": "ADJACENT_STAIRS_OBSERVED_NO_CONFIRMED_WORKSHOP_CONNECTION"
+    }
   },
   "lotusConstruction": {
     "name": "로터스관",

@@ -4,6 +4,7 @@ import { makeSnapshotReader, safeMediaKey } from './campus-public-data.mjs';
 import { makeLocalAdminAuth } from './local-admin-auth.mjs';
 import {stageCampusSurvey,listCampusSurveyCandidates,reviewCampusSurveyCandidate,reviewCampusSurveyLandmark} from './campus-survey-stage.mjs';
 import {loadCampusOutdoorSurvey} from './campus-outdoor-survey.mjs';
+import {listSharedStructures,sharedStructureCommand} from './shared-structure-review.mjs';
 import {constructionZoneCommand,listConstructionZones} from './construction-zone-review.mjs';
 import {walkableAreaCommand} from './walkable-area-review.mjs';
 import {reviewFacility} from './floorplan-facilities.mjs';
@@ -1241,6 +1242,9 @@ async function handleApi(request, response, pathname) {
     }catch(error){sendJson(response,error.statusCode||(error.code==='23505'?409:500),{error:error.statusCode?error.message:'로컬 실내 작업 실패'});return true;}
   }
 
+  if(pathname==='/api/local/shared-structures'){
+    try{if(request.method==='GET'){sendJson(response,200,await listSharedStructures(pool));return true;}if(request.method==='POST'){requireLocalConfirmation(request);sendJson(response,200,await sharedStructureCommand(pool,request.localReviewerId??localReviewerId,await readJsonBody(request),Boolean(request.localReviewerId)));return true;}}catch(e){sendJson(response,e.statusCode||500,{error:e.statusCode?e.message:'공유 구조 검토 실패'});return true;}
+  }
   if(pathname==='/api/local/construction-zones'){
     try{if(request.method==='GET'){sendJson(response,200,await listConstructionZones(pool));return true;}if(request.method==='POST'){requireLocalConfirmation(request);sendJson(response,200,await constructionZoneCommand(pool,request.localReviewerId??localReviewerId,await readJsonBody(request),Boolean(request.localReviewerId)));return true;}}catch(e){sendJson(response,e.statusCode||500,{error:e.statusCode?e.message:'공사 구역 검토 실패'});return true;}
   }
