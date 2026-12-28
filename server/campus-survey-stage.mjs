@@ -52,7 +52,7 @@ export async function stageCampusSurvey(pool,actor,authenticated=false){
 }
 export async function listCampusSurveyCandidates(pool){
  const r=(await pool.query('select * from campus_geo.campus_survey_imports where campus_id=$1 order by created_at desc limit 1',[CAMPUS])).rows[0];if(!r)return {import:null,candidates:[],pois:[],footprints:[],buildings:[]};
- const [c,p,f,b]=await Promise.all([pool.query(`select id,entity_kind::text,status::text,original_payload-array['sourcePathManifest','pathRefs','fullPayloadHash','evidenceEncoding'] as original_payload,promoted_node_id,promoted_edge_id from campus_flow.candidates where processing_job_id=$1 order by entity_kind,id`,[r.job_id]),pool.query(`select p.source_id,p.poi_kind,p.name,st_asgeojson(p.position)::jsonb->'coordinates' as coordinate,p.shared_node_candidate_id,p.source_ref,v.label as reviewed_label,v.poi_kind as reviewed_kind,v.routing_node_id,v.building_id from campus_geo.campus_survey_pois p left join campus_geo.current_survey_poi_reviews v using(import_id,source_id) where p.import_id=$1 order by p.poi_kind,p.source_id`,[r.id]),pool.query(`select f.source_way_id,f.name,f.suggested_building_id,f.source_ref,rv.building_id as reviewed_building_id from campus_geo.campus_survey_footprints f left join campus_geo.current_survey_footprint_reviews rv using(import_id,source_way_id) where f.import_id=$1 order by f.source_way_id`,[r.id]),pool.query('select id,code,name from campus_flow.buildings where campus_id=$1 order by name',[CAMPUS])]);return {import:r,candidates:c.rows,pois:p.rows,footprints:f.rows,buildings:b.rows};
+ const [c,p,f,b]=await Promise.all([pool.query(`select id,entity_kind::text,status::text,original_payload-array['sourcePathManifest','pathRefs','fullPayloadHash','evidenceEncoding'] as original_payload,promoted_node_id,promoted_edge_id from campus_flow.candidates where processing_job_id=$1 or processing_job_id in(select job_id from campus_geo.campus_survey_supplementary_jobs where import_id=$2) order by entity_kind,id`,[r.job_id,r.id]),pool.query(`select p.source_id,p.poi_kind,p.name,st_asgeojson(p.position)::jsonb->'coordinates' as coordinate,p.shared_node_candidate_id,p.source_ref,v.label as reviewed_label,v.poi_kind as reviewed_kind,v.routing_node_id,v.building_id from campus_geo.campus_survey_pois p left join campus_geo.current_survey_poi_reviews v using(import_id,source_id) where p.import_id=$1 order by p.poi_kind,p.source_id`,[r.id]),pool.query(`select f.source_way_id,f.name,f.suggested_building_id,f.source_ref,rv.building_id as reviewed_building_id from campus_geo.campus_survey_footprints f left join campus_geo.current_survey_footprint_reviews rv using(import_id,source_way_id) where f.import_id=$1 order by f.source_way_id`,[r.id]),pool.query('select id,code,name from campus_flow.buildings where campus_id=$1 order by name',[CAMPUS])]);return {import:r,candidates:c.rows,pois:p.rows,footprints:f.rows,buildings:b.rows};
 }
 export {NODE_GENERATOR,EDGE_GENERATOR};
 
@@ -64,7 +64,7 @@ export async function reviewCampusSurveyCandidate(pool,actor,body,authenticated=
  if(decision==='APPROVED'&&body.confirmObserved!==true)throw err('실제 통행 및 위치 검토 확인 필요');
  const reason=String(body.reason||'').trim().slice(0,500);if(!reason)throw err('검토 근거를 입력하십시오.');
  return tx(pool,actor,authenticated,async c=>{
-  const v=(await c.query(`select x.*,i.service_area_id,i.evidence_sha256 from campus_flow.candidates x join campus_geo.campus_survey_imports i on i.job_id=x.processing_job_id where x.id=$1 and x.campus_id=$2 and x.generator_version_id=any($3::uuid[]) for update of x`,[id,CAMPUS,[NODE_GENERATOR,EDGE_GENERATOR]])).rows[0];if(!v||v.status!=='CANDIDATE')throw err('검토 대기 중인 캠퍼스 조사 후보가 아닙니다.',409);
+  const v=(await c.query(`select x.*,coalesce((x.original_payload->>'serviceAreaId')::uuid,i.service_area_id) service_area_id,i.service_area_id base_service_area_id,i.evidence_sha256,i.id import_id,i.job_id primary_job_id from campus_flow.candidates x left join campus_geo.campus_survey_supplementary_jobs sj on sj.job_id=x.processing_job_id join campus_geo.campus_survey_imports i on i.job_id=x.processing_job_id or i.id=sj.import_id where x.id=$1 and x.campus_id=$2 and x.generator_version_id=any($3::uuid[]) for update of x`,[id,CAMPUS,[NODE_GENERATOR,EDGE_GENERATOR]])).rows[0];if(!v||v.status!=='CANDIDATE')throw err('검토 대기 중인 캠퍼스 조사 후보가 아닙니다.',409);
   const p=v.original_payload;
   if(decision==='REJECTED'){await c.query('select campus_flow.record_candidate_decision($1,$2::campus_flow.candidate_status,$3,null,null,$4)',[id,decision,actor,reason]);await audit(c,actor,'LOCAL_CAMPUS_SURVEY_REJECT',id,{reason});return {id,decision};}
   const accessibility=body.accessibilityStatus||'UNKNOWN';if(!ACCESS.has(accessibility))throw err('접근성 검토 상태 오류');
@@ -90,7 +90,7 @@ export async function reviewCampusSurveyCandidate(pool,actor,body,authenticated=
    else if(gradeStatus==='OSM_TAG_REVIEWED'){if(p.slopeRatio==null)throw err('OSM에 수치 경사가 없습니다.',409);slope=finite(p.slopeRatio,-2,2,'원천 경사');}
    else if(gradeStatus==='MEASURED')slope=finite(body.slopeRatio,-2,2,'실측 경사');
    else if(gradeStatus!=='UNKNOWN')throw err('경사 검토 상태 오류');
-   const nodes=(await c.query(`select x.id,x.promoted_node_id,n.position,n.service_area_id from campus_flow.candidates x join campus_flow.routing_nodes n on n.id=x.promoted_node_id and n.is_active and n.approved_at is not null and n.approved_by is not null where x.id=any($1::uuid[]) and x.status='APPROVED' and x.processing_job_id=$2 and n.campus_id=$3 and n.service_area_id=$4 for share of n`,[[uuid(p.fromCandidateId),uuid(p.toCandidateId)],v.processing_job_id,CAMPUS,v.service_area_id])).rows;
+   const nodes=(await c.query(`select x.id,x.promoted_node_id,n.position,n.service_area_id from campus_flow.candidates x join campus_flow.routing_nodes n on n.id=x.promoted_node_id and n.is_active and n.approved_at is not null and n.approved_by is not null where x.id=any($1::uuid[]) and x.status='APPROVED' and (x.processing_job_id=$2 or exists(select 1 from campus_geo.campus_survey_supplementary_jobs sj where sj.job_id=x.processing_job_id and sj.import_id=$5)) and n.campus_id=$3 and n.service_area_id=any($4::uuid[]) for share of n`,[[uuid(p.fromCandidateId),uuid(p.toCandidateId)],v.primary_job_id,CAMPUS,p.method==='OSM_ACCESS_APPROACH'?[v.base_service_area_id,v.service_area_id]:[v.service_area_id],v.import_id])).rows;
    if(nodes.length!==2)throw err('양쪽 원본 노드를 먼저 승인하십시오.',409);
    const m=new Map(nodes.map(n=>[n.id,n]));let a=m.get(p.fromCandidateId),b=m.get(p.toCandidateId),coords=p.coordinates;
    if(!a||!b||a.promoted_node_id===b.promoted_node_id)throw err('원본 노드 결속 오류',409);
@@ -134,5 +134,68 @@ export async function reviewCampusSurveyLandmark(pool,actor,body,authenticated=f
    result=(await c.query(`insert into campus_geo.campus_survey_poi_reviews(import_id,source_id,decision,label,poi_kind,building_id,routing_node_id,reviewer_id,reason) values($1,$2,$3,$4,$5,$6,$7,$8,$9) returning *`,[imp,source,decision,label,kind,building,node,actor,reason])).rows[0];
   }
   await audit(c,actor,'LOCAL_CAMPUS_SURVEY_LANDMARK_REVIEW',imp,{type,source,decision,reviewId:result.id});return result;
+ });
+}
+
+async function importFor(c,id){const r=(await c.query('select * from campus_geo.campus_survey_imports where id=$1 and campus_id=$2',[uuid(id),CAMPUS])).rows[0];if(!r)throw err('기본 교내 조사 후보를 먼저 등록하십시오.',409);return r;}
+async function newCorrectionJob(c,imp,key,kind,source,gen=NODE_GENERATOR){
+ await c.query('select pg_advisory_xact_lock(hashtext($1))',['survey-correction:'+imp.id+':'+key]);
+ const duplicate=(await c.query('select job_id from campus_geo.campus_survey_supplementary_jobs where import_id=$1 and correction_key=$2',[imp.id,key])).rows[0];
+ if(duplicate)return {...duplicate,duplicate:true};
+ const job=(await c.query(`insert into campus_flow.processing_jobs(job_type,status,generator_version_id,input_version,input_payload,started_at) values($1,'RUNNING',$2,'CAMPUS_SURVEY_CORRECTION_V1',$3::jsonb,now()) returning id`,['CAMPUS_SURVEY_'+kind,gen,JSON.stringify(source)])).rows[0];
+ await c.query('insert into campus_geo.campus_survey_supplementary_jobs(job_id,import_id,correction_key,correction_kind,source_ref) values($1,$2,$3,$4,$5::jsonb)',[job.id,imp.id,key,kind,JSON.stringify(source)]);
+ return {job_id:job.id,duplicate:false};
+}
+function position(p){if(!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)||p[0]<126.98||p[0]>127.02||p[1]<37.54||p[1]>37.58)throw err('교내 조사 경위도 좌표 오류');return p;}
+async function finishCorrection(c,actor,job,imp,meta){await c.query("update campus_flow.processing_jobs set status='SUCCEEDED',completed_at=now(),output_summary=$2::jsonb where id=$1",[job.job_id,JSON.stringify({...meta,publicActivation:false})]);await audit(c,actor,'LOCAL_CAMPUS_SURVEY_CORRECTION_STAGE',imp.id,{jobId:job.job_id,...meta,publicActivation:false});return {...meta,jobId:job.job_id};}
+async function insertCorrectionCandidate(c,gen,kind,job,geometry,payload,score=.65){
+ const result=await c.query(`insert into campus_flow.candidates(campus_id,entity_kind,generator_version_id,processing_job_id,candidate_score,feature_set,original_geometry,original_payload) values($1,$2,$3,$4,$5,'{"scope":"OUTDOOR","method":"EXPLICIT_SURVEY_CORRECTION"}',st_setsrid(st_geomfromgeojson($6::jsonb),4326),$7::jsonb) returning id`,[CAMPUS,kind,gen,job.job_id,score,JSON.stringify(geometry),JSON.stringify(payload)]);return result.rows[0].id;
+}
+export async function proposeCampusSurveyCorrection(pool,actor,body,authenticated=false){
+ if(body.confirmObserved!==true)throw err('실제 위치 또는 통행 근거를 확인하십시오.');const reason=String(body.reason||'').trim().slice(0,500);if(!reason)throw err('현장 사진·지도 관찰 등 등록 근거 필요');
+ return tx(pool,actor,authenticated,async c=>{
+  const imp=await importFor(c,body.importId),request=body.requestId?uuid(body.requestId):randomUUID();
+  if(body.action==='propose_manual_node'){
+   const coordinate=position(body.coordinate),kind=String(body.kind||'WAYPOINT'),name=String(body.name||'').trim().slice(0,100);
+   if(!['WAYPOINT','INTERSECTION','TURN','ENTRANCE','STAIR','RAMP','CROSSWALK'].includes(kind)||!name)throw err('노드 이름 또는 유형 오류');
+   const covered=await c.query(`select 1 from campus_flow.service_areas where id=$1 and is_active and st_coveredby(st_setsrid(st_makepoint($2,$3),4326),boundary)`,[imp.service_area_id,...coordinate]);if(!covered.rowCount)throw err('교내 검토 경계 외부 노드는 별도 접근 범위 필요',409);
+   const job=await newCorrectionJob(c,imp,'MANUAL_NODE:'+request,'MANUAL_NODE',{reason,coordinate});if(job.duplicate)return job;
+   const id=await insertCorrectionCandidate(c,NODE_GENERATOR,'NODE',job,{type:'Point',coordinates:coordinate},{scope:'OUTDOOR',method:'FIELD_CORRECTION',sourceNodeId:'manual-'+request,kind,name,coordinate,serviceAreaId:imp.service_area_id,evidenceSha256:imp.evidence_sha256,sourceElevationM:null,estimatedElevationM:null,sourceRef:reason});
+   return finishCorrection(c,actor,job,imp,{nodeCandidateId:id});
+  }
+  if(body.action==='propose_manual_edge'){
+   const from=uuid(body.fromCandidateId),to=uuid(body.toCandidateId),kind=String(body.kind||'WALK');
+   if(from===to||!['WALK','STAIRS','RAMP','CROSSWALK'].includes(kind))throw err('실제 이동 유형과 서로 다른 두 노드 필요');
+   const nodes=(await c.query(`select id,original_payload,st_asgeojson(original_geometry)::jsonb->'coordinates' as coordinate from campus_flow.candidates x where x.id=any($1::uuid[]) and x.entity_kind='NODE' and x.status in('CANDIDATE','APPROVED') and (x.processing_job_id=$2 or exists(select 1 from campus_geo.campus_survey_supplementary_jobs j where j.job_id=x.processing_job_id and j.import_id=$3))`,[[from,to],imp.job_id,imp.id])).rows;
+   if(nodes.length!==2)throw err('같은 조사 내 유효한 출발/도착 노드 후보 필요',409);
+   const m=new Map(nodes.map(n=>[n.id,n])),a=m.get(from),b=m.get(to);
+   if(a.original_payload.serviceAreaId!==imp.service_area_id||b.original_payload.serviceAreaId!==imp.service_area_id)throw err('외부 접근 범위 연결은 별도 검토 필요',409);
+   if(body.waypoints!=null&&(!Array.isArray(body.waypoints)||body.waypoints.length>100))throw err('수동 경유점은 최대 100개');
+   const coordinates=[a.coordinate,...(body.waypoints||[]).map(position),b.coordinate];
+   const g={type:'LineString',coordinates},geo=JSON.stringify(g);
+   const test=(await c.query(`select st_length(g.geom::geography) length,st_coveredby(g.geom,a.boundary) valid from (select st_setsrid(st_geomfromgeojson($1),4326) geom)g join campus_flow.service_areas a on a.id=$2 and a.is_active`,[geo,imp.service_area_id])).rows[0];
+   if(!test?.valid||!(Number(test.length)>.05))throw err('수동 경유점이 캠퍼스 경계를 벗어났거나 거리 오류',409);
+   const job=await newCorrectionJob(c,imp,'MANUAL_EDGE:'+request,'MANUAL_EDGE',{reason,from,to},EDGE_GENERATOR);if(job.duplicate)return job;
+   const id=await insertCorrectionCandidate(c,EDGE_GENERATOR,'EDGE',job,g,{id:'manual-edge-'+request,scope:'OUTDOOR',method:'FIELD_CORRECTION',kind,serviceAreaId:imp.service_area_id,evidenceSha256:imp.evidence_sha256,fromCandidateId:from,toCandidateId:to,coordinates,lengthM:Number(test.length),slopeRatio:null,coarseDemGradeRatio:null,estimatedTopoGradeRatio:null,sourceKey:'manual:'+request,sourceRef:reason});
+   return finishCorrection(c,actor,job,imp,{edgeCandidateId:id});
+  }
+  throw err('지원하지 않는 현장 경로 수정 명령');
+ });
+}
+export async function stageKnownAccessApproach(pool,actor,body,authenticated=false){
+ if(body.confirmSourceEvidence!==true)throw err('원천 접근로 후보와 실제 출입문 미확정 상태를 확인하십시오.');
+ const bytes=await readFile(file),topoBytes=await readFile(topoFile).catch(()=>null),survey=buildCampusOutdoorSurvey(JSON.parse(bytes),topoBytes?JSON.parse(topoBytes):null),approach=survey.accessApproaches.find(a=>a.id===body.approachId);
+ if(!approach)throw err('검증 원천의 알려진 접근로 후보 없음',404);
+ return tx(pool,actor,authenticated,async c=>{
+  const imp=await importFor(c,body.importId),job=await newCorrectionJob(c,imp,'ACCESS_APPROACH:'+approach.id,'ACCESS_APPROACH',{approach,restriction:'lower entrance itself NOT verified'});if(job.duplicate)return job;
+  const from=(await c.query(`select id from campus_flow.candidates where processing_job_id=$1 and entity_kind='NODE' and original_payload->>'sourceNodeId'=$2`,[imp.job_id,approach.from])).rows[0];if(!from)throw err('교내 원본 공유 노드 후보 없음',409);
+  const line=JSON.stringify({type:'LineString',coordinates:approach.coordinates});
+  // Buffer defines only the approved review scope around the exact open
+  // source footway. It is NOT an extension of the campus boundary or a
+  // claim that all buffered area is physically walkable.
+  const scope=(await c.query(`insert into campus_flow.service_areas(campus_id,code,name,country_code,administrative_level,boundary,source_ref) select $1,$2,$3,'KR','CAMPUS_ACCESS_APPROACH_SCOPE',st_multi(st_buffer(st_setsrid(st_geomfromgeojson($4),4326)::geography,3)::geometry),$5::jsonb returning id`,[CAMPUS,'DGU-APPROACH-'+imp.id.slice(0,8),approach.label+' '+imp.id.slice(0,8),line,JSON.stringify({sourceWayId:approach.sourceWayId,sourceUrl:approach.sourceUrl,notCampusBoundary:true,doorUnverified:true})])).rows[0];
+  const outside=await insertCorrectionCandidate(c,NODE_GENERATOR,'NODE',job,{type:'Point',coordinates:approach.coordinates[1]},{scope:'OUTDOOR',method:'OSM_ACCESS_APPROACH',kind:'WAYPOINT',name:'필동로1길 하부 접근 노드 후보',sourceNodeId:approach.to,coordinate:approach.coordinates[1],serviceAreaId:scope.id,evidenceSha256:imp.evidence_sha256,sourceElevationM:null,estimatedElevationM:approach.outsideElevationM,elevationQuality:'ESTIMATED_REVIEW_REQUIRED',sourceUrl:approach.sourceUrl});
+  const edge=await insertCorrectionCandidate(c,EDGE_GENERATOR,'EDGE',job,{type:'LineString',coordinates:approach.coordinates},{...approach,scope:'OUTDOOR',method:'OSM_ACCESS_APPROACH',kind:'WALK',serviceAreaId:scope.id,baseServiceAreaId:imp.service_area_id,evidenceSha256:imp.evidence_sha256,fromCandidateId:from.id,toCandidateId:outside,sourceKey:'approach:'+imp.evidence_sha256+':'+approach.id,slopeRatio:null,coarseDemGradeRatio:null,estimatedTopoGradeRatio:null,doorLocationUnverified:true});
+  return finishCorrection(c,actor,job,imp,{nodeCandidateId:outside,edgeCandidateId:edge,approachScopeId:scope.id,doorLocationUnverified:true});
  });
 }

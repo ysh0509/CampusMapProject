@@ -4,6 +4,7 @@ pathWorker.js
 */
 
 import { findRoute, findRoutes } from './pathfinder.js';
+import {isIndexedRoutingGraph,findIndexedRoutes,findIndexedRoute} from './indexed-routing.js';
 
 let activeGraph = null;
 
@@ -18,14 +19,14 @@ self.onmessage = function (e) {
 
     if (type === 'route-batch') {
       if (!activeGraph) throw new Error('Routing graph is not initialized.');
-      const results = findRoutes(activeGraph, start, end, modes, { algorithm })
+      const results = (isIndexedRoutingGraph(activeGraph)?findIndexedRoutes(activeGraph,start,end,modes,{algorithm}):findRoutes(activeGraph, start, end, modes, { algorithm }))
         .map(result => ({ ...result, mode: result.profile }));
       self.postMessage({ type: 'route-batch-result', requestId, results });
       return;
     }
 
     // Backward-compatible single route request.
-    const result = findRoute(graphObj || activeGraph, start, end, mode, { algorithm });
+    const source=graphObj||activeGraph;const result=isIndexedRoutingGraph(source)?findIndexedRoute(source,start,end,mode,{algorithm}):findRoute(source,start,end,mode,{algorithm});
     self.postMessage({ ...result, mode: result.profile });
   } catch (err) {
     self.postMessage({ type: type === 'route-batch' ? 'route-batch-result' : type, requestId,

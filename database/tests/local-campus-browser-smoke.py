@@ -37,6 +37,20 @@ async def main():
    await expect(page.locator('#review-form')).to_be_visible()
    await expect(page.locator('#edge-fields')).to_be_visible()
    assert await page.locator('#counts').count()==1
+   original=await (await page.request.get(ORIGIN+'/api/local/outdoor-survey')).json()
+   edge=next(e for e in original['edges'] if e['lengthM']>25)
+   a,b=edge['coordinates'];pt=[a[i]+.37*(b[i]-a[i]) for i in range(2)]
+   await page.locator('#draw-node').click();await page.locator('#manual-correction-form [name=name]').fill('SYNTHETIC UI MANUAL NODE')
+   await page.locator('#manual-correction-form [name=geometry]').fill(json.dumps(pt));await page.locator('#manual-correction-form [name=reason]').fill('Disposable browser test')
+   await page.locator('#manual-correction-form [name=confirmObserved]').check();await page.locator('#manual-correction-form button[type=submit],#manual-correction-form button').first.click()
+   await expect(page.locator('#status')).to_contain_text('DB 검토 후보 등록 완료',timeout=10000)
+   await page.wait_for_timeout(300)
+   page.once('dialog',lambda dialog: asyncio.create_task(dialog.accept()))
+   await page.locator('#stage-approach').click();await expect(page.locator('#stage-approach')).to_be_disabled(timeout=10000)
+   result=await (await page.request.get(ORIGIN+'/api/local/outdoor-survey/candidates')).json()
+   assert any(c['original_payload'].get('method')=='FIELD_CORRECTION' for c in result['candidates'])
+   assert len([c for c in result['candidates'] if c['original_payload'].get('method')=='OSM_ACCESS_APPROACH'])==2
+
    if os.environ.get('CAMPUS_SURVEY_SCREENSHOT'):await page.screenshot(path=os.environ['CAMPUS_SURVEY_SCREENSHOT'])
   assert not errors,errors
   screenshot=os.environ.get('CAMPUS_SCREENSHOT');

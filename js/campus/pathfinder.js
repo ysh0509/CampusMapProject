@@ -274,3 +274,6 @@ export function findRoutes(graphObj, start, goal, modes, options = {}) {
   const request = {};
   return (modes || []).map(mode => findRouteInternal(graphObj, start, goal, mode, options, request));
 }
+
+// Shared scalar contract for the optional indexed worker representation.
+export { edgeCost as routingEdgeCost, normalizedDistance as routingDistance, ROUTING_ENGINE_VERSION };

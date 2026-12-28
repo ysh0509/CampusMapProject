@@ -13,6 +13,7 @@
 import { loadCampusSnapshot, subscribeCampusSnapshot } from './local-data.js';
 import { initMap } from '../campus/map_core.js';
 import { loadGraph, makeRoutingWorkerGraph } from '../campus/graph_manager.js';
+import {buildIndexedRoutingWorkerGraph,indexedTransferList} from './indexed-routing.js';
 import { drawPath, clearPath } from '../campus/renderer.js';
 import { routeArcAt, splitRouteByType } from './route_metrics.js';
 
@@ -113,7 +114,7 @@ function initializeRouteWorker(graph) {
   if (!routeWorker) {
     routeWorker = new Worker('/js/campus/pathWorker.js', { type: 'module' });
   }
-  routeWorker.postMessage({ type: 'init', graphObj: makeRoutingWorkerGraph(graph) });
+  try{const packed=buildIndexedRoutingWorkerGraph(graph);routeWorker.postMessage({type:'init',graphObj:packed},indexedTransferList(packed));}catch{routeWorker.postMessage({type:'init',graphObj:makeRoutingWorkerGraph(graph)});}
 }
 
 // 3. UI 이벤트 바인딩

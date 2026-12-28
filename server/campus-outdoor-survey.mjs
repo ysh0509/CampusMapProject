@@ -33,8 +33,17 @@ export function buildCampusOutdoorSurvey(evidence,topography=null,footprints=nul
    edges.push({id:'osm-way-'+way.sourceId+'-'+ordinal,sourceWayId:way.sourceId,sourceVersion:way.sourceVersion,sourceUrl:way.sourceUrl,from:String(a.id),to:String(b.id),coordinates:[[a.lon,a.lat],[b.lon,b.lat]],lengthM:s.lengthM,kind:highway==='steps'?'STAIRS':'WALK',surface:tags.surface??null,inclineTag:incline||null,slopeRatio,estimatedGradeRatio:tin??coarse,coarseDemGradeRatio:coarse,estimatedTopoGradeRatio:tin,estimatedGradeSource:tin!==null?'SOURCE_VECTOR_TIN_ESTIMATE':coarse!==null?'COARSE_DEM':null,elevationEligibility:s.elevationEligibility??null,gradeStatus:slopeRatio===null?'UNKNOWN_OR_DIRECTION_ONLY':'OSM_TAG_REVIEW_REQUIRED',wheelchairTag:tags.wheelchair??null,directionStatus:'PEDESTRIAN_DIRECTION_REVIEW_REQUIRED',reviewStatus:'REVIEW_REQUIRED'});
   }
  }
+ const accessApproaches=[];
+ // Narrow, specifically investigated entrance approach; not an extension
+ // of the campus boundary or an invented 1F entrance connection.
+ for(const way of evidence.ways.filter(w=>String(w.sourceId)==='272232101'))for(const seg of way.segments||[]){
+  if(seg.scope!=='CROSSES_BOUNDARY')continue;const a=raw.get(String(seg.fromNode)),b=raw.get(String(seg.toNode));
+  if(!a||!b)continue;const inside=nodes.has(String(a.id))?a:nodes.has(String(b.id))?b:null;
+  if(!inside)continue;const outside=inside===a?b:a;
+  accessApproaches.push({id:'NAMSAN-LOWER-OSM-APPROACH',sourceWayId:way.sourceId,sourceUrl:way.sourceUrl,sourceVersion:way.sourceVersion,from:String(inside.id),to:String(outside.id),coordinates:[[inside.lon,inside.lat],[outside.lon,outside.lat]],lengthM:seg.lengthM,insideLengthM:seg.insideLengthM,label:'남산학사 하부 접근 후보 (1층 문 미확정)',kind:'WALK',scope:'NARROW_ACCESS_APPROACH_REVIEW_REQUIRED',outsideElevationM:topo.get(String(outside.id))?.estimatedTopoTinElevationM??outside.coarseDemElevationM??null,roadviewEvidence:'https://map.naver.com/p/search/동국대학교%20남산학사/place/21052289?p=FBNFbA-vpWfx1ykcrTMYRA,108.57,10,80,Float'});
+ }
  const pois=(evidence.pois||[]).filter(p=>p.scope==='INSIDE').map(p=>({...p,reviewStatus:'REVIEW_REQUIRED'}));
- return {schema:'CAMPUS_OUTDOOR_SURVEY_V1',campusBoundary:evidence.campusBoundary,attribution:evidence.license,asOf:evidence.asOf,nodes:[...nodes.values()],edges,pois,buildingFootprints:footprints?.schemaVersion==='DGU-CAMPUS-BUILDING-FOOTPRINT-CANDIDATES-v1'?footprints.footprints:[],officialCafeInventory:evidence.officialCafeInventory??[],elevationPolicy:evidence.elevationPolicy,topographicElevation:topography?{source:topography.source,confidence:topography.confidence,method:topography.method,limits:topography.limits}:null,activation:'NOT_APPROVED',limitations:evidence.limitations};
+ return {schema:'CAMPUS_OUTDOOR_SURVEY_V1',campusBoundary:evidence.campusBoundary,attribution:evidence.license,asOf:evidence.asOf,nodes:[...nodes.values()],edges,pois,accessApproaches,buildingFootprints:footprints?.schemaVersion==='DGU-CAMPUS-BUILDING-FOOTPRINT-CANDIDATES-v1'?footprints.footprints:[],officialCafeInventory:evidence.officialCafeInventory??[],elevationPolicy:evidence.elevationPolicy,topographicElevation:topography?{source:topography.source,confidence:topography.confidence,method:topography.method,limits:topography.limits}:null,activation:'NOT_APPROVED',limitations:evidence.limitations};
 }
 let cachedSurvey=null;
 export async function loadCampusOutdoorSurvey(){

@@ -14,6 +14,7 @@
 import { loadCampusSnapshot, subscribeCampusSnapshot, floorDisplayLabel, compareFloorLabels } from './local-data.js';
 import { initMap } from './map_core.js';
 import { loadGraph, makeRoutingWorkerGraph } from './graph_manager.js';
+import {buildIndexedRoutingWorkerGraph,indexedTransferList} from './indexed-routing.js';
 import { drawPath, clearPath } from './renderer.js';
 
 const state = {
@@ -320,7 +321,7 @@ function findNearestNode(lat, lng) {
    ========================================================= */
 
 let routeWorker=null,requestId=0;
-function initializeWorker(){if(!routeWorker){routeWorker=new Worker('/js/campus/pathWorker.js',{type:'module'});routeWorker.onerror=()=>setStatus('경로 계산 오류');}routeWorker.postMessage({type:'init',graphObj:makeRoutingWorkerGraph(state.graph)});}
+function initializeWorker(){if(!routeWorker){routeWorker=new Worker('/js/campus/pathWorker.js',{type:'module'});routeWorker.onerror=()=>setStatus('경로 계산 오류');}try{const packed=buildIndexedRoutingWorkerGraph(state.graph);routeWorker.postMessage({type:'init',graphObj:packed},indexedTransferList(packed));}catch{routeWorker.postMessage({type:'init',graphObj:makeRoutingWorkerGraph(state.graph)});}}
 async function runIntegratedRoute() {
     if (!state.graph || !state.start.id || !state.end.id) {setStatus('출발지와 도착지를 모두 설정해주세요.');return;}
     setStatus('🧭 경로 계산 중...');clearAllVisuals();if(!routeWorker)initializeWorker();const rid=++requestId;
