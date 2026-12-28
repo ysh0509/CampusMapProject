@@ -19,18 +19,19 @@ export async function sharedStructureCommand(pool,actor,body,authenticated=false
   let r,target;
   if(body.action==='review_structure_member'){
    const sid=uuid(body.structureId),bid=uuid(body.buildingId),state=body.state;if(!['VERIFIED','REVOKED'].includes(state))throw err('구조 검토 상태 오류');
+   if(!(await c.query('select id from campus_geo.physical_building_structures where id=$1 and campus_id=$2 for update',[sid,campus])).rowCount)throw err('공유 구조 없음',404);
    if(!(await c.query('select 1 from campus_geo.physical_structure_members m join campus_geo.physical_building_structures s on s.id=m.structure_id where m.structure_id=$1 and m.building_id=$2 and s.campus_id=$3',[sid,bid,campus])).rowCount)throw err('공유 구조 구성원 없음',404);
    r=(await c.query(`insert into campus_geo.structure_member_reviews(structure_id,building_id,state,reviewer_id,reason,source_ref) values($1,$2,$3,$4,$5,$6::jsonb) returning *`,[sid,bid,state,actor,reason,JSON.stringify({source})])).rows[0];target=sid;
   }else if(body.action==='verify_structure_floor_link'){
    const sid=uuid(body.structureId),a=uuid(body.fromFloorId),b=uuid(body.toFloorId),className=body.connectorClass,delta=body.elevationDifferenceM;
    if(a===b||!['PASSAGE','VERTICAL'].includes(className)||typeof delta!=='number'||!Number.isFinite(delta)||Math.abs(delta)>100||(className==='PASSAGE'&&Math.abs(delta)>.5))throw err('공유 구조의 층 관계/실측 높이 차이 오류');
-   if(!(await c.query('select 1 from campus_geo.physical_building_structures where id=$1 and campus_id=$2',[sid,campus])).rowCount)throw err('공유 구조 없음',404);
+   if(!(await c.query('select id from campus_geo.physical_building_structures where id=$1 and campus_id=$2 for update',[sid,campus])).rowCount)throw err('공유 구조 없음',404);
    await c.query('select pg_advisory_xact_lock(hashtext($1))',['shared-floor:'+sid+':'+[a,b].sort().join(':')]);
    if((await c.query(`select 1 from campus_geo.current_verified_structure_links where structure_id=$1 and ((from_floor_id=$2 and to_floor_id=$3) or (from_floor_id=$3 and to_floor_id=$2)) and connector_class=$4`,[sid,a,b,className])).rowCount)throw err('이미 확인된 층 관계입니다.',409);
    r=(await c.query(`insert into campus_geo.structure_floor_links(structure_id,from_floor_id,to_floor_id,relationship_state,source_ref,physical_elevation_difference_m,reviewed_at,reviewed_by,connector_class) values($1,$2,$3,'VERIFIED',$4::jsonb,$5,now(),$6,$7) returning *`,[sid,a,b,JSON.stringify({source,reason}),delta,actor,className])).rows[0];target=r.id;
   }else if(body.action==='review_structure_floor_link'){
    const id=uuid(body.linkId),state=body.state;if(!['VERIFIED','REVOKED'].includes(state))throw err('층 관계 검토 상태 오류');
-   if(!(await c.query('select 1 from campus_geo.structure_floor_links l join campus_geo.physical_building_structures s on s.id=l.structure_id where l.id=$1 and s.campus_id=$2',[id,campus])).rowCount)throw err('층 관계 없음',404);
+   if(!(await c.query('select s.id from campus_geo.structure_floor_links l join campus_geo.physical_building_structures s on s.id=l.structure_id where l.id=$1 and s.campus_id=$2 for update of s',[id,campus])).rowCount)throw err('층 관계 없음',404);
    r=(await c.query('insert into campus_geo.structure_floor_link_reviews(link_id,state,reviewer_id,reason) values($1,$2,$3,$4) returning *',[id,state,actor,reason])).rows[0];target=id;
   }else throw err('지원하지 않는 공유 구조 명령');
   await c.query(`insert into campus_flow.audit_events(actor_id,action,target_type,target_id,risk_level,approval_required,after_state,reason) values((select id from campus_flow.admin_principals where id=$1),'LOCAL_SHARED_STRUCTURE_REVIEW','physical_structure',$2,'HIGH',true,$3::jsonb,$4)`,[actor,target,JSON.stringify(r),reason]);await c.query('commit');return r;

@@ -1,18 +1,26 @@
+import {proposeDraftMigrationCandidate} from './local-indoor.mjs';
 import {activateMappedFloor} from './floorplan-migration.mjs';
 const CAMPUS='10000000-0000-0000-0000-000000000001';
 const fail=(message,statusCode=400)=>Object.assign(Error(message),{statusCode});
 const uuid=v=>{if(typeof v!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(v))throw fail('교체 초안 식별자 오류');return v;};
 export async function floorReplacementCommand(pool,actor,body,authenticated=false){
  const replacementId=uuid(body.replacementId),reason=String(body.reason||'').trim();
- if(!['cancel_replacement','activate_replacement','activate_mapped_replacement'].includes(body.action)||body.confirmObserved!==true||!reason||reason.length>500)throw fail('교체 작업의 명시적 확인 및 근거 필요');
+ if(!['cancel_replacement','activate_replacement','activate_mapped_replacement','propose_migration_node','propose_migration_edge'].includes(body.action)||body.confirmObserved!==true||!reason||reason.length>500)throw fail('교체 작업의 명시적 확인 및 근거 필요');
  const c=await pool.connect();try{
   await c.query('begin');
   if(authenticated){const a=await c.query("select id from campus_flow.admin_principals where id=$1 and is_active and role in ('APPROVER','SUPER_ADMIN') for share",[actor]);if(!a.rowCount)throw fail('현재 승인 권한 필요',403);}
   const hint=(await c.query('select floor_id from campus_geo.floor_plan_replacements where id=$1',[replacementId])).rows[0];if(!hint)throw fail('교체 초안 없음',404);
-  await c.query('select pg_advisory_xact_lock(hashtext($1))',['campus-floor:'+hint.floor_id]);
+  // Order every affected floor lock before any plan/node row lock. If a
+  // concurrent editor introduced a new connector during preparation, retry
+  // rather than obtaining an additional out-of-order lock.
+  const affected=async()=>{const rows=(await c.query(`select distinct other.floor_id from campus_flow.routing_edges e join campus_flow.routing_nodes n on n.id=e.from_node_id or n.id=e.to_node_id join campus_flow.routing_nodes other on other.id=case when n.id=e.from_node_id then e.to_node_id else e.from_node_id end where e.is_active and n.floor_id=$1 and n.is_active and other.is_active and other.floor_id is not null`,[hint.floor_id])).rows;return [...new Set([hint.floor_id,...rows.map(v=>v.floor_id)])].sort();};
+  const floors=body.action==='activate_mapped_replacement'?await affected():[hint.floor_id];
+  for(const id of floors)await c.query('select pg_advisory_xact_lock(hashtext($1))',['campus-floor:'+id]);
+  if(body.action==='activate_mapped_replacement'&&JSON.stringify(await affected())!==JSON.stringify(floors))throw fail('연결된 층 범위가 변경되었습니다. 대응표를 다시 확인하십시오.',409);
   const r=(await c.query(`select v.*,p.is_current prior_current,d.is_current draft_current,b.campus_id from campus_geo.floor_plan_replacements v join campus_flow.floor_plans p on p.id=v.prior_plan_id join campus_flow.floor_plans d on d.id=v.draft_plan_id join campus_flow.floors f on f.id=v.floor_id join campus_flow.buildings b on b.id=f.building_id and b.campus_id=$2 where v.id=$1 for update of v,p,d`,[replacementId,CAMPUS])).rows[0];
   if(!r||!['DRAFT','REVIEWED'].includes(r.state)||r.draft_current)throw fail('처리 가능한 교체 초안이 아닙니다.',409);
   const action=body.action;let mapped=null;
+  if(['propose_migration_node','propose_migration_edge'].includes(action)){const result=await proposeDraftMigrationCandidate(c,actor,r,body,reason);await c.query('commit');return {...result,replacementId,stagedOnly:true};}
   if(action==='cancel_replacement'){
    await c.query(`update campus_geo.floor_plan_replacements set state='CANCELLED',resolved_by=$2,resolved_at=now(),resolution_reason=$3 where id=$1`,[replacementId,actor,reason]);
   }else if(action==='activate_mapped_replacement'){

@@ -31,6 +31,8 @@ async function planById(c,planId,lock=false){
  const r=await c.query(`select p.id,p.floor_id,coalesce(r.width,p.pixel_width) pixel_width,coalesce(r.height,p.pixel_height) pixel_height,r.id as reconstruction_id,p.version,p.is_current,f.building_id,b.campus_id from campus_flow.floor_plans p left join campus_geo.floor_reconstructions r on r.source_plan_id=p.id and r.is_active and r.status='APPROVED' join campus_flow.floors f on f.id=p.floor_id join campus_flow.buildings b on b.id=f.building_id where p.id=$1 and p.is_current and b.campus_id=$2 ${lock?'for update of p':''}`,[plan,CAMPUS]);if(!r.rowCount)throw error('현재 평면도 버전이 아닙니다.',409);return r.rows[0];
 }
 async function lockPlans(c,ids){const unique=[...new Set(ids.map(id))];const r=await c.query(`select id,floor_id from campus_flow.floor_plans where id=any($1::uuid[])`,[unique]);if(r.rowCount!==unique.length)throw error('평면도 원천 없음',409);for(const f of [...new Set(r.rows.map(v=>v.floor_id))].sort())await lockFloor(c,f);return Promise.all(unique.map(v=>planById(c,v,false)));}
+async function lockConnectorFloors(c,ids){const rows=(await c.query('select distinct floor_id from campus_flow.routing_nodes where id=any($1::uuid[]) and campus_id=$2 and floor_id is not null',[ids.map(id),CAMPUS])).rows;for(const floor of rows.map(v=>v.floor_id).sort())await lockFloor(c,floor);}
+async function lockSharedStructure(c,link){const r=await c.query(`select s.id from campus_geo.structure_floor_links l join campus_geo.physical_building_structures s on s.id=l.structure_id where l.id=$1 and s.campus_id=$2 for share of s`,[link,CAMPUS]);if(!r.rowCount)throw error('공유 구조 층 관계 없음',409);}
 async function activeScale(c,planId,reconstructionId=null){const r=await c.query(`select id,version,pixels_per_metre from campus_flow.spatial_scales where floor_plan_id=$1 and reconstruction_id is not distinct from $2::uuid and approved_at is not null and approved_by is not null order by version desc limit 1`,[planId,reconstructionId]);if(!r.rowCount)throw error('승인된 축척이 필요합니다.',409);return r.rows[0];}
 async function approvedNode(c,nodeId){const r=await c.query(`select id,campus_id,scope::text,building_id,floor_id,kind::text,coordinate_space::text,floor_plan_id,source_position,st_x(position) as x,st_y(position) as y from campus_flow.routing_nodes where id=$1 and campus_id=$2 and is_active and approved_at is not null and approved_by is not null for share`,[id(nodeId),CAMPUS]);if(!r.rowCount)throw error('승인된 활성 노드가 필요합니다.',409);return r.rows[0];}
 async function generator(c){await c.query(`insert into campus_flow.generator_versions(id,generator_key,version,algorithm,feature_schema,parameters) values($1,'INDOOR_MANUAL','INDOOR_MANUAL_V1','EXPLICIT_PIXEL_AND_ENDPOINT_REVIEW','{"coordinate":"FLOOR_IMAGE"}','{"promotion":"HUMAN_APPROVAL_REQUIRED"}') on conflict(generator_key,version) do nothing`,[GENERATOR]);}
@@ -86,11 +88,11 @@ export async function indoorCommand(pool,mediaRoot,actor,body,authenticated=fals
    const p=await planById(c,body.planId,true),xy=point(body.point,p),kind=String(body.kind||'WAYPOINT');if(!kinds.has(kind))throw error('노드 유형 오류');return candidate(c,actor,'NODE',{scope:'INDOOR',planId:p.id,reconstructionId:p.reconstruction_id,floorId:p.floor_id,buildingId:p.building_id,name:label(body.name),kind,point:xy},{type:'Point',coordinates:xy});
   }
   if(action==='propose_edge'||action==='propose_transfer'||action==='propose_vertical'||action==='propose_shared_connector'){
-   const a=await approvedNode(c,body.fromNodeId),b=await approvedNode(c,body.toNodeId);if(a.id===b.id)throw error('동일 노드 간 연결 불가');const direction=body.direction==='FORWARD'?'FORWARD':'BIDIRECTIONAL';
+   await lockConnectorFloors(c,[body.fromNodeId,body.toNodeId]);const a=await approvedNode(c,body.fromNodeId),b=await approvedNode(c,body.toNodeId);if(a.id===b.id)throw error('동일 노드 간 연결 불가');const direction=body.direction==='FORWARD'?'FORWARD':'BIDIRECTIONAL';
    if(action==='propose_transfer'){if(!['INDOOR','OUTDOOR'].includes(a.scope)||!['INDOOR','OUTDOOR'].includes(b.scope)||a.scope===b.scope)throw error('실내외 승인 노드만 연결 가능');const inner=a.scope==='INDOOR'?a:b;const p=await planById(c,inner.floor_plan_id,true);if(inner.floor_id!==p.floor_id)throw error('평면도 결속 불일치',409);return candidate(c,actor,'EDGE',{scope:'TRANSFER',from:a.id,to:b.id,planId:p.id,kind:'TRANSFER',direction,distanceM:number(body.distanceM,.01,1000),name:label(body.name||'실내외 출입구')},null);}
    if(action==='propose_shared_connector'){
     const link=id(body.sharedStructureLinkId),kind=String(body.kind||'WALK');if(!['WALK','STAIRS','ELEVATOR','ESCALATOR'].includes(kind))throw error('공유 구조 연결 유형 오류');if(a.scope!=='INDOOR'||b.scope!=='INDOOR'||a.building_id===b.building_id||a.floor_id===b.floor_id)throw error('다른 논리 시설의 승인 층 노드 필요');
-    const valid=(await c.query('select campus_geo.valid_shared_structure_connector($1,$2,$3,$4::campus_flow.edge_kind) as valid',[link,a.floor_id,b.floor_id,kind])).rows[0]?.valid;
+    await lockSharedStructure(c,link);const valid=(await c.query('select campus_geo.valid_shared_structure_connector($1,$2,$3,$4::campus_flow.edge_kind) as valid',[link,a.floor_id,b.floor_id,kind])).rows[0]?.valid;
     if(!valid)throw error('검증된 공유 구조 층 관계와 연결 종류가 일치해야 합니다.',409);
     if((kind==='STAIRS'&&(a.kind!=='STAIR'||b.kind!=='STAIR'))||(kind==='ELEVATOR'&&(a.kind!=='ELEVATOR'||b.kind!=='ELEVATOR')))throw error('연결 유형과 노드 유형 불일치');
     await lockPlans(c,[a.floor_plan_id,b.floor_plan_id]);return candidate(c,actor,'EDGE',{scope:'INDOOR',vertical:true,sharedStructureLinkId:link,from:a.id,to:b.id,planId:a.floor_plan_id,toPlanId:b.floor_plan_id,kind,direction,distanceM:number(body.distanceM,.01,1000)},null);
@@ -115,7 +117,7 @@ export async function reviewIndoorCandidateInTransaction(c,actor,body,options={}
    const r=await c.query(`select id,entity_kind::text,status::text,original_payload from campus_flow.candidates where id=$1 and campus_id=$2 and generator_version_id=any($3::uuid[]) for update`,[candidateId,CAMPUS,[GENERATOR,AUTO_GENERATOR]]);const v=r.rows[0];if(!v||v.status!=='CANDIDATE')throw error('검토 대기 후보가 아닙니다.',409);const d={...v.original_payload};if(options.mappedNodeLabel!==undefined&&v.entity_kind==='NODE'){d.name=label(options.mappedNodeLabel);}
    if(decision==='APPROVED'){
     const p=d.vertical?(await lockPlans(c,[d.planId,d.toPlanId]))[0]:await planById(c,d.planId,true);
-    if(d.sharedStructureLinkId){const a=await approvedNode(c,d.from),b=await approvedNode(c,d.to);if(!(await c.query('select campus_geo.valid_shared_structure_connector($1,$2,$3,$4::campus_flow.edge_kind) as valid',[d.sharedStructureLinkId,a.floor_id,b.floor_id,d.kind])).rows[0]?.valid)throw error('공유 구조 층 관계 재검토 필요',409);}
+    if(d.sharedStructureLinkId){await lockSharedStructure(c,d.sharedStructureLinkId);const a=await approvedNode(c,d.from),b=await approvedNode(c,d.to);if(!(await c.query('select campus_geo.valid_shared_structure_connector($1,$2,$3,$4::campus_flow.edge_kind) as valid',[d.sharedStructureLinkId,a.floor_id,b.floor_id,d.kind])).rows[0]?.valid)throw error('공유 구조 층 관계 재검토 필요',409);}
     if(d.reconstructionId && p.reconstruction_id!==d.reconstructionId)throw error('재도면 검토 승인 및 현재 좌표 프레임이 필요합니다.',409);
     if(d.fromCandidateId && d.toCandidateId){const refs=await c.query(`select id,promoted_node_id from campus_flow.candidates where id=any($1::uuid[]) and status in('APPROVED','MODIFIED') and promoted_node_id is not null`,[[d.fromCandidateId,d.toCandidateId]]);if(refs.rowCount!==2)throw error('자동 엣지 양끝 노드 후보를 먼저 승인하십시오.',409);const map=new Map(refs.rows.map(v=>[v.id,v.promoted_node_id]));d.from=map.get(d.fromCandidateId);d.to=map.get(d.toCandidateId);}
     if(d.scope==='INDOOR'&&v.entity_kind==='EDGE'&&!d.vertical){const sc=await activeScale(c,p.id,p.reconstruction_id);if(d.scaleId&&sc.id!==d.scaleId)throw error('축척 버전이 변경되었습니다. 후보 다시 생성 필요.',409);if(!d.scaleId){d.scaleId=sc.id;d.distanceM=number(d.lengthPx,.001,10000000)/sc.pixels_per_metre;}}
@@ -130,4 +132,58 @@ export async function reviewIndoorCandidateInTransaction(c,actor,body,options={}
     if(d.scope==='TRANSFER'){const inner=a.scope==='INDOOR'?a:b,outer=a.scope==='OUTDOOR'?a:b;await c.query(`insert into campus_flow.entrances(building_id,floor_id,indoor_node_id,outdoor_node_id,kind,name) values($1,$2,$3,$4,'OUTDOOR_TRANSFER',$5)`,[inner.building_id,inner.floor_id,inner.id,outer.id,d.name]);}
    }
    await audit(c,actor,'LOCAL_INDOOR_REVIEW','candidate',candidateId,{decision,promotedId,reconstructionId:d.reconstructionId??null,scaleId:d.scaleId??null,distanceM:d.distanceM??null});return {candidateId,decision,promotedId};
+}
+
+// Called only by the atomic floor-replacement transaction, after exact old
+// endpoint/connector mapping, reviewed scale, external plan locks and stale
+// token checks. Uses the same candidate/audit/promotion path as manual review.
+export async function promoteMigratedConnector(c,actor,{oldEdge,fromNodeId,toNodeId,distanceM,entrance,replacementId,reason}){
+ await lockConnectorFloors(c,[fromNodeId,toNodeId]);
+ const a=await approvedNode(c,fromNodeId),b=await approvedNode(c,toNodeId),kind=oldEdge.kind,direction=oldEdge.direction;
+ if(a.id===b.id||!['FORWARD','BIDIRECTIONAL'].includes(direction))throw error('연결 대응 오류',409);
+ const payload={scope:oldEdge.scope,from:a.id,to:b.id,kind,direction,distanceM:number(distanceM,.01,1000),floorReplacementId:id(replacementId),previousEdgeId:id(oldEdge.id)};
+ if(oldEdge.scope==='TRANSFER'){
+  if(kind!=='TRANSFER'||!['INDOOR','OUTDOOR'].includes(a.scope)||!['INDOOR','OUTDOOR'].includes(b.scope)||a.scope===b.scope||!entrance)throw error('기존 실내외 출입 연결과 일치하지 않습니다.',409);
+  const inner=a.scope==='INDOOR'?a:b,outer=a.scope==='OUTDOOR'?a:b;const plan=await planById(c,inner.floor_plan_id,true);
+  if(inner.floor_id!==entrance.floor_id||inner.building_id!==entrance.building_id||outer.id!==entrance.outdoor_node_id)throw error('출입구 물리 대응 불일치',409);
+  Object.assign(payload,{planId:plan.id,name:entrance.name??null,previousEntranceId:entrance.id});
+ }else{
+  if(oldEdge.scope!=='INDOOR'||a.scope!=='INDOOR'||b.scope!=='INDOOR'||a.floor_id===b.floor_id||a.coordinate_space!=='FLOOR_IMAGE'||b.coordinate_space!=='FLOOR_IMAGE')throw error('층간 연결 좌표 범위 불일치',409);
+  if((kind==='STAIRS'&&(a.kind!=='STAIR'||b.kind!=='STAIR'))||(kind==='ELEVATOR'&&(a.kind!=='ELEVATOR'||b.kind!=='ELEVATOR')))throw error('층간 연결 물리 노드 유형 불일치',409);
+  if(oldEdge.shared_structure_link_id){await lockSharedStructure(c,oldEdge.shared_structure_link_id);if(!(await c.query('select campus_geo.valid_shared_structure_connector($1,$2,$3,$4::campus_flow.edge_kind) valid',[oldEdge.shared_structure_link_id,a.floor_id,b.floor_id,kind])).rows[0]?.valid)throw error('공유 구조 연결이 더 이상 승인 상태가 아닙니다.',409);}
+  else if(a.building_id!==b.building_id||!['STAIRS','ELEVATOR','ESCALATOR'].includes(kind))throw error('다른 건물 연결에는 확인된 공유 구조 관계가 필요합니다.',409);
+  await lockPlans(c,[a.floor_plan_id,b.floor_plan_id]);Object.assign(payload,{vertical:true,planId:a.floor_plan_id,toPlanId:b.floor_plan_id,sharedStructureLinkId:oldEdge.shared_structure_link_id??null});
+ }
+ const candidateRow=await candidate(c,actor,'EDGE',payload,null),r=await reviewIndoorCandidateInTransaction(c,actor,{candidateId:candidateRow.id,decision:'APPROVED',reason});
+ let newEntranceId=null;if(entrance){const inner=a.scope==='INDOOR'?a:b,outer=a.scope==='OUTDOOR'?a:b;const rows=(await c.query('select id,name,kind::text,accessible,space_id from campus_flow.entrances where is_active and indoor_node_id=$1 and outdoor_node_id=$2',[inner.id,outer.id])).rows;if(rows.length!==1||rows[0].name!==entrance.name||rows[0].kind!==entrance.kind||rows[0].accessible!==entrance.accessible||rows[0].space_id!==entrance.space_id)throw error('이관 출입구 속성이 일치하지 않습니다.',409);newEntranceId=rows[0].id;}
+ return {candidateId:candidateRow.id,newId:r.promotedId,newEntranceId};
+}
+
+// An inactive reviewed replacement may receive manual geometry candidates,
+// but the ordinary promotion path still rejects its non-current plan.  The
+// operator confirms evidence; approval happens only in the mapped switch.
+export async function proposeDraftMigrationCandidate(c,actor,r,body,reason){
+ if(r.state!=='REVIEWED'||!r.prior_current||r.draft_current||!r.reviewed_reconstruction_id)throw error('검토된 비활성 교체 도면 필요',409);
+ const rec=(await c.query(`select id,width pixel_width,height pixel_height from campus_geo.floor_reconstructions where id=$1 and source_plan_id=$2 and status='APPROVED' and not is_active for share`,[r.reviewed_reconstruction_id,r.draft_plan_id])).rows[0];if(!rec)throw error('검토된 교체 좌표 프레임 없음',409);
+ const building=(await c.query('select building_id from campus_flow.floors where id=$1',[r.floor_id])).rows[0]?.building_id;
+ const common={scope:'INDOOR',planId:r.draft_plan_id,reconstructionId:rec.id,floorId:r.floor_id,buildingId:building,migrationReplacementId:r.id,migrationEvidence:reason};
+ if(body.action==='propose_migration_node'){
+  const xy=point(body.point,rec),kind=String(body.kind||'WAYPOINT');if(!kinds.has(kind))throw error('노드 유형 오류');
+  if((await c.query(`select 1 from campus_flow.candidates where campus_id=$1 and entity_kind='NODE' and original_payload->>'planId'=$2 and original_payload->>'reconstructionId'=$3 and status='CANDIDATE' and st_dwithin(original_geometry,st_setsrid(st_makepoint($4,$5),0),.5) limit 1`,[CAMPUS,r.draft_plan_id,rec.id,...xy])).rowCount)throw error('같은 위치의 교체 노드 후보가 이미 있습니다.',409);
+  return candidate(c,actor,'NODE',{...common,name:label(body.name),kind,point:xy},{type:'Point',coordinates:xy});
+ }
+ if(body.action!=='propose_migration_edge')throw error('교체 후보 명령 오류');
+ const from=id(body.fromCandidateId),to=id(body.toCandidateId);if(from===to)throw error('동일 노드 연결 불가');
+ const refs=(await c.query(`select id,original_payload from campus_flow.candidates where id=any($1::uuid[]) and campus_id=$2 and generator_version_id=any($3::uuid[]) and entity_kind='NODE' and status='CANDIDATE' and original_payload->>'planId'=$4 and original_payload->>'reconstructionId'=$5 and (generator_version_id=$6 or original_payload->>'migrationReplacementId'=$7) for share`,[[from,to],CAMPUS,[GENERATOR,AUTO_GENERATOR],r.draft_plan_id,rec.id,AUTO_GENERATOR,r.id])).rows;if(refs.length!==2)throw error('같은 교체 도면의 유효 노드 후보 필요',409);
+ const byId=new Map(refs.map(x=>[x.id,x.original_payload])),waypoints=body.waypoints||[];if(!Array.isArray(waypoints)||waypoints.length>100)throw error('교체 엣지 경유점 최대100개');
+ const coordinates=[point(byId.get(from).point,rec),...waypoints.map(x=>point(x,rec)),point(byId.get(to).point,rec)],kind=String(body.kind||'WALK'),direction=body.direction;
+ if(!edgeKinds.has(kind)||!['FORWARD','BIDIRECTIONAL'].includes(direction))throw error('동일층 연결 종류·방향 오류');
+ const lengthPx=distance(coordinates);if(!Number.isFinite(lengthPx)||lengthPx<=.5)throw error('유효한 연결 길이 필요');
+ const geometry={type:'LineString',coordinates};
+ // Only actual detected openings (or a small endpoint vicinity) permit
+ // intersections with observed walls; long wall overlap is not exempt.
+ const blocked=(await c.query(`with line as(select st_setsrid(st_geomfromgeojson($2),0) g),allowance as(select st_unaryunion(st_collect(g)) g from (select st_buffer(st_startpoint(g),4) g from line union all select st_buffer(st_endpoint(g),4) from line union all select st_buffer(geometry,4) from campus_geo.floor_vector_features where reconstruction_id=$1 and kind='DOOR')x) select exists(select 1 from campus_geo.floor_vector_features w cross join line l cross join allowance a where w.reconstruction_id=$1 and w.kind='WALL' and st_intersects(w.geometry,l.g) and not st_coveredby(st_intersection(w.geometry,l.g),a.g)) blocked`,[rec.id,JSON.stringify(geometry)])).rows[0].blocked;
+ if(blocked)throw error('관찰된 벽과 연결선이 교차합니다. 문/통로 근거를 다시 확인하십시오.',409);
+ if((await c.query(`select 1 from campus_flow.candidates where campus_id=$1 and entity_kind='EDGE' and original_payload->>'planId'=$2 and original_payload->>'reconstructionId'=$3 and status='CANDIDATE' and ((original_payload->>'fromCandidateId'=$4 and original_payload->>'toCandidateId'=$5) or (original_payload->>'fromCandidateId'=$5 and original_payload->>'toCandidateId'=$4)) limit 1`,[CAMPUS,r.draft_plan_id,rec.id,from,to])).rowCount)throw error('양 끝점에 대한 교체 엣지 후보가 이미 있습니다.',409);
+ return candidate(c,actor,'EDGE',{...common,name:'수동 교체 연결',kind,direction,fromCandidateId:from,toCandidateId:to,coordinates,lengthPx},geometry);
 }

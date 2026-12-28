@@ -1,17 +1,51 @@
 import {createHash} from 'node:crypto';
-import {reviewIndoorCandidateInTransaction} from './local-indoor.mjs';
-const CAMPUS='10000000-0000-0000-0000-000000000001',GEN='21000000-0000-0000-0000-000000000004';
+import {reviewIndoorCandidateInTransaction,promoteMigratedConnector} from './local-indoor.mjs';
+const CAMPUS='10000000-0000-0000-0000-000000000001',GEN='21000000-0000-0000-0000-000000000004',MANUAL_GEN='21000000-0000-0000-0000-000000000003';
 const fail=(m,s=409)=>Object.assign(Error(m),{statusCode:s});
 const uid=v=>typeof v==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(v);
 const digest=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
+// Only the common connector shapes created by the normal indoor review
+// path are eligible. Unmodelled metadata is blocked, never discarded.
+export function classifyConnectorDependencies(nodes,externalNodes,externalEdges,entrances,sharedLinks){
+ const inside=new Map(nodes.map(n=>[n.id,n])),outside=new Map(externalNodes.map(n=>[n.id,n])),links=new Map(sharedLinks.map(l=>[l.id,l])),usedEntrances=new Set(),connectors=[];
+ let unsupported=0;
+ for(const edge of externalEdges){
+  const ia=inside.get(edge.from_node_id),ib=inside.get(edge.to_node_id),inner=ia||ib,other=outside.get(ia?edge.to_node_id:edge.from_node_id);
+  const distance=Number(edge.distance_m),accessible=!['STAIRS','ESCALATOR'].includes(edge.kind);
+  const typical=inner&&!((ia&&ib)||(!ia&&!ib))&&other?.is_active&&other.approved_at&&other.approved_by&&other.campus_id===CAMPUS&&edge.coordinate_space==='FLOOR_IMAGE'&&edge.points===null&&Array.isArray(edge.source_path)&&edge.source_path.length===0&&edge.walkable===true&&edge.accessible===accessible&&edge.accessibility_status==='UNKNOWN'&&edge.grade_quality==='UNKNOWN'&&edge.slope_ratio===null&&Number.isFinite(distance)&&distance>=.01&&distance<=1000&&Math.abs(Number(edge.base_cost)-distance)<1e-6&&edge.has_stairs===(edge.kind==='STAIRS')&&edge.has_elevator===(edge.kind==='ELEVATOR')&&edge.has_escalator===(edge.kind==='ESCALATOR')&&['FORWARD','BIDIRECTIONAL'].includes(edge.direction);
+  if(!typical){unsupported++;continue;}
+  const a=ia?inner:other,b=ia?other:inner;
+  if(edge.from_floor_plan_id!==(a.floor_plan_id??null)||edge.to_floor_plan_id!==(b.floor_plan_id??null)){unsupported++;continue;}
+  let entrance=null,relation=null;
+  if(edge.scope==='TRANSFER'&&edge.kind==='TRANSFER'&&other.scope==='OUTDOOR'&&other.floor_id===null&&edge.shared_structure_link_id===null){
+   const matches=entrances.filter(v=>v.indoor_node_id===inner.id&&v.outdoor_node_id===other.id&&v.floor_id===inner.floor_id&&v.building_id===inner.building_id&&v.kind==='OUTDOOR_TRANSFER'&&v.space_id===null&&v.accessible===true);
+   if(matches.length!==1||usedEntrances.has(matches[0].id)){unsupported++;continue;}entrance=matches[0];relation='TRANSFER';usedEntrances.add(entrance.id);
+  }else if(edge.scope==='INDOOR'&&other.scope==='INDOOR'&&other.floor_id!==inner.floor_id&&other.coordinate_space==='FLOOR_IMAGE'&&other.plan_current===true&&other.floor_plan_id){
+   if((edge.kind==='STAIRS'&&(inner.kind!=='STAIR'||other.kind!=='STAIR'))||(edge.kind==='ELEVATOR'&&(inner.kind!=='ELEVATOR'||other.kind!=='ELEVATOR'))){unsupported++;continue;}
+   const shared=edge.shared_structure_link_id&&links.get(edge.shared_structure_link_id);
+   if(inner.building_id===other.building_id&&edge.shared_structure_link_id===null&&['STAIRS','ELEVATOR','ESCALATOR'].includes(edge.kind))relation='SAME_BUILDING_VERTICAL';
+   else if(inner.building_id!==other.building_id&&shared?.verified_active&&((shared.from_floor_id===inner.floor_id&&shared.to_floor_id===other.floor_id)||(shared.to_floor_id===inner.floor_id&&shared.from_floor_id===other.floor_id))&&((shared.connector_class==='PASSAGE'&&edge.kind==='WALK')||(shared.connector_class==='VERTICAL'&&['STAIRS','ELEVATOR','ESCALATOR'].includes(edge.kind))))relation='SHARED_STRUCTURE';
+  }
+  if(!relation){unsupported++;continue;}
+  connectors.push({id:edge.id,edge,innerNodeId:inner.id,externalNode:other,entrance,relation});
+ }
+ return {connectors,unsupported,unmatchedEntrances:entrances.filter(e=>!usedEntrances.has(e.id)).length};
+}
 export async function migrationPreview(c,r,lock=false){
- const nodes=(await c.query(`select id,name,kind::text,coordinate_space::text,st_asgeojson(position)::jsonb->'coordinates' point,space_id,room_feature_ordinal,elevation_m,accessible,accessibility_status,floor_plan_id,reconstruction_id,approved_at from campus_flow.routing_nodes where floor_id=$1 and is_active order by id ${lock?'for update':''}`,[r.floor_id])).rows;
- const nodeIds=nodes.map(n=>n.id);
- const edges=(await c.query(`select e.id,e.from_node_id,e.to_node_id,e.scope::text,e.kind::text,e.direction::text,e.coordinate_space::text,st_asgeojson(e.path_geometry)::jsonb->'coordinates' points,e.distance_m,e.base_cost,e.slope_ratio,e.walkable,e.accessible,e.accessibility_status,e.shared_structure_link_id,e.approved_at from campus_flow.routing_edges e where e.is_active and (e.from_node_id=any($1::uuid[]) or e.to_node_id=any($1::uuid[])) order by e.id ${lock?'for update':''}`,[nodeIds])).rows;
- const edgeIds=edges.map(e=>e.id);
- const candidates=(await c.query(`select id,entity_kind::text,status::text,original_payload from campus_flow.candidates where campus_id=$1 and generator_version_id=$2 and original_payload->>'reconstructionId'=$3 and original_payload->>'planId'=$4 order by id ${lock?'for update':''}`,[CAMPUS,GEN,r.reviewed_reconstruction_id,r.draft_plan_id])).rows;
+ const nodes=(await c.query(`select id,name,scope::text,kind::text,building_id,floor_id,coordinate_space::text,st_asgeojson(position)::jsonb->'coordinates' point,space_id,room_feature_ordinal,elevation_m,accessible,accessibility_status,floor_plan_id,reconstruction_id,approved_at from campus_flow.routing_nodes where floor_id=$1 and is_active order by id ${lock?'for update':''}`,[r.floor_id])).rows;
+ const nodeIds=nodes.map(n=>n.id),nodeSet=new Set(nodeIds);
+ const allEdges=(await c.query(`select e.id,e.from_node_id,e.to_node_id,e.scope::text,e.kind::text,e.direction::text,e.coordinate_space::text,st_asgeojson(e.path_geometry)::jsonb->'coordinates' points,e.source_path,e.distance_m,e.base_cost,e.slope_ratio,e.grade_quality,e.walkable,e.accessible,e.accessibility_status,e.has_stairs,e.has_elevator,e.has_escalator,e.from_floor_plan_id,e.to_floor_plan_id,e.shared_structure_link_id,e.approved_at from campus_flow.routing_edges e where e.is_active and (e.from_node_id=any($1::uuid[]) or e.to_node_id=any($1::uuid[])) order by e.id ${lock?'for update':''}`,[nodeIds])).rows;
+ const edges=allEdges.filter(e=>e.scope==='INDOOR'&&nodeSet.has(e.from_node_id)&&nodeSet.has(e.to_node_id)&&e.shared_structure_link_id===null),edgeSet=new Set(edges.map(e=>e.id));
+ const externalEdges=allEdges.filter(e=>!edgeSet.has(e.id)),edgeIds=allEdges.map(e=>e.id);
+ const externalIds=[...new Set(externalEdges.flatMap(e=>[e.from_node_id,e.to_node_id]).filter(id=>!nodeSet.has(id)))];
+ const externalNodes=externalIds.length?(await c.query(`select n.id,n.name,n.campus_id,n.scope::text,n.kind::text,n.floor_id,n.building_id,n.floor_plan_id,n.reconstruction_id,n.coordinate_space::text,st_asgeojson(n.position)::jsonb->'coordinates' point,n.approved_at,n.approved_by,n.is_active,p.is_current plan_current from campus_flow.routing_nodes n left join campus_flow.floor_plans p on p.id=n.floor_plan_id where n.id=any($1::uuid[]) order by n.id ${lock?'for share of n':''}`,[externalIds])).rows:[];
+ const entrances=(await c.query(`select id,building_id,floor_id,space_id,indoor_node_id,outdoor_node_id,kind::text,name,accessible from campus_flow.entrances where is_active and (indoor_node_id=any($1::uuid[]) or outdoor_node_id=any($1::uuid[])) order by id ${lock?'for update':''}`,[nodeIds])).rows;
+ const linkIds=[...new Set(externalEdges.map(e=>e.shared_structure_link_id).filter(Boolean))];
+ if(lock&&linkIds.length)await c.query(`select s.id from campus_geo.physical_building_structures s where s.id in(select l.structure_id from campus_geo.structure_floor_links l where l.id=any($1::uuid[])) order by s.id for share`,[linkIds]);
+ const sharedLinks=linkIds.length?(await c.query(`select l.id,l.structure_id,l.from_floor_id,l.to_floor_id,l.connector_class,l.physical_elevation_difference_m,exists(select 1 from campus_geo.current_verified_structure_links v where v.id=l.id) verified_active,(select max(id) from campus_geo.structure_floor_link_reviews v where v.link_id=l.id) latest_link_review,(select max(r.id) from campus_geo.structure_member_reviews r where r.structure_id=l.structure_id) latest_member_review from campus_geo.structure_floor_links l where l.id=any($1::uuid[]) order by l.id`,[linkIds])).rows:[];
+ const classified=classifyConnectorDependencies(nodes,externalNodes,externalEdges,entrances,sharedLinks);
+ const candidates=(await c.query(`select id,entity_kind::text,status::text,original_payload from campus_flow.candidates where campus_id=$1 and (generator_version_id=$2 or (generator_version_id=$5 and original_payload->>'migrationReplacementId'=$6)) and original_payload->>'reconstructionId'=$3 and original_payload->>'planId'=$4 order by id ${lock?'for update':''}`,[CAMPUS,GEN,r.reviewed_reconstruction_id,r.draft_plan_id,MANUAL_GEN,r.id])).rows;
  const dep=(await c.query(`select
-  (select count(*)::int from campus_flow.entrances where is_active and (indoor_node_id=any($1::uuid[]) or outdoor_node_id=any($1::uuid[]))) entrances,
   (select count(*)::int from campus_geo.current_room_reviews a join campus_geo.floor_reconstructions q on q.id=a.reconstruction_id where q.source_plan_id=$3 and q.is_active) room_labels,
   (select count(*)::int from campus_geo.current_facility_reviews a join campus_geo.floor_reconstructions q on q.id=a.reconstruction_id where q.source_plan_id=$3 and q.is_active) facilities,
   (select count(*)::int from campus_geo.walkable_areas a join campus_geo.floor_reconstructions q on q.id=a.reconstruction_id join campus_geo.current_walkable_area_reviews v on v.area_id=a.id and v.state='OPEN' where q.source_plan_id=$3 and q.is_active) walkable_areas,
@@ -19,14 +53,14 @@ export async function migrationPreview(c,r,lock=false){
   (select count(*)::int from campus_ops.hardware where target_node_id=any($1::uuid[]) and is_active) hardware_mappings,
   (select count(*)::int from campus_ops.current_route_reviews where edge_id=any($2::uuid[])) route_reviews,
   (select count(*)::int from campus_flow.route_edge_state where edge_id=any($2::uuid[])) legacy_route_state`,[nodeIds,edgeIds,r.prior_plan_id])).rows[0];
- dep.external_edges=edges.filter(e=>e.scope!=='INDOOR'||!nodeIds.includes(e.from_node_id)||!nodeIds.includes(e.to_node_id)||e.shared_structure_link_id!==null).length;
- dep.unsupported_nodes=nodes.filter(n=>n.coordinate_space!=='FLOOR_IMAGE'||n.floor_plan_id!==r.prior_plan_id||n.space_id!==null||n.room_feature_ordinal!==null||n.elevation_m!==null||!n.accessible||n.accessibility_status!=='UNKNOWN').length;
- dep.unsupported_edges=edges.filter(e=>e.coordinate_space!=='FLOOR_IMAGE'||!e.walkable||!e.accessible||e.accessibility_status!=='UNKNOWN'||e.slope_ratio!==null||e.kind!=='WALK'||Math.abs(e.base_cost-e.distance_m)>1e-6).length;
- if(nodes.length>512||edges.length>2048)dep.migration_capacity=1;
+ dep.entrances=classified.unmatchedEntrances;dep.external_edges=classified.unsupported;
+ dep.unsupported_nodes=nodes.filter(n=>n.scope!=='INDOOR'||n.coordinate_space!=='FLOOR_IMAGE'||n.floor_plan_id!==r.prior_plan_id||n.space_id!==null||n.room_feature_ordinal!==null||n.elevation_m!==null||!n.accessible||n.accessibility_status!=='UNKNOWN').length;
+ dep.unsupported_edges=edges.filter(e=>e.coordinate_space!=='FLOOR_IMAGE'||!e.walkable||e.accessible!==!['STAIRS','ESCALATOR'].includes(e.kind)||e.accessibility_status!=='UNKNOWN'||e.grade_quality!=='UNKNOWN'||e.slope_ratio!==null||!['WALK','STAIRS','ELEVATOR','RAMP','ESCALATOR'].includes(e.kind)||e.has_stairs!==(e.kind==='STAIRS')||e.has_elevator!==(e.kind==='ELEVATOR')||e.has_escalator!==(e.kind==='ESCALATOR')||Math.abs(e.base_cost-e.distance_m)>1e-6).length;
+ if(nodes.length>512||allEdges.length>2048||classified.connectors.length>128)dep.migration_capacity=1;
  const blockers=Object.entries(dep).filter(([,v])=>v>0).map(([key,count])=>({key,count}));
- const token=digest({prior:r.prior_plan_id,draft:r.draft_plan_id,reviewed:r.reviewed_reconstruction_id,nodes,edges,candidates,dep});
- const slim=c=>{const p=c.original_payload;return {id:c.id,entity_kind:c.entity_kind,status:c.status,original_payload:{name:p.name,kind:p.kind,point:p.point,localKey:p.localKey,fromCandidateId:p.fromCandidateId,toCandidateId:p.toCandidateId,direction:p.direction,lengthPx:p.lengthPx}};};
- return {nodes,edges,draftNodes:candidates.filter(c=>c.entity_kind==='NODE'&&c.status==='CANDIDATE').map(slim),draftEdges:candidates.filter(c=>c.entity_kind==='EDGE'&&c.status==='CANDIDATE').map(slim),blockers,graphToken:token};
+ const token=digest({prior:r.prior_plan_id,draft:r.draft_plan_id,reviewed:r.reviewed_reconstruction_id,nodes,allEdges,externalNodes,entrances,sharedLinks,candidates,dep});
+ const slim=c=>{const p=c.original_payload;return {id:c.id,entity_kind:c.entity_kind,status:c.status,original_payload:{name:p.name,kind:p.kind,point:p.point,localKey:p.localKey??(p.migrationReplacementId?'manual-'+c.id.slice(0,8):null),fromCandidateId:p.fromCandidateId,toCandidateId:p.toCandidateId,direction:p.direction,lengthPx:p.lengthPx}};};
+ return {nodes,edges,connectors:classified.connectors,draftNodes:candidates.filter(c=>c.entity_kind==='NODE'&&c.status==='CANDIDATE').map(slim),draftEdges:candidates.filter(c=>c.entity_kind==='EDGE'&&c.status==='CANDIDATE').map(slim),blockers,graphToken:token};
 }
 export async function getFloorMigrationPreview(pool,replacementId){
  if(!uid(replacementId))throw fail('교체 초안 ID 오류',400);
@@ -37,6 +71,13 @@ function bindMappings(values,prior,candidates,kind){
  if(!Array.isArray(values)||values.length!==prior.length||values.length>(kind==='node'?512:2048))throw fail('모든 기존 '+kind+'에 일대일 새 후보 대응을 지정하십시오.',400);
  const olds=new Map(prior.map(n=>[n.id,n])),news=new Map(candidates.map(c=>[c.id,c])),mapped=new Map(),used=new Set();
  for(const m of values){if(!m||!uid(m.oldId)||!uid(m.candidateId)||mapped.has(m.oldId)||used.has(m.candidateId)||!olds.has(m.oldId)||!news.has(m.candidateId))throw fail('중복되거나 원본/새 후보에 속하지 않는 대응이 있습니다.',400);mapped.set(m.oldId,{old:olds.get(m.oldId),candidate:news.get(m.candidateId)});used.add(m.candidateId);}
+ return mapped;
+}
+function bindConnectorMappings(values,prior,confirmed){
+ if(!Array.isArray(values)||values.length!==prior.length||values.length>128)throw fail('모든 실내외·층간 연결의 실제 측정 거리와 대응 확인이 필요합니다.',400);
+ if(prior.length&&confirmed!==true)throw fail('외부 연결 물리 관계와 측정값을 별도로 확인하십시오.',400);
+ const known=new Map(prior.map(c=>[c.id,c])),mapped=new Map();
+ for(const x of values){if(!x||!uid(x.oldId)||mapped.has(x.oldId)||!known.has(x.oldId)||x.confirmPhysical!==true||typeof x.distanceM!=='number'||!Number.isFinite(x.distanceM)||x.distanceM<.01||x.distanceM>1000)throw fail('실내외·층간 연결 대응 중복 또는 실측거리 오류',400);mapped.set(x.oldId,{...known.get(x.oldId),distanceM:x.distanceM});}
  return mapped;
 }
 function getScale(body,rec){
@@ -51,7 +92,7 @@ export async function activateMappedFloor(c,actor,r,body,reason){
  const preview=await migrationPreview(c,r,true);
  if(!preview.nodes.length||preview.blockers.length)throw fail('외부 연결 또는 별도 승인 의존성이 있습니다. 해당 전환 검토를 완료해야 합니다.');
  if(preview.graphToken!==body.graphToken)throw fail('기존 지도 또는 초안 후보가 변경되었습니다. 대응표를 새로 확인하십시오.');
- const nodes=bindMappings(body.nodeMappings,preview.nodes,preview.draftNodes,'node'),edges=bindMappings(body.edgeMappings,preview.edges,preview.draftEdges,'edge');
+ const nodes=bindMappings(body.nodeMappings,preview.nodes,preview.draftNodes,'node'),edges=bindMappings(body.edgeMappings,preview.edges,preview.draftEdges,'edge'),connectors=bindConnectorMappings(body.connectorMappings??[],preview.connectors,body.confirmConnectorMappings);
  for(const {old,candidate} of nodes.values())if(old.kind!==candidate.original_payload.kind)throw fail('노드 유형이 변경되는 대응은 별도 검토가 필요합니다.');
  for(const {old,candidate} of edges.values()){
   const p=candidate.original_payload,a=nodes.get(old.from_node_id)?.candidate.id,b=nodes.get(old.to_node_id)?.candidate.id;
@@ -61,7 +102,9 @@ export async function activateMappedFloor(c,actor,r,body,reason){
  const scale=getScale(body,rec);
  // Old and new graphs switch in one transaction. No intermediate public
  // snapshot is visible. Existing UUIDs and approvals remain historical.
- await c.query('update campus_flow.routing_edges set is_active=false where id=any($1::uuid[]) and is_active',[preview.edges.map(e=>e.id)]);
+ const retiredEntrances=preview.connectors.filter(x=>x.entrance).map(x=>x.entrance.id);
+ if(retiredEntrances.length){const n=await c.query('update campus_flow.entrances set is_active=false where id=any($1::uuid[]) and is_active',[retiredEntrances]);if(n.rowCount!==retiredEntrances.length)throw fail('출입구 상태가 변경되었습니다.',409);}
+ const retiredEdges=[...preview.edges.map(e=>e.id),...preview.connectors.map(c=>c.id)];const oldEdges=await c.query('update campus_flow.routing_edges set is_active=false where id=any($1::uuid[]) and is_active',[retiredEdges]);if(oldEdges.rowCount!==retiredEdges.length)throw fail('기존 연결 상태가 변경되었습니다.',409);
  await c.query('update campus_flow.routing_nodes set is_active=false where id=any($1::uuid[]) and is_active',[preview.nodes.map(n=>n.id)]);
  await c.query('update campus_geo.floor_reconstructions set is_active=false where source_plan_id=$1 and is_active',[r.prior_plan_id]);
  await c.query('update campus_flow.floor_plans set is_current=false where id=$1 and is_current',[r.prior_plan_id]);
@@ -71,7 +114,14 @@ export async function activateMappedFloor(c,actor,r,body,reason){
  const nodeMappings=[],edgeMappings=[];
  for(const {old,candidate} of nodes.values()){const p=await reviewIndoorCandidateInTransaction(c,actor,{candidateId:candidate.id,decision:'APPROVED',reason},old.name?{mappedNodeLabel:old.name}:{});nodeMappings.push({oldId:old.id,candidateId:candidate.id,newId:p.promotedId});}
  for(const {old,candidate} of edges.values()){const p=await reviewIndoorCandidateInTransaction(c,actor,{candidateId:candidate.id,decision:'APPROVED',reason});edgeMappings.push({oldId:old.id,candidateId:candidate.id,newId:p.promotedId});}
- const migration=(await c.query(`insert into campus_geo.floor_replacement_migrations(replacement_id,source_graph_sha256,scale_id,node_mappings,edge_mappings,reviewer_id,reason) values($1,$2,$3,$4::jsonb,$5::jsonb,$6,$7) returning id`,[r.id,preview.graphToken,scaleId,JSON.stringify(nodeMappings),JSON.stringify(edgeMappings),actor,reason])).rows[0];
+ const nodeByOld=new Map(nodeMappings.map(n=>[n.oldId,n.newId])),connectorMappings=[],entranceMappings=[];
+ for(const x of connectors.values()){
+  const e=x.edge,a=nodeByOld.get(e.from_node_id)||e.from_node_id,b=nodeByOld.get(e.to_node_id)||e.to_node_id;
+  const p=await promoteMigratedConnector(c,actor,{oldEdge:e,fromNodeId:a,toNodeId:b,distanceM:x.distanceM,entrance:x.entrance,replacementId:r.id,reason});
+  connectorMappings.push({oldId:e.id,newId:p.newId,candidateId:p.candidateId,relation:x.relation,externalNodeId:x.externalNode.id,fromNodeId:a,toNodeId:b,previousDistanceM:Number(e.distance_m),distanceM:x.distanceM,kind:e.kind,direction:e.direction,sharedStructureLinkId:e.shared_structure_link_id});
+  if(x.entrance)entranceMappings.push({oldId:x.entrance.id,newId:p.newEntranceId,oldEdgeId:e.id,newEdgeId:p.newId,externalNodeId:x.externalNode.id});
+ }
+ const migration=(await c.query(`insert into campus_geo.floor_replacement_migrations(replacement_id,source_graph_sha256,scale_id,node_mappings,edge_mappings,connector_mappings,entrance_mappings,reviewer_id,reason) values($1,$2,$3,$4::jsonb,$5::jsonb,$6::jsonb,$7::jsonb,$8,$9) returning id`,[r.id,preview.graphToken,scaleId,JSON.stringify(nodeMappings),JSON.stringify(edgeMappings),JSON.stringify(connectorMappings),JSON.stringify(entranceMappings),actor,reason])).rows[0];
  await c.query(`update campus_geo.floor_plan_replacements set state='ACTIVATED',resolved_by=$2,resolved_at=now(),resolution_reason=$3 where id=$1`,[r.id,actor,reason]);
- return {migrationId:migration.id,scaleId,nodeMappings,edgeMappings};
+ return {migrationId:migration.id,scaleId,nodeMappings,edgeMappings,connectorMappings,entranceMappings};
 }

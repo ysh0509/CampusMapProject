@@ -45,3 +45,7 @@ build/
 
 # Native DEM evidence may be user-supplied under separate terms; explicitly review license before tracking.
 /database/seed/dgu-seoul-native-dem-evidence.json
+
+# Local Python test bytecode
+__pycache__/
+*.py[cod]

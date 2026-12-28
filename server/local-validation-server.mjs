@@ -1252,7 +1252,7 @@ async function handleApi(request, response, pathname) {
         if(body.action==='analyze_plan'){sendJson(response,200,await analyzeFloorPlan(pool,mediaRoot,actor,body,authenticated));return true;}
         if(body.action==='review_redraw'){sendJson(response,200,await reviewFloorRedraw(pool,actor,body,authenticated));return true;}
         if(body.action==='resolve_floor_gap'){sendJson(response,200,await resolveFloorRedrawGap(pool,actor,body,authenticated));return true;}
-        if(['activate_replacement','activate_mapped_replacement','cancel_replacement'].includes(body.action)){sendJson(response,200,await floorReplacementCommand(pool,actor,body,authenticated));return true;}
+        if(['activate_replacement','activate_mapped_replacement','cancel_replacement','propose_migration_node','propose_migration_edge'].includes(body.action)){sendJson(response,200,await floorReplacementCommand(pool,actor,body,authenticated));return true;}
         if(['create_walkable_area','review_walkable_area'].includes(body.action)){sendJson(response,200,await walkableAreaCommand(pool,actor,body,authenticated));return true;}
         if(body.action==='review_facility'){sendJson(response,200,await reviewFacility(pool,actor,body,authenticated));return true;}
         if(body.action==='review_room_label'){sendJson(response,200,await reviewRoomLabel(pool,actor,body,authenticated));return true;}
