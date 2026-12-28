@@ -59,12 +59,11 @@ export {NODE_GENERATOR,EDGE_GENERATOR};
 
 const ACCESS=new Set(['UNKNOWN','VERIFIED_ACCESSIBLE','VERIFIED_INACCESSIBLE']);
 function finite(v,min,max,label){if(typeof v!=='number'||!Number.isFinite(v)||v<min||v>max)throw err(label+' 범위 오류');return v;}
-export async function reviewCampusSurveyCandidate(pool,actor,body,authenticated=false){
+async function reviewSurveyCandidateInTx(c,actor,body){
  const id=uuid(body.candidateId),decision=String(body.decision||'');
  if(!['APPROVED','REJECTED'].includes(decision))throw err('명시적인 후보 검토 결정 필요');
  if(decision==='APPROVED'&&body.confirmObserved!==true)throw err('실제 통행 및 위치 검토 확인 필요');
  const reason=String(body.reason||'').trim().slice(0,500);if(!reason)throw err('검토 근거를 입력하십시오.');
- return tx(pool,actor,authenticated,async c=>{
   const v=(await c.query(`select x.*,coalesce((x.original_payload->>'serviceAreaId')::uuid,i.service_area_id) service_area_id,i.service_area_id base_service_area_id,i.evidence_sha256,i.id import_id,i.job_id primary_job_id from campus_flow.candidates x left join campus_geo.campus_survey_supplementary_jobs sj on sj.job_id=x.processing_job_id join campus_geo.campus_survey_imports i on i.job_id=x.processing_job_id or i.id=sj.import_id where x.id=$1 and x.campus_id=$2 and x.generator_version_id=any($3::uuid[]) for update of x`,[id,CAMPUS,[NODE_GENERATOR,EDGE_GENERATOR]])).rows[0];if(!v||v.status!=='CANDIDATE')throw err('검토 대기 중인 캠퍼스 조사 후보가 아닙니다.',409);
   const p=v.original_payload;
   if(decision==='REJECTED'){await c.query('select campus_flow.record_candidate_decision($1,$2::campus_flow.candidate_status,$3,null,null,$4)',[id,decision,actor,reason]);await audit(c,actor,'LOCAL_CAMPUS_SURVEY_REJECT',id,{reason});return {id,decision};}
@@ -109,6 +108,39 @@ export async function reviewCampusSurveyCandidate(pool,actor,body,authenticated=
   await c.query(`insert into campus_geo.campus_survey_approval_details(candidate_id,accessibility_status,elevation_status,elevation_m,grade_status,slope_ratio,direction,reviewer_id,reason) values($1,$2,$3,$4,$5,$6,$7,$8,$9)`,[id,accessibility,elevationStatus,elevationM,gradeStatus,slope,direction,actor,reason]);
   await audit(c,actor,'LOCAL_CAMPUS_SURVEY_APPROVE',id,{promotedId,elevationStatus,elevationM,gradeStatus,slopeRatio:slope,direction,accessibilityStatus:accessibility});
   return {id,decision,promotedId,elevationStatus,gradeStatus,slopeRatio:slope,accessibilityStatus:accessibility};
+}
+export async function reviewCampusSurveyCandidate(pool,actor,body,authenticated=false){
+ return tx(pool,actor,authenticated,c=>reviewSurveyCandidateInTx(c,actor,body));
+}
+
+// Explicit same-source-way group only: an admin selects the exact segments,
+// confirms all observations, and chooses direction. No campus-wide inferred
+// approvals, no accessibility inference, and no partial transaction.
+export async function reviewCampusSurveyBatch(pool,actor,body,authenticated=false){
+ const imp=uuid(body.importId),ids=body.candidateIds;
+ if(!Array.isArray(ids)||ids.length<1||ids.length>64||new Set(ids).size!==ids.length)throw err('1~64개의 서로 다른 실외 구간 후보를 선택하십시오.');
+ ids.forEach(uuid);
+ const direction=body.direction,gradePolicy=body.gradePolicy||'UNKNOWN',reason=String(body.reason||'').trim().slice(0,500);
+ if(body.confirmObserved!==true||!reason||!['BIDIRECTIONAL','FORWARD','REVERSE'].includes(direction)||!['UNKNOWN','BEST_AVAILABLE_ESTIMATE'].includes(gradePolicy))throw err('선택 구간 전체의 통행·방향·검토 근거 확인 필요');
+ return tx(pool,actor,authenticated,async c=>{
+  await c.query('select pg_advisory_xact_lock(hashtext($1))',['survey-batch:'+imp]);
+  const imported=(await c.query('select id,job_id from campus_geo.campus_survey_imports where id=$1 and campus_id=$2 for share',[imp,CAMPUS])).rows[0];if(!imported)throw err('교내 조사 원본 없음',404);
+  const edges=(await c.query(`select id,status::text,original_payload from campus_flow.candidates where processing_job_id=$1 and campus_id=$2 and id=any($3::uuid[]) and entity_kind='EDGE' and generator_version_id=$4 order by id for update`,[imported.job_id,CAMPUS,ids,EDGE_GENERATOR])).rows;
+  if(edges.length!==ids.length||edges.some(e=>e.status!=='CANDIDATE'||e.original_payload.method!=='OSM_CAMPUS_SURVEY'||!e.original_payload.sourceWayId)||new Set(edges.map(e=>String(e.original_payload.sourceWayId))).size!==1)throw err('같은 OSM 원본 길의 검토 대기 구간만 일괄 승인할 수 있습니다.',409);
+  const nodeIds=[...new Set(edges.flatMap(e=>[uuid(e.original_payload.fromCandidateId),uuid(e.original_payload.toCandidateId)]))].sort();
+  const endpoints=(await c.query(`select id,status::text,original_payload from campus_flow.candidates where processing_job_id=$1 and campus_id=$2 and id=any($3::uuid[]) and entity_kind='NODE' and generator_version_id=$4 order by id for update`,[imported.job_id,CAMPUS,nodeIds,NODE_GENERATOR])).rows;
+  if(endpoints.length!==nodeIds.length||endpoints.some(n=>!['CANDIDATE','APPROVED'].includes(n.status)))throw err('끝점 후보가 누락되었거나 거절되었습니다.',409);
+  const pending=endpoints.filter(n=>n.status==='CANDIDATE');if(pending.length&&body.confirmEndpoints!==true)throw err('함께 등록할 미승인 끝점 위치도 명시적으로 확인하십시오.',409);
+  const batchId=randomUUID(),base={decision:'APPROVED',confirmObserved:true,reason,accessibilityStatus:'UNKNOWN'};
+  const nodeResults=[],edgeResults=[];
+  for(const n of pending)nodeResults.push(await reviewSurveyCandidateInTx(c,actor,{...base,candidateId:n.id,elevationStatus:'UNKNOWN'}));
+  for(const e of edges){
+   const p=e.original_payload;let gradeStatus='UNKNOWN';
+   if(gradePolicy==='BEST_AVAILABLE_ESTIMATE'){if(p.nativeDemGradeRatio!=null)gradeStatus='NATIVE_DEM_ESTIMATE';else if(p.estimatedTopoGradeRatio!=null&&p.lengthM>=20)gradeStatus='TOPOGRAPHIC_TIN_ESTIMATE';else if(p.coarseDemGradeRatio!=null&&p.lengthM>=30)gradeStatus='COARSE_ESTIMATE';}
+   edgeResults.push(await reviewSurveyCandidateInTx(c,actor,{...base,candidateId:e.id,direction,gradeStatus}));
+  }
+  await audit(c,actor,'LOCAL_CAMPUS_SURVEY_BATCH_APPROVE',batchId,{importId:imp,sourceWayId:edges[0].original_payload.sourceWayId,edgeIds:edges.map(e=>e.id),nodeIds:pending.map(n=>n.id),direction,gradePolicy,reason,accessibilityStatus:'UNKNOWN'});
+  return {batchId,sourceWayId:edges[0].original_payload.sourceWayId,nodeResults,edgeResults};
  });
 }
 

@@ -83,6 +83,17 @@ async def main():
    await page.locator('#survey-map .map-feature').first.dispatch_event('click')
    await expect(page.locator('#review-form')).to_be_visible()
    await expect(page.locator('#edge-fields')).to_be_visible()
+   await expect(page.locator('#batch-review-form')).to_be_visible()
+   batch=page.locator('#batch-review-form')
+   checked=await batch.locator('input[name=candidateIds]:checked').count();assert checked==1
+   batch_id=await batch.locator('input[name=candidateIds]:checked').input_value()
+   await batch.locator('[name=direction]').select_option('BIDIRECTIONAL')
+   await batch.locator('[name=reason]').fill('DISPOSABLE SYNTHETIC UI group review')
+   await batch.locator('[name=confirmEndpoints]').check();await batch.locator('[name=confirmObserved]').check()
+   page.once('dialog',lambda dialog: asyncio.create_task(dialog.accept()))
+   await batch.locator('button[type=submit]').click();await expect(page.locator('#status')).to_contain_text('일괄 승인 완료',timeout=10000)
+   group_state=await (await page.request.get(ORIGIN+'/api/local/outdoor-survey/candidates')).json()
+   assert next(c for c in group_state['candidates'] if c['id']==batch_id)['status']=='APPROVED'
    assert await page.locator('#counts').count()==1
    original=await (await page.request.get(ORIGIN+'/api/local/outdoor-survey')).json()
    edge=next(e for e in original['edges'] if e['lengthM']>25)
@@ -103,6 +114,6 @@ async def main():
   assert not remote,remote
   screenshot=os.environ.get('CAMPUS_SCREENSHOT');
   if screenshot:await page.screenshot(path=screenshot)
-  print(json.dumps({'browser':'chromium','outdoorProfiles':3,'outdoorSnapshotRequests':outdoor_requests,'indoorRouteUI':True,'integratedRouteUI':True,'localVectorBasemap':True,'optionalTileControl':os.environ.get('CAMPUS_TEST_OPTIONAL_TILES')=='1','localAuthenticationUI':True,'localAccountsUI':True,'indoorAdminUI':True,'sourceCropUI':True,'operationsUI':True,'pageErrors':errors,'externalRequestsBlocked':len(remote),'hostedDatabaseRequests':sum('supabase' in u.lower() for u in remote)}))
+  print(json.dumps({'browser':'chromium','outdoorProfiles':3,'outdoorSnapshotRequests':outdoor_requests,'indoorRouteUI':True,'integratedRouteUI':True,'localVectorBasemap':True,'optionalTileControl':os.environ.get('CAMPUS_TEST_OPTIONAL_TILES')=='1','localAuthenticationUI':True,'localAccountsUI':True,'indoorAdminUI':True,'sourceCropUI':True,'surveyBatchUI':os.environ.get('CAMPUS_EXPECT_SURVEY')=='1','operationsUI':True,'pageErrors':errors,'externalRequestsBlocked':len(remote),'hostedDatabaseRequests':sum('supabase' in u.lower() for u in remote)}))
   await browser.close()
 asyncio.run(main())

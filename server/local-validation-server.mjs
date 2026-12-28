@@ -2,7 +2,7 @@ import { createReadStream } from 'node:fs';
 import { readFile, stat, realpath } from 'node:fs/promises';
 import { makeSnapshotReader, safeMediaKey } from './campus-public-data.mjs';
 import { makeLocalAdminAuth } from './local-admin-auth.mjs';
-import {stageCampusSurvey,listCampusSurveyCandidates,reviewCampusSurveyCandidate,reviewCampusSurveyLandmark,proposeCampusSurveyCorrection,stageKnownAccessApproach} from './campus-survey-stage.mjs';
+import {stageCampusSurvey,listCampusSurveyCandidates,reviewCampusSurveyCandidate,reviewCampusSurveyBatch,reviewCampusSurveyLandmark,proposeCampusSurveyCorrection,stageKnownAccessApproach} from './campus-survey-stage.mjs';
 import {loadCampusOutdoorSurvey,loadCampusMapContext} from './campus-outdoor-survey.mjs';
 import {listSharedStructures,sharedStructureCommand} from './shared-structure-review.mjs';
 import {constructionZoneCommand,listConstructionZones} from './construction-zone-review.mjs';
@@ -12,7 +12,7 @@ import { insertNormalizedNodeCandidates,stagePathOrigins,hydrateCandidateRows,sh
 import { listAccounts,changeAccount } from './local-admin-accounts.mjs';
 import { listIndoor,indoorCommand } from './local-indoor.mjs';
 import { operationsOverview,operationsCommand } from './local-operations.mjs';
-import { analyzeFloorPlan,reviewFloorRedraw,reviewRoomLabel,floorRedrawSvg } from './floorplan-reconstruction.mjs';
+import { analyzeFloorPlan,resolveFloorRedrawGap,reviewFloorRedraw,reviewRoomLabel,floorRedrawSvg } from './floorplan-reconstruction.mjs';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { Pool } from 'pg';
@@ -1217,7 +1217,7 @@ async function handleApi(request, response, pathname) {
     catch(error){sendJson(response,error.statusCode||404,{error:'로컬 원본 평면도 조회 실패'});}return true;
   }
   if(request.method==='GET' && pathname.startsWith('/api/local/indoor/redraw/')){
-    try{const svg=await floorRedrawSvg(pool,pathname.slice('/api/local/indoor/redraw/'.length),{publicOnly:false});applySecurityHeaders(response);response.writeHead(200,{'Content-Type':'image/svg+xml; charset=utf-8'});response.end(svg);}catch(error){sendJson(response,error.statusCode||404,{error:'재도면 조회 실패'});}return true;
+    try{const svg=await floorRedrawSvg(pool,pathname.slice('/api/local/indoor/redraw/'.length),{publicOnly:false,presentationMode:new URL(request.url,'http://localhost').searchParams.get('view')==='structure'?'structure':'graph'});applySecurityHeaders(response);response.writeHead(200,{'Content-Type':'image/svg+xml; charset=utf-8'});response.end(svg);}catch(error){sendJson(response,error.statusCode||404,{error:'재도면 조회 실패'});}return true;
   }
 
   if(pathname==='/api/local/operations'){
@@ -1234,6 +1234,7 @@ async function handleApi(request, response, pathname) {
       if(request.method==='POST'){requireLocalConfirmation(request);const body=await readJsonBody(request,12*1024*1024);const actor=request.localReviewerId??localReviewerId,authenticated=Boolean(request.localReviewerId);
         if(body.action==='analyze_plan'){sendJson(response,200,await analyzeFloorPlan(pool,mediaRoot,actor,body,authenticated));return true;}
         if(body.action==='review_redraw'){sendJson(response,200,await reviewFloorRedraw(pool,actor,body,authenticated));return true;}
+        if(body.action==='resolve_floor_gap'){sendJson(response,200,await resolveFloorRedrawGap(pool,actor,body,authenticated));return true;}
         if(['create_walkable_area','review_walkable_area'].includes(body.action)){sendJson(response,200,await walkableAreaCommand(pool,actor,body,authenticated));return true;}
         if(body.action==='review_facility'){sendJson(response,200,await reviewFacility(pool,actor,body,authenticated));return true;}
         if(body.action==='review_room_label'){sendJson(response,200,await reviewRoomLabel(pool,actor,body,authenticated));return true;}
@@ -1251,7 +1252,7 @@ async function handleApi(request, response, pathname) {
   if(pathname==='/api/local/outdoor-survey'){
     try{
      if(request.method==='GET'){sendJson(response,200,await loadCampusOutdoorSurvey());return true;}
-     if(request.method==='POST'){requireLocalConfirmation(request);const body=await readJsonBody(request);const actor=request.localReviewerId??localReviewerId,authenticated=Boolean(request.localReviewerId);if(body.action==='stage'){sendJson(response,200,await stageCampusSurvey(pool,actor,authenticated));return true;}if(body.action==='review'){sendJson(response,200,await reviewCampusSurveyCandidate(pool,actor,body,authenticated));return true;}if(['propose_manual_node','propose_manual_edge'].includes(body.action)){sendJson(response,200,await proposeCampusSurveyCorrection(pool,actor,body,authenticated));return true;}if(body.action==='stage_approach'){sendJson(response,200,await stageKnownAccessApproach(pool,actor,body,authenticated));return true;}if(body.action==='review_landmark'){sendJson(response,200,await reviewCampusSurveyLandmark(pool,actor,body,authenticated));return true;}throw Object.assign(new Error('지원하지 않는 교내 조사 명령'),{statusCode:400});}
+     if(request.method==='POST'){requireLocalConfirmation(request);const body=await readJsonBody(request);const actor=request.localReviewerId??localReviewerId,authenticated=Boolean(request.localReviewerId);if(body.action==='stage'){sendJson(response,200,await stageCampusSurvey(pool,actor,authenticated));return true;}if(body.action==='review'){sendJson(response,200,await reviewCampusSurveyCandidate(pool,actor,body,authenticated));return true;}if(body.action==='review_batch'){sendJson(response,200,await reviewCampusSurveyBatch(pool,actor,body,authenticated));return true;}if(['propose_manual_node','propose_manual_edge'].includes(body.action)){sendJson(response,200,await proposeCampusSurveyCorrection(pool,actor,body,authenticated));return true;}if(body.action==='stage_approach'){sendJson(response,200,await stageKnownAccessApproach(pool,actor,body,authenticated));return true;}if(body.action==='review_landmark'){sendJson(response,200,await reviewCampusSurveyLandmark(pool,actor,body,authenticated));return true;}throw Object.assign(new Error('지원하지 않는 교내 조사 명령'),{statusCode:400});}
     }catch(e){sendJson(response,e.statusCode||500,{error:e.statusCode?e.message:'캠퍼스 조사 후보 저장 실패'});return true;}
   }
   if(pathname==='/api/local/outdoor-survey/candidates'&&request.method==='GET'){sendJson(response,200,await listCampusSurveyCandidates(pool));return true;}
