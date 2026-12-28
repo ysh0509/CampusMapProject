@@ -359,3 +359,5 @@ button:focus-visible,input:focus-visible,select:focus-visible,.toggle:focus-visi
  .campus-local-map .leaflet-control-layers{position:absolute;top:0;right:0;left:auto;bottom:auto;margin:6px}.campus-local-map .leaflet-control-zoom{position:absolute;top:auto;bottom:5px;left:5px}.campus-local-map .campus-fit-control{position:absolute;top:auto;bottom:75px;left:5px}.campus-local-map .leaflet-control-scale{position:absolute;top:auto;bottom:100px;left:5px}.campus-local-map .campus-map-data-status{position:absolute;top:auto;right:0;bottom:65px;left:auto;margin:8px}}
 
 .search-result,.search-empty{display:block;text-align:left;padding:8px;border:0;background:transparent;width:100%;font-size:12px;color:var(--text-primary)}.search-result:hover,.search-result:focus{background:var(--glass-bg);cursor:pointer}.search-empty{color:var(--text-secondary)}
+
+@media(max-width:900px){.campus-local-map .campus-stations-control{position:absolute;top:auto;bottom:75px;left:88px;margin:8px}}

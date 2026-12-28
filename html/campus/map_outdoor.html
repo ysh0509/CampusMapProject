@@ -73,6 +73,14 @@
         <input id="endRoomInput" placeholder="예: 401">
       </div>
     </div>
+    <div class="route-mode-picker">
+      <p>경로 유형</p>
+      <div id="routeModePicker" role="group" aria-label="경로 유형">
+        <button type="button" data-mode="optimal" aria-pressed="true">추천</button>
+        <button type="button" data-mode="fastest" aria-pressed="false">최단 시간</button>
+        <button type="button" data-mode="stairs_avoid" aria-pressed="false">계단 회피</button>
+      </div>
+    </div>
     <div class="panel-actions">
       <button id="runRoute" class="primary-action" type="button">경로 찾기 <span>→</span></button>
       <div class="secondary-actions"><button id="viewIndoor" class="ghost" type="button" disabled>실내 구간 보기</button><button id="reset" class="secondary" type="button">초기화</button></div>

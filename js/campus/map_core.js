@@ -1,7 +1,8 @@
 /** Local, reviewed campus map. External background tiles are opt-in only. */
 export function initMap(containerId) {
-  const map=L.map(containerId,{zoomControl:false}).setView([37.5585,126.9980],18);
+  const map=L.map(containerId,{zoomControl:false,zoomSnap:.25,zoomDelta:.75}).setView([37.5585,126.9980],18);
   const container=map.getContainer();container.classList.add('campus-local-map');
+  const nearbyPane=map.createPane('campus-nearby');nearbyPane.style.zIndex='205';nearbyPane.style.pointerEvents='none';
   const referencePane=map.createPane('campus-reference');referencePane.style.zIndex='220';referencePane.style.pointerEvents='none';
   const referenceLabels=map.createPane('campus-reference-labels');referenceLabels.style.zIndex='230';referenceLabels.style.pointerEvents='none';
   const pane=map.createPane('campus-base');pane.style.zIndex='250';pane.style.pointerEvents='none';
@@ -15,7 +16,8 @@ export function initMap(containerId) {
   const contextLayer=L.layerGroup().addTo(map);
   L.control.layers({}, {'OSM 참고 지도 (미검토)':contextLayer,'외부 OpenStreetMap 배경':tiles},{position:'bottomright',collapsed:false}).addTo(map);
   const fitControl=L.control({position:'bottomleft'});
-  fitControl.onAdd=()=>{const button=L.DomUtil.create('button','campus-fit-control');button.type='button';button.textContent='캠퍼스 전체';button.disabled=true;L.DomEvent.disableClickPropagation(button);L.DomEvent.on(button,'click',()=>{const bounds=contextLayer.getLayers().find(l=>l.options?.pane==='campus-reference'&&l.getBounds)?.getBounds();if(bounds?.isValid())map.fitBounds(bounds,{padding:[30,30],maxZoom:18});});return button;};fitControl.addTo(map);
+  fitControl.onAdd=()=>{const host=L.DomUtil.create('div','campus-extent-controls');const button=L.DomUtil.create('button','campus-fit-control',host);button.type='button';button.textContent='캠퍼스 전체';button.disabled=true;L.DomEvent.disableClickPropagation(button);L.DomEvent.on(button,'click',()=>{const bounds=contextLayer.getLayers().find(l=>l.options?.pane==='campus-reference'&&l.getBounds)?.getBounds();if(bounds?.isValid())map.fitBounds(bounds,{padding:[30,30],maxZoom:18});});
+   const stations=L.DomUtil.create('button','campus-stations-control',host);stations.type='button';stations.textContent='역 포함';stations.disabled=true;L.DomEvent.disableClickPropagation(stations);L.DomEvent.on(stations,'click',()=>{if(map._campusStationBounds?.isValid())map.fitBounds(map._campusStationBounds,{padding:[35,35],maxZoom:17.5});});return host;};fitControl.addTo(map);
   void loadReferenceContext(map,contextLayer);
   L.control.zoom({position:'bottomleft'}).addTo(map);
   L.control.scale({imperial:false,position:'bottomleft'}).addTo(map);
@@ -31,18 +33,68 @@ async function loadReferenceContext(map,layer){
   const data=await contextRequest;
   if(data.schema!=='DGU_LOCAL_REFERENCE_MAP_V1'||data.routingEligible!==false)throw Error('invalid reference contract');
   if(data.boundary)layer.addLayer(L.geoJSON(data.boundary,{pane:'campus-reference',interactive:false,style:{className:'campus-reference-boundary',color:'#7f9890',weight:1.2,fillColor:'#dce8da',fillOpacity:.24,dashArray:'6 6'}}));
-  const labels=L.layerGroup();
-  for(const f of data.footprints||[])if(f.geometry){
-   const polygon=L.geoJSON(f.geometry,{pane:'campus-reference',interactive:false,style:{className:'campus-reference-building',color:'#b7c3c5',weight:1,fillColor:'#dce5e7',fillOpacity:.55}});layer.addLayer(polygon);
-   if(f.name&&polygon.getBounds().isValid())labels.addLayer(L.tooltip({pane:'campus-reference-labels',permanent:true,direction:'center',className:'campus-reference-label',interactive:false}).setLatLng(polygon.getBounds().getCenter()).setContent(displayText(f.name)));
+  const labels=L.layerGroup();const labelCandidates=[];
+  const near=data.surrounding;
+  if(near?.routingEligible===false){
+   // Compact multigeometry for the surrounding area (no external tile fetch).
+   // These reference roads/station coordinates are not a public routing graph.
+   const ll=p=>[p[1],p[0]];
+   if(near.buildingPolygons?.length)layer.addLayer(L.polygon(near.buildingPolygons.map(r=>[r.map(ll)]),{pane:'campus-nearby',interactive:false,className:'campus-nearby-buildings',weight:.65,color:'#c2c9c7',fillColor:'#e1e6e3',fillOpacity:.75}));
+   const style={MAJOR:{color:'#b8c3bb',weight:6},LOCAL:{color:'#c0ccc3',weight:3},WALK:{color:'#bdc9bf',weight:1.5,dashArray:'3 4'}};
+   for(const [kind,lines] of Object.entries(near.roads||{}))if(style[kind]&&lines.length)layer.addLayer(L.polyline(lines.map(r=>r.map(ll)),{pane:'campus-nearby',interactive:false,className:'campus-nearby-road',opacity:.8,lineCap:'round',...style[kind]}));
+   const groups=new Map();for(const a of near.stations||[]){const pts=groups.get(a.name)||[];pts.push(ll(a.coordinate));groups.set(a.name,pts);}
+   const boundaries=layer.getLayers().find(l=>l.options?.pane==='campus-reference'&&l.getBounds)?.getBounds();
+   map._campusStationBounds=L.latLngBounds(boundaries||[]);
+   for(const [name,pts] of groups){for(const p of pts)map._campusStationBounds.extend(p);const center=L.latLngBounds(pts).getCenter();
+    layer.addLayer(L.circleMarker(center,{pane:'campus-nearby',interactive:false,radius:5,weight:2,color:'#fff',fillColor:'#d88132',fillOpacity:1,className:'campus-nearby-station'}));
+    labelCandidates.push({name,center,className:'campus-station-label',priority:-1,minZoom:14.5});
+   }
+   for(const a of near.entrances||[]){const center=ll(a.coordinate);map._campusStationBounds.extend(center);layer.addLayer(L.circleMarker(center,{pane:'campus-nearby',interactive:false,radius:3,weight:1,color:'#fff',fillColor:'#d88132',fillOpacity:.8,className:'campus-nearby-subway-exit'}));labelCandidates.push({name:a.name.replace('번출구','번 출구'),center,className:'campus-subway-exit-label',priority:3,minZoom:18});}
   }
-  const syncLabels=()=>{if(map.getZoom()>=18){if(!layer.hasLayer(labels))layer.addLayer(labels);}else if(layer.hasLayer(labels))layer.removeLayer(labels);};map.on('zoomend',syncLabels);syncLabels();
+  const spaceStyle={PLAZA:{color:'#ab936a',fillColor:'#f2e5c5'},SPORTS_FIELD:{color:'#739b7f',fillColor:'#c5dfbc'},SPORTS_COURT:{color:'#659593',fillColor:'#c5e2df'}};
+  for(const a of data.publicSpaces||[]){
+   if(a.routingEligible!==false||a.geometry?.type!=='Polygon'||!spaceStyle[a.kind])continue;
+   const style=spaceStyle[a.kind];const polygon=L.geoJSON(a.geometry,{pane:'campus-reference',interactive:false,style:{className:'campus-reference-public-space',weight:1.5,fillOpacity:.85,...style}});layer.addLayer(polygon);
+   if(polygon.getBounds().isValid())labelCandidates.push({name:a.name,center:polygon.getBounds().getCenter(),className:'campus-reference-space-label',priority:a.kind==='SPORTS_COURT'?1:0,minZoom:a.kind==='SPORTS_COURT'?17.75:15.75});
+  }
+  for(const f of data.footprints||[])if(f.geometry){
+   const polygon=L.geoJSON(f.geometry,{pane:'campus-reference',interactive:false,style:{className:'campus-reference-building',color:'#8fa8a9',weight:1.15,fillColor:'#d9e5e5',fillOpacity:.88}});layer.addLayer(polygon);
+   if(f.name&&polygon.getBounds().isValid()){
+    const b=polygon.getBounds(),size=(b.getNorth()-b.getSouth())*(b.getEast()-b.getWest());
+    labelCandidates.push({name:f.name,center:b.getCenter(),className:'campus-reference-label',priority:2,area:size,minZoom:15.5});
+   }
+  }
+  // Static label candidates are laid out by priority. Retain tooltip instances
+  // and only change visibility/offset when the zoom or viewport changes.
+  const ordered=labelCandidates.sort((a,b)=>a.priority-b.priority||((b.area??0)-(a.area??0))||a.name.localeCompare(b.name));
+  for(const a of ordered)a.width=Math.max(26,Array.from(a.name).reduce((n,c)=>n+(/[ᄀ-퟿]/.test(c)?11:6),0)+10);
+  let labelFrame=0;
+  const syncLabels=()=>{
+   if(!layer.hasLayer(labels))layer.addLayer(labels);
+   const zoom=map.getZoom(),viewport=map.getSize(),occupied=[],visible=new Set();
+   for(const a of ordered){
+    if(zoom<a.minZoom)continue;const p=map.latLngToContainerPoint(a.center),width=a.width,height=18;
+    if(p.x<4||p.x>viewport.x-4||p.y<4||p.y>viewport.y-4)continue;
+    const candidates=a.priority<=0?[[0,0],[0,-20],[0,20],[0,-38],[0,38]]:[[0,0]];
+    for(const [dx,dy] of candidates){
+     const rect={left:p.x+dx-width/2,right:p.x+dx+width/2,top:p.y+dy-height/2,bottom:p.y+dy+height/2};
+     if(rect.left<0||rect.right>viewport.x||rect.top<0||rect.bottom>viewport.y||occupied.some(b=>rect.left<b.right&&b.left<rect.right&&rect.top<b.bottom&&b.top<rect.bottom))continue;
+     occupied.push(rect);visible.add(a);
+     if(!a.tooltip){a.tooltip=L.tooltip({pane:'campus-reference-labels',permanent:true,direction:'center',offset:L.point(dx,dy),className:a.className,interactive:false}).setLatLng(a.center).setContent(displayText(a.name));a.offset=[dx,dy];}
+     else if(a.offset[0]!==dx||a.offset[1]!==dy){a.offset=[dx,dy];a.tooltip.options.offset=L.point(dx,dy);if(labels.hasLayer(a.tooltip)&&map.hasLayer(a.tooltip))a.tooltip.update();}
+     if(!labels.hasLayer(a.tooltip))labels.addLayer(a.tooltip);break;
+    }
+   }
+   for(const a of ordered)if(a.tooltip&&!visible.has(a)&&labels.hasLayer(a.tooltip))labels.removeLayer(a.tooltip);
+  };
+  const schedule=()=>{if(!labelFrame)labelFrame=requestAnimationFrame(()=>{labelFrame=0;syncLabels();});};
+  map.on('zoomend moveend resize',schedule);syncLabels();
   const referencePaths={WALK:[],STAIRS:[]};
   for(const p of data.paths||[]){const pts=p.coordinates?.map(([lng,lat])=>[lat,lng]);if(!Array.isArray(pts)||pts.length<2||!pts.every(finitePoint))continue;referencePaths[p.kind==='STAIRS'?'STAIRS':'WALK'].push(pts);}
   // Leaflet multi-polyline produces independent SVG subpaths, never one
   // connected line. Only two display elements are needed.
-  for(const [kind,lines] of Object.entries(referencePaths))if(lines.length)layer.addLayer(L.polyline(lines,{pane:'campus-reference',interactive:false,className:'campus-reference-route',color:'#9eb0b2',weight:kind==='STAIRS'?2:2.5,opacity:.7,dashArray:kind==='STAIRS'?'2 4':'5 5'}));
-  const host=map.getContainer();const fit=host.querySelector('.campus-fit-control');if(fit)fit.disabled=false;host.dataset.referenceStatus='REFERENCE_ONLY';host.dataset.referenceFootprints=String(data.footprints?.length||0);host.dataset.referencePaths=String(data.paths?.length||0);
+  for(const [kind,lines] of Object.entries(referencePaths))if(lines.length)layer.addLayer(L.polyline(lines,{pane:'campus-reference',interactive:false,className:'campus-reference-route',color:'#7c9b99',weight:kind==='STAIRS'?2:2.5,opacity:.76,dashArray:kind==='STAIRS'?'2 4':'5 5'}));
+  const host=map.getContainer();const fit=host.querySelector('.campus-fit-control');if(fit)fit.disabled=false;const stations=host.querySelector('.campus-stations-control');if(stations)stations.disabled=!map._campusStationBounds?.isValid();host.dataset.referenceNearbyRoads=String(Object.values(data.surrounding?.roads||{}).reduce((sum,r)=>sum+r.length,0));host.dataset.referenceStations=String(new Set((data.surrounding?.stations||[]).map(a=>a.name)).size);host.dataset.referenceStatus='REFERENCE_ONLY';host.dataset.referenceFootprints=String(data.footprints?.length||0);host.dataset.referencePaths=String(data.paths?.length||0);host.dataset.referencePublicSpaces=String(data.publicSpaces?.length||0);
  }catch{map.getContainer().dataset.referenceStatus='UNAVAILABLE';}
 }
 const byMap=new WeakMap();

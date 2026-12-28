@@ -86,3 +86,11 @@ label{display:block;margin-bottom:4px;color:var(--muted);font-size:10px;font-wei
 }
 @media(max-width:420px){#panel{padding-left:13px;padding-right:13px}.accordion{margin-left:0}.row{gap:5px}.place-heading small{font-size:10px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01ms!important}}
+
+.route-mode-picker{margin:15px 0 0}.route-mode-picker p{margin:0 0 5px;font-size:11px;font-weight:650;color:var(--muted)}
+#routeModePicker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#edf3ef;padding:3px;gap:3px;border-radius:9px}
+#routeModePicker button{min-height:37px;border:0;cursor:pointer;background:transparent;color:var(--ink);font-size:12px;font-weight:650;border-radius:6px}
+#routeModePicker button[aria-pressed=true]{color:#fff;background:var(--accent)}
+#routeModePicker button:focus-visible{outline:3px solid #9bc5b9;outline-offset:2px}
+
+@media(max-width:900px){.campus-local-map .campus-stations-control{top:calc(132px + env(safe-area-inset-top));left:88px}}

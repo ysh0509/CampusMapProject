@@ -6,6 +6,9 @@ const sourceUrl=new URL('../database/seed/dgu-seoul-campus-outdoor-osm-evidence.
 const topoUrl=new URL('../database/seed/dgu-seoul-topographic-elevation-evidence.json',import.meta.url);
 const footprintsUrl=new URL('../database/seed/dgu-seoul-campus-building-footprints-osm-evidence.json',import.meta.url);
 const observationsUrl=new URL('../database/seed/dgu-campus-current-observations.json',import.meta.url);
+const stationApproachUrl=new URL('../database/seed/dgu-seoul-station-approach-evidence.json',import.meta.url);
+const surroundingUrl=new URL('../database/seed/dgu-seoul-surroundings-osm-context.json',import.meta.url);
+const spaceUrl=new URL('../database/seed/dgu-seoul-campus-public-space-evidence.json',import.meta.url);
 const nativeDemUrl=new URL('../database/seed/dgu-seoul-native-dem-evidence.json',import.meta.url);
 const finite=v=>typeof v==='number'&&Number.isFinite(v);
 export function buildCampusOutdoorSurvey(evidence,topography=null,footprints=null,nativeDem=null){
@@ -54,27 +57,58 @@ export function buildCampusOutdoorSurvey(evidence,topography=null,footprints=nul
 }
 let cachedSurvey=null;
 export async function loadCampusOutdoorSurvey(){
- const files=[sourceUrl,topoUrl,footprintsUrl,observationsUrl,nativeDemUrl];
+ const files=[sourceUrl,topoUrl,footprintsUrl,observationsUrl,nativeDemUrl,spaceUrl,stationApproachUrl];
  const stamp=await Promise.all(files.map(p=>stat(p).then(s=>s.size+':'+s.mtimeMs).catch(e=>{if(e.code==='ENOENT')return 'missing';throw e;})));
  const key=stamp.join('|');if(cachedSurvey?.key===key)return cachedSurvey.promise;
  const optional=p=>readFile(p,'utf8').catch(e=>{if(e.code==='ENOENT')return null;throw e;});
- const promise=Promise.all([readFile(sourceUrl,'utf8'),optional(topoUrl),optional(footprintsUrl),optional(observationsUrl),optional(nativeDemUrl)]).then(([raw,topo,buildings,observations,native])=>({...buildCampusOutdoorSurvey(JSON.parse(raw),topo?JSON.parse(topo):null,buildings?JSON.parse(buildings):null,native?JSON.parse(native):null),observations:observations?JSON.parse(observations).issues:[]}));
+ const promise=Promise.all([readFile(sourceUrl,'utf8'),optional(topoUrl),optional(footprintsUrl),optional(observationsUrl),optional(nativeDemUrl),readFile(spaceUrl,'utf8'),readFile(stationApproachUrl,'utf8')]).then(([raw,topo,buildings,observations,native,spaces,stationApproaches])=>({...buildCampusOutdoorSurvey(JSON.parse(raw),topo?JSON.parse(topo):null,buildings?JSON.parse(buildings):null,native?JSON.parse(native):null),observations:observations?JSON.parse(observations).issues:[],publicSpaces:validatedAdminSpaces(JSON.parse(spaces)),stationApproaches:validateStationApproaches(JSON.parse(stationApproaches))}));
  cachedSurvey={key,promise};try{return await promise;}catch(e){if(cachedSurvey?.promise===promise)cachedSurvey=null;throw e;}
 }
 
 // Display-only public OSM background. Deliberately omit private observations,
 // candidate review state, elevation, user geometry, database IDs and bindings.
-export function projectCampusMapContext(survey){
+export function projectCampusMapContext(survey,spaces=null,surrounding=null){
  const boundary=survey.campusBoundary?.geometry;
  if(!boundary||!['Polygon','MultiPolygon'].includes(boundary.type))throw Error('Public OSM boundary geometry missing');
  return {schema:'DGU_LOCAL_REFERENCE_MAP_V1',source:'OPENSTREETMAP_PUBLIC_REFERENCE',routingEligible:false,asOf:survey.asOf,attribution:'© OpenStreetMap contributors (ODbL)',
   boundary,footprints:(survey.buildingFootprints||[]).map(f=>({geometry:f.geometry,name:typeof f.name==='string'?f.name.slice(0,160):null})),
+  publicSpaces:projectPublicSpaces(spaces),surrounding:projectSurroundingContext(surrounding),
   paths:(survey.edges||[]).map(e=>({coordinates:e.coordinates,kind:e.kind==='STAIRS'?'STAIRS':'WALK'}))};
+}
+function validatedAdminSpaces(spaces){projectPublicSpaces(spaces);return spaces.areas.map(a=>({name:a.name,kind:a.kind,geometry:a.geometry,source:a.source,officialEvidence:a.officialEvidence,routingEligible:false}));}
+function projectPublicSpaces(spaces){
+ if(!spaces)return [];
+ if(spaces.schemaVersion!=='DGU-CAMPUS-PUBLIC-SPACE-EVIDENCE-V1'||!Array.isArray(spaces.areas))throw Error('Invalid campus public space evidence');
+ const kinds=new Set(['PLAZA','SPORTS_FIELD','SPORTS_COURT']);
+ return spaces.areas.map(a=>{
+  if(!kinds.has(a.kind)||a.routingEligible!==false||typeof a.name!=='string'||a.geometry?.type!=='Polygon'||!Array.isArray(a.geometry.coordinates)||!a.geometry.coordinates.length)throw Error('Invalid public space record');
+  for(const ring of a.geometry.coordinates){if(!Array.isArray(ring)||ring.length<4||ring.some(p=>!Array.isArray(p)||p.length!==2||!p.every(finite)||Math.abs(p[0])>180||Math.abs(p[1])>90)||ring[0][0]!==ring.at(-1)[0]||ring[0][1]!==ring.at(-1)[1])throw Error('Invalid public space ring');}
+  return {name:a.name.slice(0,160),kind:a.kind,geometry:a.geometry,routingEligible:false};
+ });
+}
+function projectSurroundingContext(v){
+ if(!v)return null;if(v.schemaVersion!=='DGU-SURROUNDING-OSM-REFERENCE-V1'||v.routingEligible!==false)throw Error('Invalid surrounding map evidence');
+ const p=x=>Array.isArray(x)&&x.length===2&&x.every(finite)&&Math.abs(x[0])<=180&&Math.abs(x[1])<=90;
+ if(v.roads.length>2000||v.buildings.length>2000||v.stations.length>30||v.entrances.length>100)throw Error('Surrounding map size');
+ const roads={MAJOR:[],LOCAL:[],WALK:[]};
+ for(const r of v.roads){if(!Object.hasOwn(roads,r.kind)||!r.lines.every(l=>l.length>=2&&l.every(p)))throw Error('Invalid surrounding road geometry');roads[r.kind].push(...r.lines);}
+ const rings=v.buildings.map(b=>b.ring);if(!rings.every(r=>r.length>=4&&r.every(p)&&r[0].every((c,i)=>c===r.at(-1)[i])))throw Error('Invalid surrounding building ring');
+ const point=r=>{if(!p(r.coordinate)||typeof r.name!=='string')throw Error('Invalid surrounding point');return {name:r.name.slice(0,100),coordinate:r.coordinate};};
+ return {routingEligible:false,bounds:v.bounds,roads,buildingPolygons:rings,stations:v.stations.map(point),entrances:v.entrances.map(point)};
 }
 let contextCache=null;
 export async function loadCampusMapContext(){
- const paths=[sourceUrl,footprintsUrl];const stamp=(await Promise.all(paths.map(p=>stat(p)))).map(s=>s.size+':'+s.mtimeMs).join('|');
+ const paths=[sourceUrl,footprintsUrl,spaceUrl,surroundingUrl];const stamp=(await Promise.all(paths.map(p=>stat(p)))).map(s=>s.size+':'+s.mtimeMs).join('|');
  if(contextCache?.stamp===stamp)return contextCache.promise;
- const promise=Promise.all(paths.map(p=>readFile(p,'utf8'))).then(([raw,foot])=>projectCampusMapContext(buildCampusOutdoorSurvey(JSON.parse(raw),null,JSON.parse(foot),null)));
+ const promise=Promise.all(paths.map(p=>readFile(p,'utf8'))).then(([raw,foot,spaces,surrounding])=>projectCampusMapContext(buildCampusOutdoorSurvey(JSON.parse(raw),null,JSON.parse(foot),null),JSON.parse(spaces),JSON.parse(surrounding)));
  contextCache={stamp,promise};try{return await promise;}catch(e){if(contextCache?.promise===promise)contextCache=null;throw e;}
+}
+
+export function validateStationApproaches(evidence){
+ if(evidence.schemaVersion!=='DGU-STATION-APPROACH-EVIDENCE-V1'||!Array.isArray(evidence.routes))throw Error('Invalid station approach evidence');
+ for(const r of evidence.routes){
+  if(!r.noInventedStationConnector||r.routeStatus!=='FIELD_REVIEW_REQUIRED'||r.nodes.length!==r.edges.length+1||r.nodes[0].id!==r.startNodeId||r.nodes.at(-1).id!==r.campusAnchorId||r.stationExit.sourceNodeId===r.startNodeId||r.edges.length>128||new Set(r.nodes.map(n=>n.id)).size!==r.nodes.length)throw Error('Invalid station approach topology');
+  for(let i=0;i<r.edges.length;i++){const e=r.edges[i];if(e.from!==r.nodes[i].id||e.to!==r.nodes[i+1].id||JSON.stringify(e.coordinates)!==JSON.stringify([r.nodes[i].coordinate,r.nodes[i+1].coordinate])||e.tags?.area==='yes'||!['WALK','STAIRS'].includes(e.kind)||!finite(e.lengthM)||e.lengthM<=0)throw Error('Invalid station segment');}
+ }
+ return evidence.routes;
 }

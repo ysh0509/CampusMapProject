@@ -1,0 +1,935 @@
+{
+  "schemaVersion": "DGU-STATION-APPROACH-EVIDENCE-V1",
+  "license": "© OpenStreetMap contributors, ODbL",
+  "scope": "Exact consecutive source segment candidates only. No station-to-network connector or field approval. Dongdae approach near reported Lotus construction held.",
+  "routes": [
+    {
+      "id": "CHUNGMURO-1",
+      "label": "충무로역 1번 출구 인근 접근",
+      "stationExit": {
+        "sourceNodeId": "3403067522",
+        "coordinate": [
+          126.9954525,
+          37.5613552
+        ],
+        "sourceUrl": "https://www.openstreetmap.org/node/3403067522"
+      },
+      "startNodeId": "7166211471",
+      "campusAnchorId": "2771846003",
+      "unconnectedExitGapM": 29.68,
+      "noInventedStationConnector": true,
+      "fieldClosureHold": false,
+      "routeStatus": "FIELD_REVIEW_REQUIRED",
+      "nodes": [
+        {
+          "id": "7166211471",
+          "coordinate": [
+            126.9957722,
+            37.5614391
+          ],
+          "version": "2"
+        },
+        {
+          "id": "7343288815",
+          "coordinate": [
+            126.9959124,
+            37.5614779
+          ],
+          "version": "1"
+        },
+        {
+          "id": "7343288817",
+          "coordinate": [
+            126.9959454,
+            37.5614668
+          ],
+          "version": "1"
+        },
+        {
+          "id": "7166211472",
+          "coordinate": [
+            126.9959784,
+            37.5614557
+          ],
+          "version": "1"
+        },
+        {
+          "id": "7166211473",
+          "coordinate": [
+            126.9960079,
+            37.5614089
+          ],
+          "version": "1"
+        },
+        {
+          "id": "9053385186",
+          "coordinate": [
+            126.996021,
+            37.5611142
+          ],
+          "version": "1"
+        },
+        {
+          "id": "9053385191",
+          "coordinate": [
+            126.9960642,
+            37.5601771
+          ],
+          "version": "6"
+        },
+        {
+          "id": "2784736951",
+          "coordinate": [
+            126.9961066,
+            37.5601676
+          ],
+          "version": "3"
+        },
+        {
+          "id": "7166223297",
+          "coordinate": [
+            126.9961716,
+            37.5601511
+          ],
+          "version": "6"
+        },
+        {
+          "id": "2784749591",
+          "coordinate": [
+            126.9964137,
+            37.5600897
+          ],
+          "version": "2"
+        },
+        {
+          "id": "2784749593",
+          "coordinate": [
+            126.9964942,
+            37.5601045
+          ],
+          "version": "1"
+        },
+        {
+          "id": "2784749595",
+          "coordinate": [
+            126.9966476,
+            37.5601448
+          ],
+          "version": "2"
+        },
+        {
+          "id": "7209668114",
+          "coordinate": [
+            126.9967188,
+            37.5601518
+          ],
+          "version": "1"
+        },
+        {
+          "id": "2772203482",
+          "coordinate": [
+            126.9968983,
+            37.5601313
+          ],
+          "version": "3"
+        },
+        {
+          "id": "2771852209",
+          "coordinate": [
+            126.9970114,
+            37.5602348
+          ],
+          "version": "3"
+        },
+        {
+          "id": "2771852213",
+          "coordinate": [
+            126.9973477,
+            37.5598659
+          ],
+          "version": "1"
+        },
+        {
+          "id": "2771852219",
+          "coordinate": [
+            126.9975842,
+            37.5597823
+          ],
+          "version": "1"
+        },
+        {
+          "id": "2771852223",
+          "coordinate": [
+            126.997737,
+            37.5597419
+          ],
+          "version": "1"
+        },
+        {
+          "id": "2771852227",
+          "coordinate": [
+            126.9978935,
+            37.5597275
+          ],
+          "version": "1"
+        },
+        {
+          "id": "2771852232",
+          "coordinate": [
+            126.9980027,
+            37.5596756
+          ],
+          "version": "1"
+        },
+        {
+          "id": "2771852236",
+          "coordinate": [
+            126.9981082,
+            37.5595573
+          ],
+          "version": "1"
+        },
+        {
+          "id": "2771846002",
+          "coordinate": [
+            126.9981482,
+            37.5594881
+          ],
+          "version": "2"
+        },
+        {
+          "id": "2771846003",
+          "coordinate": [
+            126.9984661,
+            37.5595179
+          ],
+          "version": "1"
+        }
+      ],
+      "edges": [
+        {
+          "id": "CHUNGMURO-1-0",
+          "from": "7166211471",
+          "to": "7343288815",
+          "coordinates": [
+            [
+              126.9957722,
+              37.5614391
+            ],
+            [
+              126.9959124,
+              37.5614779
+            ]
+          ],
+          "lengthM": 13.089,
+          "sourceWayId": "1090769174",
+          "sourceWayVersion": "3",
+          "sourceUrl": "https://www.openstreetmap.org/way/1090769174",
+          "tags": {
+            "highway": "footway",
+            "lit": "yes",
+            "surface": "paving_stones"
+          },
+          "kind": "WALK"
+        },
+        {
+          "id": "CHUNGMURO-1-1",
+          "from": "7343288815",
+          "to": "7343288817",
+          "coordinates": [
+            [
+              126.9959124,
+              37.5614779
+            ],
+            [
+              126.9959454,
+              37.5614668
+            ]
+          ],
+          "lengthM": 3.16,
+          "sourceWayId": "1090769174",
+          "sourceWayVersion": "3",
+          "sourceUrl": "https://www.openstreetmap.org/way/1090769174",
+          "tags": {
+            "highway": "footway",
+            "lit": "yes",
+            "surface": "paving_stones"
+          },
+          "kind": "WALK"
+        },
+        {
+          "id": "CHUNGMURO-1-2",
+          "from": "7343288817",
+          "to": "7166211472",
+          "coordinates": [
+            [
+              126.9959454,
+              37.5614668
+            ],
+            [
+              126.9959784,
+              37.5614557
+            ]
+          ],
+          "lengthM": 3.16,
+          "sourceWayId": "1090769174",
+          "sourceWayVersion": "3",
+          "sourceUrl": "https://www.openstreetmap.org/way/1090769174",
+          "tags": {
+            "highway": "footway",
+            "lit": "yes",
+            "surface": "paving_stones"
+          },
+          "kind": "WALK"
+        },
+        {
+          "id": "CHUNGMURO-1-3",
+          "from": "7166211472",
+          "to": "7166211473",
+          "coordinates": [
+            [
+              126.9959784,
+              37.5614557
+            ],
+            [
+              126.9960079,
+              37.5614089
+            ]
+          ],
+          "lengthM": 5.817,
+          "sourceWayId": "1090769174",
+          "sourceWayVersion": "3",
+          "sourceUrl": "https://www.openstreetmap.org/way/1090769174",
+          "tags": {
+            "highway": "footway",
+            "lit": "yes",
+            "surface": "paving_stones"
+          },
+          "kind": "WALK"
+        },
+        {
+          "id": "CHUNGMURO-1-4",
+          "from": "7166211473",
+          "to": "9053385186",
+          "coordinates": [
+            [
+              126.9960079,
+              37.5614089
+            ],
+            [
+              126.996021,
+              37.5611142
+            ]
+          ],
+          "lengthM": 32.79,
+          "sourceWayId": "1090769174",
+          "sourceWayVersion": "3",
+          "sourceUrl": "https://www.openstreetmap.org/way/1090769174",
+          "tags": {
+            "highway": "footway",
+            "lit": "yes",
+            "surface": "paving_stones"
+          },
+          "kind": "WALK"
+        },
+        {
+          "id": "CHUNGMURO-1-5",
+          "from": "9053385186",
+          "to": "9053385191",
+          "coordinates": [
+            [
+              126.996021,
+              37.5611142
+            ],
+            [
+              126.9960642,
+              37.5601771
+            ]
+          ],
+          "lengthM": 104.27,
+          "sourceWayId": "1090769174",
+          "sourceWayVersion": "3",
+          "sourceUrl": "https://www.openstreetmap.org/way/1090769174",
+          "tags": {
+            "highway": "footway",
+            "lit": "yes",
+            "surface": "paving_stones"
+          },
+          "kind": "WALK"
+        },
+        {
+          "id": "CHUNGMURO-1-6",
+          "from": "9053385191",
+          "to": "2784736951",
+          "coordinates": [
+            [
+              126.9960642,
+              37.5601771
+            ],
+            [
+              126.9961066,
+              37.5601676
+            ]
+          ],
+          "lengthM": 3.884,
+          "sourceWayId": "273638834",
+          "sourceWayVersion": "10",
+          "sourceUrl": "https://www.openstreetmap.org/way/273638834",
+          "tags": {
+            "highway": "residential",
+            "name": "퇴계로36길",
+            "name:en": "Toegye-ro 36-gil",
+            "name:ko": "퇴계로36길"
+          },
+          "kind": "WALK"
+        },
+        {
+          "id": "CHUNGMURO-1-7",
+          "from": "2784736951",
+          "to": "7166223297",
+          "coordinates": [
+            [
+              126.9961066,
+              37.5601676
+            ],
+            [
+              126.9961716,
+              37.5601511
+            ]
+          ],
+          "lengthM": 6.016,
+          "sourceWayId": "273639501",
+          "sourceWayVersion": "4",
+          "sourceUrl": "https://www.openstreetmap.org/way/273639501",
+          "tags": {
+            "highway": "residential",
+            "name": "필동로",
+            "name:en": "Pildong-ro",
+            "name:ko": "필동로"
+          },
+          "kind": "WALK"
+        },
+        {
+          "id": "CHUNGMURO-1-8",
+          "from": "7166223297",
+          "to": "2784749591",
+          "coordinates": [
+            [
+              126.9961716,
+              37.5601511
+            ],
+            [
+              126.9964137,
+              37.5600897
+            ]
+          ],
+          "lengthM": 22.406,
+          "sourceWayId": "273639501",
+          "sourceWayVersion": "4",
+          "sourceUrl": "https://www.openstreetmap.org/way/273639501",
+          "tags": {
+            "highway": "residential",
+            "name": "필동로",
+            "name:en": "Pildong-ro",
+            "name:ko": "필동로"
+          },
+          "kind": "WALK"
+        },
+        {
+          "id": "CHUNGMURO-1-9",
+          "from": "2784749591",
+          "to": "2784749593",
+          "coordinates": [
+            [
+              126.9964137,
+              37.5600897
+            ],
+            [
+              126.9964942,
+              37.5601045
+            ]
+          ],
+          "lengthM": 7.284,
+          "sourceWayId": "273639501",
+          "sourceWayVersion": "4",
+          "sourceUrl": "https://www.openstreetmap.org/way/273639501",
+          "tags": {
+            "highway": "residential",
+            "name": "필동로",
+            "name:en": "Pildong-ro",
+            "name:ko": "필동로"
+          },
+          "kind": "WALK"
+        },
+        {
+          "id": "CHUNGMURO-1-10",
+          "from": "2784749593",
+          "to": "2784749595",
+          "coordinates": [
+            [
+              126.9964942,
+              37.5601045
+            ],
+            [
+              126.9966476,
+              37.5601448
+            ]
+          ],
+          "lengthM": 14.245,
+          "sourceWayId": "273639501",
+          "sourceWayVersion": "4",
+          "sourceUrl": "https://www.openstreetmap.org/way/273639501",
+          "tags": {
+            "highway": "residential",
+            "name": "필동로",
+            "name:en": "Pildong-ro",
+            "name:ko": "필동로"
+          },
+          "kind": "WALK"
+        },
+        {
+          "id": "CHUNGMURO-1-11",
+          "from": "2784749595",
+          "to": "7209668114",
+          "coordinates": [
+            [
+              126.9966476,
+              37.5601448
+            ],
+            [
+              126.9967188,
+              37.5601518
+            ]
+          ],
+          "lengthM": 6.324,
+          "sourceWayId": "273639501",
+          "sourceWayVersion": "4",
+          "sourceUrl": "https://www.openstreetmap.org/way/273639501",
+          "tags": {
+            "highway": "residential",
+            "name": "필동로",
+            "name:en": "Pildong-ro",
+            "name:ko": "필동로"
+          },
+          "kind": "WALK"
+        },
+        {
+          "id": "CHUNGMURO-1-12",
+          "from": "7209668114",
+          "to": "2772203482",
+          "coordinates": [
+            [
+              126.9967188,
+              37.5601518
+            ],
+            [
+              126.9968983,
+              37.5601313
+            ]
+          ],
+          "lengthM": 15.986,
+          "sourceWayId": "273639501",
+          "sourceWayVersion": "4",
+          "sourceUrl": "https://www.openstreetmap.org/way/273639501",
+          "tags": {
+            "highway": "residential",
+            "name": "필동로",
+            "name:en": "Pildong-ro",
+            "name:ko": "필동로"
+          },
+          "kind": "WALK"
+        },
+        {
+          "id": "CHUNGMURO-1-13",
+          "from": "2772203482",
+          "to": "2771852209",
+          "coordinates": [
+            [
+              126.9968983,
+              37.5601313
+            ],
+            [
+              126.9970114,
+              37.5602348
+            ]
+          ],
+          "lengthM": 15.226,
+          "sourceWayId": "237470575",
+          "sourceWayVersion": "14",
+          "sourceUrl": "https://www.openstreetmap.org/way/237470575",
+          "tags": {
+            "highway": "residential",
+            "lanes": "1",
+            "name": "서애로",
+            "name:en": "Seoae-ro",
+            "name:ko": "서애로",
+            "oneway": "yes"
+          },
+          "kind": "WALK"
+        },
+        {
+          "id": "CHUNGMURO-1-14",
+          "from": "2771852209",
+          "to": "2771852213",
+          "coordinates": [
+            [
+              126.9970114,
+              37.5602348
+            ],
+            [
+              126.9973477,
+              37.5598659
+            ]
+          ],
+          "lengthM": 50.61,
+          "sourceWayId": "272228670",
+          "sourceWayVersion": "4",
+          "sourceUrl": "https://www.openstreetmap.org/way/272228670",
+          "tags": {
+            "highway": "residential",
+            "name": "서애로3길",
+            "name:en": "Seoae-ro 3-gil",
+            "name:ko": "서애로3길"
+          },
+          "kind": "WALK"
+        },
+        {
+          "id": "CHUNGMURO-1-15",
+          "from": "2771852213",
+          "to": "2771852219",
+          "coordinates": [
+            [
+              126.9973477,
+              37.5598659
+            ],
+            [
+              126.9975842,
+              37.5597823
+            ]
+          ],
+          "lengthM": 22.825,
+          "sourceWayId": "272228670",
+          "sourceWayVersion": "4",
+          "sourceUrl": "https://www.openstreetmap.org/way/272228670",
+          "tags": {
+            "highway": "residential",
+            "name": "서애로3길",
+            "name:en": "Seoae-ro 3-gil",
+            "name:ko": "서애로3길"
+          },
+          "kind": "WALK"
+        },
+        {
+          "id": "CHUNGMURO-1-16",
+          "from": "2771852219",
+          "to": "2771852223",
+          "coordinates": [
+            [
+              126.9975842,
+              37.5597823
+            ],
+            [
+              126.997737,
+              37.5597419
+            ]
+          ],
+          "lengthM": 14.198,
+          "sourceWayId": "272228670",
+          "sourceWayVersion": "4",
+          "sourceUrl": "https://www.openstreetmap.org/way/272228670",
+          "tags": {
+            "highway": "residential",
+            "name": "서애로3길",
+            "name:en": "Seoae-ro 3-gil",
+            "name:ko": "서애로3길"
+          },
+          "kind": "WALK"
+        },
+        {
+          "id": "CHUNGMURO-1-17",
+          "from": "2771852223",
+          "to": "2771852227",
+          "coordinates": [
+            [
+              126.997737,
+              37.5597419
+            ],
+            [
+              126.9978935,
+              37.5597275
+            ]
+          ],
+          "lengthM": 13.888,
+          "sourceWayId": "272228670",
+          "sourceWayVersion": "4",
+          "sourceUrl": "https://www.openstreetmap.org/way/272228670",
+          "tags": {
+            "highway": "residential",
+            "name": "서애로3길",
+            "name:en": "Seoae-ro 3-gil",
+            "name:ko": "서애로3길"
+          },
+          "kind": "WALK"
+        },
+        {
+          "id": "CHUNGMURO-1-18",
+          "from": "2771852227",
+          "to": "2771852232",
+          "coordinates": [
+            [
+              126.9978935,
+              37.5597275
+            ],
+            [
+              126.9980027,
+              37.5596756
+            ]
+          ],
+          "lengthM": 11.223,
+          "sourceWayId": "272228670",
+          "sourceWayVersion": "4",
+          "sourceUrl": "https://www.openstreetmap.org/way/272228670",
+          "tags": {
+            "highway": "residential",
+            "name": "서애로3길",
+            "name:en": "Seoae-ro 3-gil",
+            "name:ko": "서애로3길"
+          },
+          "kind": "WALK"
+        },
+        {
+          "id": "CHUNGMURO-1-19",
+          "from": "2771852232",
+          "to": "2771852236",
+          "coordinates": [
+            [
+              126.9980027,
+              37.5596756
+            ],
+            [
+              126.9981082,
+              37.5595573
+            ]
+          ],
+          "lengthM": 16.11,
+          "sourceWayId": "272228670",
+          "sourceWayVersion": "4",
+          "sourceUrl": "https://www.openstreetmap.org/way/272228670",
+          "tags": {
+            "highway": "residential",
+            "name": "서애로3길",
+            "name:en": "Seoae-ro 3-gil",
+            "name:ko": "서애로3길"
+          },
+          "kind": "WALK"
+        },
+        {
+          "id": "CHUNGMURO-1-20",
+          "from": "2771852236",
+          "to": "2771846002",
+          "coordinates": [
+            [
+              126.9981082,
+              37.5595573
+            ],
+            [
+              126.9981482,
+              37.5594881
+            ]
+          ],
+          "lengthM": 8.464,
+          "sourceWayId": "272228670",
+          "sourceWayVersion": "4",
+          "sourceUrl": "https://www.openstreetmap.org/way/272228670",
+          "tags": {
+            "highway": "residential",
+            "name": "서애로3길",
+            "name:en": "Seoae-ro 3-gil",
+            "name:ko": "서애로3길"
+          },
+          "kind": "WALK"
+        },
+        {
+          "id": "CHUNGMURO-1-21",
+          "from": "2771846002",
+          "to": "2771846003",
+          "coordinates": [
+            [
+              126.9981482,
+              37.5594881
+            ],
+            [
+              126.9984661,
+              37.5595179
+            ]
+          ],
+          "lengthM": 28.217,
+          "sourceWayId": "272228597",
+          "sourceWayVersion": "1",
+          "sourceUrl": "https://www.openstreetmap.org/way/272228597",
+          "tags": {
+            "highway": "steps"
+          },
+          "kind": "STAIRS"
+        }
+      ],
+      "lengthM": 419.19,
+      "officialDirections": "https://www.dongguk.edu/campus/contact/seoul"
+    },
+    {
+      "id": "DONGDAE-6",
+      "label": "동대입구역 6번 출구 인근 접근",
+      "stationExit": {
+        "sourceNodeId": "3403549595",
+        "coordinate": [
+          127.0050189,
+          37.5588658
+        ],
+        "sourceUrl": "https://www.openstreetmap.org/node/3403549595"
+      },
+      "startNodeId": "8049799788",
+      "campusAnchorId": "2515541963",
+      "unconnectedExitGapM": 6.46,
+      "noInventedStationConnector": true,
+      "fieldClosureHold": true,
+      "routeStatus": "FIELD_REVIEW_REQUIRED",
+      "nodes": [
+        {
+          "id": "8049799788",
+          "coordinate": [
+            127.0050917,
+            37.5588721
+          ],
+          "version": "1"
+        },
+        {
+          "id": "5453964919",
+          "coordinate": [
+            127.0048034,
+            37.5588587
+          ],
+          "version": "1"
+        },
+        {
+          "id": "8049799790",
+          "coordinate": [
+            127.0047669,
+            37.5588566
+          ],
+          "version": "1"
+        },
+        {
+          "id": "2515541963",
+          "coordinate": [
+            127.0034722,
+            37.5587817
+          ],
+          "version": "3"
+        }
+      ],
+      "edges": [
+        {
+          "id": "DONGDAE-6-0",
+          "from": "8049799788",
+          "to": "5453964919",
+          "coordinates": [
+            [
+              127.0050917,
+              37.5588721
+            ],
+            [
+              127.0048034,
+              37.5588587
+            ]
+          ],
+          "lengthM": 25.457,
+          "sourceWayId": "566334259",
+          "sourceWayVersion": "4",
+          "sourceUrl": "https://www.openstreetmap.org/way/566334259",
+          "tags": {
+            "bicycle": "designated",
+            "foot": "designated",
+            "footway": "sidewalk",
+            "highway": "footway",
+            "lit": "no",
+            "segregated": "no",
+            "smoothness": "intermediate",
+            "stroller": "yes",
+            "surface": "paving_stones",
+            "wheelchair": "yes",
+            "width": "4"
+          },
+          "kind": "WALK"
+        },
+        {
+          "id": "DONGDAE-6-1",
+          "from": "5453964919",
+          "to": "8049799790",
+          "coordinates": [
+            [
+              127.0048034,
+              37.5588587
+            ],
+            [
+              127.0047669,
+              37.5588566
+            ]
+          ],
+          "lengthM": 3.226,
+          "sourceWayId": "566334259",
+          "sourceWayVersion": "4",
+          "sourceUrl": "https://www.openstreetmap.org/way/566334259",
+          "tags": {
+            "bicycle": "designated",
+            "foot": "designated",
+            "footway": "sidewalk",
+            "highway": "footway",
+            "lit": "no",
+            "segregated": "no",
+            "smoothness": "intermediate",
+            "stroller": "yes",
+            "surface": "paving_stones",
+            "wheelchair": "yes",
+            "width": "4"
+          },
+          "kind": "WALK"
+        },
+        {
+          "id": "DONGDAE-6-2",
+          "from": "8049799790",
+          "to": "2515541963",
+          "coordinates": [
+            [
+              127.0047669,
+              37.5588566
+            ],
+            [
+              127.0034722,
+              37.5587817
+            ]
+          ],
+          "lengthM": 114.428,
+          "sourceWayId": "566334259",
+          "sourceWayVersion": "4",
+          "sourceUrl": "https://www.openstreetmap.org/way/566334259",
+          "tags": {
+            "bicycle": "designated",
+            "foot": "designated",
+            "footway": "sidewalk",
+            "highway": "footway",
+            "lit": "no",
+            "segregated": "no",
+            "smoothness": "intermediate",
+            "stroller": "yes",
+            "surface": "paving_stones",
+            "wheelchair": "yes",
+            "width": "4"
+          },
+          "kind": "WALK"
+        }
+      ],
+      "lengthM": 143.11,
+      "officialDirections": "https://www.dongguk.edu/campus/contact/seoul"
+    }
+  ]
+}

@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
-from vision.floorplan_vectorizer import analyse, VERSION, attach_pdf_native_labels
+from vision.floorplan_vectorizer import analyse, VERSION, attach_pdf_native_labels, classify_supplemental_walls, semantic_space_geometry
 
 
 class VectorizerTests(unittest.TestCase):
@@ -156,6 +156,20 @@ class VectorizerTests(unittest.TestCase):
         self.assertEqual(sorted(v["kind"] for v in symbols),["ELEVATOR","EXIT","RESTROOM","RESTROOM"])
         self.assertTrue(all(v["reviewOnly"] for v in symbols))
         self.assertFalse(any(n["kind"] in ("ELEVATOR","EXIT","STAIR") for n in d["nodes"]))
+
+    def test_architectural_display_cleanup_is_non_destructive(self):
+        room={"points":[[20,20],[190,20],[190,150],[20,150],[20,20]]}
+        original=json.loads(json.dumps(room["points"]))
+        semantic_space_geometry(room,(300,400))
+        self.assertEqual(room["points"],original)
+        walls=[{"points":[[210,30],[370,30]]},{"points":[[212,33],[368,33]]},{"points":[[250,190],[265,190]]}]
+        original=json.loads(json.dumps([v["points"] for v in walls]))
+        classify_supplemental_walls(walls,[room],(300,400))
+        self.assertEqual([v["points"] for v in walls],original)
+        self.assertEqual(walls[0]["drawRole"],"SUPPLEMENTAL_STRUCTURE")
+        self.assertEqual(walls[1]["drawRole"],"SECONDARY_STRUCTURE")
+        self.assertEqual(walls[2]["drawRole"],"SECONDARY_STRUCTURE")
+        self.assertTrue(all(v["drawEvidence"]["drawingOnly"] for v in walls))
 
     def test_blank(self):
         d=self.run_plan(np.full((600,900,3),255,np.uint8))

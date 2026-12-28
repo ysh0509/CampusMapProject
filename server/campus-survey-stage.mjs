@@ -1,6 +1,6 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
-import {buildCampusOutdoorSurvey} from './campus-outdoor-survey.mjs';
+import {buildCampusOutdoorSurvey,validateStationApproaches} from './campus-outdoor-survey.mjs';
 import {insertNormalizedNodeCandidates} from './outdoor-path-evidence.mjs';
 const file=new URL('../database/seed/dgu-seoul-campus-outdoor-osm-evidence.json',import.meta.url);
 const topoFile=new URL('../database/seed/dgu-seoul-topographic-elevation-evidence.json',import.meta.url);
@@ -66,6 +66,7 @@ async function reviewSurveyCandidateInTx(c,actor,body){
  const reason=String(body.reason||'').trim().slice(0,500);if(!reason)throw err('검토 근거를 입력하십시오.');
   const v=(await c.query(`select x.*,coalesce((x.original_payload->>'serviceAreaId')::uuid,i.service_area_id) service_area_id,i.service_area_id base_service_area_id,i.evidence_sha256,i.id import_id,i.job_id primary_job_id from campus_flow.candidates x left join campus_geo.campus_survey_supplementary_jobs sj on sj.job_id=x.processing_job_id join campus_geo.campus_survey_imports i on i.job_id=x.processing_job_id or i.id=sj.import_id where x.id=$1 and x.campus_id=$2 and x.generator_version_id=any($3::uuid[]) for update of x`,[id,CAMPUS,[NODE_GENERATOR,EDGE_GENERATOR]])).rows[0];if(!v||v.status!=='CANDIDATE')throw err('검토 대기 중인 캠퍼스 조사 후보가 아닙니다.',409);
   const p=v.original_payload;
+  if(decision==='APPROVED'&&p.fieldClosureHold===true&&body.confirmConstructionOpen!==true)throw err('로터스관 공사 인접 접근 구간의 실제 통행 가능 여부를 별도로 확인하십시오.',409);
   if(decision==='REJECTED'){await c.query('select campus_flow.record_candidate_decision($1,$2::campus_flow.candidate_status,$3,null,null,$4)',[id,decision,actor,reason]);await audit(c,actor,'LOCAL_CAMPUS_SURVEY_REJECT',id,{reason});return {id,decision};}
   const accessibility=body.accessibilityStatus||'UNKNOWN';if(!ACCESS.has(accessibility))throw err('접근성 검토 상태 오류');
   const accessible=accessibility==='VERIFIED_ACCESSIBLE';
@@ -231,5 +232,27 @@ export async function stageKnownAccessApproach(pool,actor,body,authenticated=fal
   const outside=await insertCorrectionCandidate(c,NODE_GENERATOR,'NODE',job,{type:'Point',coordinates:approach.coordinates[1]},{scope:'OUTDOOR',method:'OSM_ACCESS_APPROACH',kind:'WAYPOINT',name:'필동로1길 하부 접근 노드 후보',sourceNodeId:approach.to,coordinate:approach.coordinates[1],serviceAreaId:scope.id,evidenceSha256:imp.evidence_sha256,sourceElevationM:null,estimatedElevationM:approach.outsideElevationM,elevationQuality:'ESTIMATED_REVIEW_REQUIRED',sourceUrl:approach.sourceUrl});
   const edge=await insertCorrectionCandidate(c,EDGE_GENERATOR,'EDGE',job,{type:'LineString',coordinates:approach.coordinates},{...approach,scope:'OUTDOOR',method:'OSM_ACCESS_APPROACH',kind:'WALK',serviceAreaId:scope.id,baseServiceAreaId:imp.service_area_id,evidenceSha256:imp.evidence_sha256,fromCandidateId:from.id,toCandidateId:outside,sourceKey:'approach:'+imp.evidence_sha256+':'+approach.id,slopeRatio:null,coarseDemGradeRatio:null,estimatedTopoGradeRatio:null,doorLocationUnverified:true});
   return finishCorrection(c,actor,job,imp,{nodeCandidateId:outside,edgeCandidateId:edge,approachScopeId:scope.id,doorLocationUnverified:true});
+ });
+}
+
+// External station approach evidence is staged independently of the campus
+// boundary. Never fabricate a station-door connector or use polygon borders.
+export async function stageStationAccessApproach(pool,actor,body,authenticated=false){
+ if(body.confirmSourceEvidence!==true)throw err('역 출입구와 원본 보행로 사이 미확정 구간 및 공사 검토 조건을 확인하십시오.');
+ const bytes=await readFile(new URL('../database/seed/dgu-seoul-station-approach-evidence.json',import.meta.url)),hash=createHash('sha256').update(bytes).digest('hex');
+ const route=validateStationApproaches(JSON.parse(bytes)).find(r=>r.id===body.approachId);if(!route)throw err('역 접근 원본 후보 없음',404);
+ return tx(pool,actor,authenticated,async c=>{
+  const imp=await importFor(c,body.importId),job=await newCorrectionJob(c,imp,'STATION_APPROACH:'+route.id+':'+hash,'ACCESS_APPROACH',{route,sourceSha256:hash,publicActivation:false});if(job.duplicate)return job;
+  const base=(await c.query(`select id,st_asgeojson(original_geometry)::jsonb->'coordinates' as coordinate from campus_flow.candidates where processing_job_id=$1 and entity_kind='NODE' and original_payload->>'sourceNodeId'=$2 and status in('CANDIDATE','APPROVED')`,[imp.job_id,route.campusAnchorId])).rows;
+  if(base.length!==1||JSON.stringify(base[0].coordinate)!==JSON.stringify(route.nodes.at(-1).coordinate))throw err('교내 원본 공유 노드와 역 접근 좌표 불일치',409);
+  const geom=JSON.stringify({type:'LineString',coordinates:route.nodes.map(n=>position(n.coordinate))});
+  const scope=(await c.query(`insert into campus_flow.service_areas(campus_id,code,name,country_code,administrative_level,boundary,source_ref) select $1,$2,$3,'KR','CAMPUS_ACCESS_APPROACH_SCOPE',st_multi(st_buffer(st_setsrid(st_geomfromgeojson($4),4326)::geography,3)::geometry),$5::jsonb returning id`,[CAMPUS,'DGU-STATION-'+route.id+'-'+hash.slice(0,8)+'-'+imp.id.slice(0,8),route.label+' '+imp.id.slice(0,8),geom,JSON.stringify({sourceSha256:hash,stationExit:route.stationExit,notCampusBoundary:true,exitGapM:route.unconnectedExitGapM,fieldClosureHold:route.fieldClosureHold})])).rows[0];
+  const nodeBySource=new Map([[route.campusAnchorId,base[0].id]]),nodeIds=[],edgeIds=[];
+  for(const n of route.nodes.slice(0,-1)){
+   if((await c.query(`select 1 from campus_flow.candidates where entity_kind='NODE' and original_payload->>'sourceNodeId'=$1 and (processing_job_id=$2 or processing_job_id in(select job_id from campus_geo.campus_survey_supplementary_jobs where import_id=$3)) limit 1`,[n.id,imp.job_id,imp.id])).rowCount)throw err('기존 원본 노드가 있습니다. 별도 재정합 필요.',409);
+   const id=await insertCorrectionCandidate(c,NODE_GENERATOR,'NODE',job,{type:'Point',coordinates:n.coordinate},{scope:'OUTDOOR',method:'OSM_ACCESS_APPROACH',kind:'WAYPOINT',name:n.id===route.startNodeId?route.label+' (출구 연결 미확인)':'역 접근 원본 노드 '+n.id,sourceNodeId:n.id,coordinate:n.coordinate,serviceAreaId:scope.id,stationApproachId:route.id,stationExitGapM:route.unconnectedExitGapM,fieldClosureHold:route.fieldClosureHold,evidenceSha256:imp.evidence_sha256,stationSourceSha256:hash,sourceElevationM:null,estimatedElevationM:null,sourceUrl:'https://www.openstreetmap.org/node/'+n.id});nodeBySource.set(n.id,id);nodeIds.push(id);
+  }
+  for(const e of route.edges){const id=await insertCorrectionCandidate(c,EDGE_GENERATOR,'EDGE',job,{type:'LineString',coordinates:e.coordinates},{...e,scope:'OUTDOOR',method:'OSM_ACCESS_APPROACH',serviceAreaId:scope.id,baseServiceAreaId:imp.service_area_id,evidenceSha256:imp.evidence_sha256,stationSourceSha256:hash,stationApproachId:route.id,fieldClosureHold:route.fieldClosureHold,fromCandidateId:nodeBySource.get(e.from),toCandidateId:nodeBySource.get(e.to),sourceKey:'station:'+hash+':'+e.id,slopeRatio:null,coarseDemGradeRatio:null,estimatedTopoGradeRatio:null,doorLocationUnverified:true});edgeIds.push(id);}
+  return finishCorrection(c,actor,job,imp,{stationApproachId:route.id,nodeCandidateIds:nodeIds,edgeCandidateIds:edgeIds,approachScopeId:scope.id,doorLocationUnverified:true,unconnectedExitGapM:route.unconnectedExitGapM,fieldClosureHold:route.fieldClosureHold});
  });
 }

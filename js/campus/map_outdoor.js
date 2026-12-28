@@ -26,7 +26,7 @@ const state = {
   start: { type: null, id: null },
   end: { type: null, id: null },
   routes: [],
-  activeRoute: 0,
+  activeRoute: 0, routeMode: "optimal",
   markerByNodeId: new Map(),
   outdoorPathSet: null,
   lines: [],
@@ -57,6 +57,9 @@ const mobilePanelHandle = document.getElementById('mobilePanelHandle');
 const searchPanel = document.getElementById('panel');
 const stepsPanel = document.getElementById('steps');
 const stepsHeader = document.getElementById('stepsHeader');
+const modeButtons=[...document.querySelectorAll('#routeModePicker [data-mode]')];
+function selectRouteMode(mode){if(!COST_ORDER.includes(mode))return;state.routeMode=mode;for(const b of modeButtons)b.setAttribute('aria-pressed',String(b.dataset.mode===mode));}
+for(const b of modeButtons)b.addEventListener('click',()=>{selectRouteMode(b.dataset.mode);if(state.routes.length)setActive(COST_ORDER.indexOf(state.routeMode));});
 
 function setStatus(t) {
   if (statusEl) statusEl.innerText = t;
@@ -341,15 +344,8 @@ async function runRoute() {
         ? { ...result, type, time: Math.ceil(result.estimatedSeconds/60), disabled: false }
         : { type, disabled: true };
     });
-    state.activeRoute = 0;
-
-    if (!state.routes[0].disabled) {
-      setActive(0);
-
-    }
-
-    renderRoutes();
-    setStatus(state.routes.some(r=>!r.disabled)?'경로 탐색 완료':'이용 가능한 승인 경로 없음');
+    const selected=COST_ORDER.indexOf(state.routeMode);setActive(selected);
+    setStatus(!state.routes[selected]?.disabled?'경로 탐색 완료':state.routes.some(r=>!r.disabled)?label(state.routeMode)+' 이용 불가 · 다른 경로 유형 선택 가능':'이용 가능한 승인 경로 없음');
   };
 
   routeWorker.onerror = () => { runBtn.disabled = false; setStatus('경로 계산 실패'); };
@@ -363,7 +359,7 @@ async function runRoute() {
 }
 
 function setActive(i) {
-  state.activeRoute = i;
+  state.activeRoute = i;if(state.routes[i])selectRouteMode(state.routes[i].type);
   clearPath(map, state.lines);
   state.lines = [];
 
@@ -382,6 +378,7 @@ function setActive(i) {
     const summary=document.querySelector('.sheet-summary');if(summary)summary.textContent=label(r.type)+' · '+(r.estimatedSeconds<60?'1분 미만':r.time+'분')+' · 경로 상세 열기';
     setStatus(`${label(r.type)} (${r.estimatedSeconds<60?'1분 미만':r.time+'분'})`);
   }
+  if(r?.disabled){clearPath(map,state.lines);state.lines=[];localStorage.removeItem('indoorRoute');if(indoorBtn)indoorBtn.disabled=true;renderOutdoor(null);const summary=document.querySelector('.sheet-summary');if(summary)summary.textContent=label(r.type)+' · 이용 불가';setStatus(label(r.type)+' 이용 가능한 승인 경로 없음');}
   renderRoutes();
 }
 
@@ -389,9 +386,9 @@ function setActive(i) {
 
 function label(type) {
   const labels = {
-    'optimal': '최적 경로',
+    'optimal': '추천 경로',
     'fastest': '최단 시간',
-    'stairs_avoid': '계단 제외'
+    'stairs_avoid': '계단 회피'
   };
   return labels[type] || type;
 }
@@ -494,7 +491,7 @@ function resetAll() {
   state.end = { type: null, id: null };
   refreshRequestGraph();
   state.routes = [];
-  state.activeRoute = 0;
+  state.activeRoute = 0;selectRouteMode('optimal');
   clearPath(map, state.lines);
   state.lines = [];
   clearMarkers();

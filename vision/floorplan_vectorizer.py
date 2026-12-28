@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 
 VERSION = "campus-floorplan-vector-v1"
-MAX_SIDE = 1800
+MAX_SIDE = 2400  # Native-size analysis where available; never upsample source pixels.
 MAX_BYTES = 25 * 1024 * 1024
 MAX_PIXELS = 25_000_000
 NEIGHBORS = ((-1,-1),(-1,0),(-1,1),(0,-1),(0,1),(1,-1),(1,0),(1,1))
@@ -657,6 +657,29 @@ def classify_supplemental_walls(walls,rooms,shape):
         fraction=yes/max(1,total);inner=interior/max(1,total)
         wall["drawRole"]="REDUNDANT_SEMANTIC_BOUNDARY" if fraction>=.80 else ("INTERIOR_DETAIL" if inner>=.80 or length<max(14,w*.013) else "SUPPLEMENTAL_STRUCTURE")
         wall["drawEvidence"]={"semanticBoundarySupport":round(fraction,3),"interiorFraction":round(inner,3),"drawingOnly":True}
+    # Structural presentation only: double facade/window strokes and short
+    # isolated line fragments are visually secondary. Keep every original
+    # wall for conflict detection, topology and the evidence view.
+    primary=np.zeros((h,w),np.uint8)
+    spread=max(3,min(8,round(w*.0045)))
+    for wall in sorted(walls,key=lambda v:-sum(math.dist(a,b) for a,b in zip(v["points"],v["points"][1:]))):
+        if wall["drawRole"]!="SUPPLEMENTAL_STRUCTURE":continue
+        pts=np.asarray(wall["points"],np.int32)
+        length=sum(math.dist(a,b) for a,b in zip(pts,pts[1:]))
+        sample_total=near=0
+        for a,b in zip(pts,pts[1:]):
+            xx,yy=line_pixels(a,b);valid=(xx>=0)&(xx<w)&(yy>=0)&(yy<h);xx,yy=xx[valid],yy[valid]
+            sample_total+=len(xx);near+=int(np.count_nonzero(primary[yy,xx]))
+        fraction=near/max(1,sample_total)
+        # Broad parallel coverage reduces doubled strokes in the drawing,
+        # not the observed wall inventory. A low-support short fragment
+        # remains visible faintly instead of silently being removed.
+        short=length<max(24,min(42,w*.025)) and wall["drawEvidence"]["semanticBoundarySupport"]<.35
+        if fraction>=.78 or short:
+            wall["drawRole"]="SECONDARY_STRUCTURE"
+            wall["drawEvidence"].update({"neighborStrokeSupport":round(fraction,3),"shortIsolatedFragment":bool(short),"drawingOnly":True})
+        else:
+            cv2.polylines(primary,[pts],False,1,spread*2+1)
     return walls
 
 
@@ -681,9 +704,18 @@ def semantic_space_geometry(item, shape):
     if len(contours)!=1:return
     contour=contours[0]
     per=cv2.arcLength(contour,True)
+    # Try a source-supported minimum-area rectangle first; this removes
+    # door-swing notches from the room fill without changing door positions.
+    # Irregular/curved spaces fall back to bounded contour simplification.
+    proposals=[]
+    if item.get("kind")!="UNCONFIRMED_CORRIDOR" and min(ww,hh)>=18:
+        rectangle=np.rint(cv2.boxPoints(cv2.minAreaRect(contour))).astype(np.int32)
+        if len(np.unique(rectangle,axis=0))==4:
+            proposals.append(("bounded-orthogonal-room",rectangle))
     for factor in (1.,.7,.4):
         epsilon=max(1.4,min(6.0,per*.006))*factor
-        simplified=cv2.approxPolyDP(contour,epsilon,True).reshape(-1,2)
+        proposals.append(("bounded-semantic-contour-regularization",cv2.approxPolyDP(contour,epsilon,True).reshape(-1,2)))
+    for method,simplified in proposals:
         if len(simplified)<3 or len(simplified)>len(pts)-1:continue
         proposal=np.zeros_like(mask);cv2.fillPoly(proposal,[simplified],1)
         changed=np.count_nonzero(mask!=proposal)/max(1,np.count_nonzero(mask))
@@ -695,7 +727,7 @@ def semantic_space_geometry(item, shape):
         output=(simplified+np.array([x0,y0])).astype(int).tolist()
         output.append(output[0])
         item["displayPoints"]=output
-        item["displayEvidence"]={"method":"bounded-semantic-contour-regularization","areaChangeFraction":round(changed,4),"maximumDisplacementPx":round(displacement,3),"originalVertexCount":len(pts),"displayVertexCount":len(output),"drawingOnly":True}
+        item["displayEvidence"]={"method":method,"areaChangeFraction":round(changed,4),"maximumDisplacementPx":round(displacement,3),"originalVertexCount":len(pts),"displayVertexCount":len(output),"drawingOnly":True}
         return
 
 
@@ -1224,7 +1256,7 @@ def vector_svg(result):
     lines.append('</g><g fill="none" stroke="#475569" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">')
     for v in p["walls"]:
         if v.get("drawRole")=="REDUNDANT_SEMANTIC_BOUNDARY":continue
-        opacity=".24" if v.get("drawRole")=="INTERIOR_DETAIL" else ".85"
+        opacity=".18" if v.get("drawRole")=="SECONDARY_STRUCTURE" else ".24" if v.get("drawRole")=="INTERIOR_DETAIL" else ".85"
         lines.append(f'<polyline points="{coords(v)}" stroke-opacity="{opacity}"/>')
     lines.append('</g><g fill="none" stroke="#2563eb" stroke-opacity=".75" stroke-width="2.5" stroke-linecap="round">')
     for v in result["edges"]:lines.append(f'<polyline points="{coords(v)}"/>')
@@ -1393,7 +1425,7 @@ def analyse(path,roi=None,quad=None,source_tokens=None):
     else:excluded_final=excluded
     corridors=[{"id":e["id"],"points":e["points"],"confidence":e["confidence"],"evidence":e["evidence"]} for e in edges]
     quality={"issues":quality_issues,"resubmitRequired":bool(resubmit),"resubmitReasons":resubmit,"rectification":{"manual-perspective":"MANUAL_PERSPECTIVE","manual-roi":"CROP_ONLY","evacuation-header-crop":"CROP_ONLY","whole-image":"WHOLE_IMAGE"}[method],"graphComponents":components,"wallCandidateCount":len(walls),"detailLaplacianVariance":round(sharp,2),"potentialConflictEdgeIds":potential_crossings,"strongMonochromeGeometry":strong_plain,"adjacentRoomCount":adjacent_rooms,"graphFreeSpaceSupport":round(graph_ink_support,4)}
-    result={"schemaVersion":VERSION,"status":status,"quality":quality,"identityHints":[] ,"source":{"sha256":sha,"width":ow,"height":oh,"transform":H.tolist(),"method":method,"excludedLegendRects":excluded_final,"legendMaskDetected":bool(excluded),"annotationMasks":markers},"plan":{"width":w,"height":h,"coordinateSpace":"FLOOR_IMAGE","walls":walls,"corridors":corridors,"corridorRegions":corridor_regions,"doors":doors,"regions":rooms,"facilities":facilities},"nodes":nodes,"edges":edges,"gapCandidates":gaps,"accessCandidates":access_candidates,"warnings":warnings,"metrics":{"components":components,"elapsedMs":round((time.monotonic()-start)*1000,1),"routeMaskPixels":int(np.count_nonzero(mask)),"wallStrokeCount":len(walls),"routeMethod":evidence,"wallCleanup":wall_cleanup,"roomCandidateCount":len(rooms),"doorCandidateCount":len(doors),"roomAccessCandidateCount":len(access_candidates),"roomLabelOcr":ocr,"nativePdfText":native_text,"facilityCandidateCount":len(facilities)}}
+    result={"schemaVersion":VERSION,"status":status,"quality":quality,"identityHints":[] ,"source":{"sha256":sha,"width":ow,"height":oh,"transform":H.tolist(),"method":method,"excludedLegendRects":excluded_final,"legendMaskDetected":bool(excluded),"annotationMasks":markers},"plan":{"width":w,"height":h,"coordinateSpace":"FLOOR_IMAGE","walls":walls,"corridors":corridors,"corridorRegions":corridor_regions,"doors":doors,"regions":rooms,"facilities":facilities},"nodes":nodes,"edges":edges,"gapCandidates":gaps,"accessCandidates":access_candidates,"warnings":warnings,"metrics":{"components":components,"elapsedMs":round((time.monotonic()-start)*1000,1),"analysisMaxSide":MAX_SIDE,"routeMaskPixels":int(np.count_nonzero(mask)),"wallStrokeCount":len(walls),"routeMethod":evidence,"wallCleanup":wall_cleanup,"roomCandidateCount":len(rooms),"doorCandidateCount":len(doors),"roomAccessCandidateCount":len(access_candidates),"roomLabelOcr":ocr,"nativePdfText":native_text,"facilityCandidateCount":len(facilities)}}
     result["svg"]=vector_svg(result)
     return result
 

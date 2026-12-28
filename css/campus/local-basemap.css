@@ -24,7 +24,16 @@
 .campus-local-map .leaflet-control-layers label span{display:inline;vertical-align:middle}
 @media(max-width:900px){.campus-local-map .leaflet-control-zoom{top:calc(132px + env(safe-area-inset-top))}.campus-local-map .leaflet-control-scale{top:calc(204px + env(safe-area-inset-top))}.campus-local-map .campus-map-data-status{top:calc(227px + env(safe-area-inset-top))}}
 
-.campus-reference-label.leaflet-tooltip{border:0;background:transparent;box-shadow:none;color:#7b8b8c;font:500 10px/1.2 system-ui,"Malgun Gothic",sans-serif;text-shadow:0 1px 1px white;padding:0}
+.campus-reference-label.leaflet-tooltip{border:0;background:transparent;box-shadow:none;color:#304f53;font:600 11px/1.2 system-ui,"Malgun Gothic",sans-serif;text-shadow:0 1px 1px white;padding:0}
 .campus-fit-control{border:0;background:white;border-radius:6px;padding:6px 9px;color:#415d66;font:600 11px/1.2 system-ui,"Malgun Gothic",sans-serif;box-shadow:0 2px 9px #263d5220;cursor:pointer}
 .campus-fit-control:disabled{opacity:.6;cursor:default}
 @media(max-width:900px){.campus-local-map .campus-fit-control{position:fixed;top:calc(204px + env(safe-area-inset-top));left:8px;margin:0}.campus-local-map .leaflet-control-scale{top:calc(233px + env(safe-area-inset-top))}.campus-local-map .campus-map-data-status{top:calc(255px + env(safe-area-inset-top))}}
+
+.campus-reference-space-label.leaflet-tooltip{border:0;background:#ffffffce;box-shadow:0 1px 4px #34534b22;color:#355e4e;font:700 11px/1.2 system-ui,"Malgun Gothic",sans-serif;padding:2px 5px;border-radius:4px;white-space:nowrap}
+
+.campus-extent-controls{display:flex;gap:5px}
+.campus-stations-control{border:0;background:#fff;border-radius:6px;padding:6px 9px;color:#415d66;font:600 11px/1.2 system-ui,"Malgun Gothic",sans-serif;box-shadow:0 2px 9px #263d5220;cursor:pointer}
+.campus-stations-control:disabled{opacity:.6;cursor:default}
+.campus-station-label.leaflet-tooltip{background:#fff5e5;border:1px solid #d5a373;box-shadow:0 1px 4px #8d553044;color:#8d4e1e;font-size:12px;font-weight:750;padding:3px 7px;border-radius:6px}
+.campus-subway-exit-label.leaflet-tooltip{background:#fffdf8;border:0;box-shadow:none;color:#8d4e1e;font-size:10px;font-weight:600;padding:2px}
+@media(max-width:900px){.campus-local-map .campus-stations-control{position:fixed;top:calc(204px + env(safe-area-inset-top));left:88px;margin:0}}

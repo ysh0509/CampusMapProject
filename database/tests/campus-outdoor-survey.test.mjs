@@ -18,3 +18,19 @@ test('local public context contains display geometry only, no review state, elev
  assert.deepEqual(Object.keys(c.paths[0]).sort(),['coordinates','kind']);assert.deepEqual(Object.keys(c.footprints[0]).sort(),['geometry','name']);
  assert.equal(c.observations,undefined);assert.equal(c.nodes,undefined);assert.equal(c.nativeDemSource,undefined);assert.equal(c.accessApproaches,undefined);
 });
+
+test('campus public spaces are exact display-only source geometries with islands/bleachers holes',async()=>{
+ const {loadCampusMapContext}=await import('../../server/campus-outdoor-survey.mjs');const c=await loadCampusMapContext();
+ const areas=new Map(c.publicSpaces.map(a=>[a.name,a]));
+ assert.equal(areas.size,4);assert.equal(areas.get('팔정도').geometry.coordinates.length,9);assert.equal(areas.get('만해광장').geometry.coordinates.length,2);
+ assert.equal(areas.get('대운동장').kind,'SPORTS_FIELD');assert.equal(areas.get('농구장').kind,'SPORTS_COURT');
+ for(const a of areas.values()){assert.equal(a.routingEligible,false);assert.deepEqual(Object.keys(a).sort(),['geometry','kind','name','routingEligible']);for(const ring of a.geometry.coordinates)assert.deepEqual(ring[0],ring.at(-1));}
+});
+
+test('surrounding reference includes both access stations, while external route candidates forbid synthetic door links or area outlines',async()=>{
+ const {loadCampusMapContext}=await import('../../server/campus-outdoor-survey.mjs');const c=await loadCampusMapContext(),s=await loadCampusOutdoorSurvey();
+ assert.equal(c.surrounding.routingEligible,false);assert.deepEqual(new Set(c.surrounding.stations.map(x=>x.name)),new Set(['충무로역','동대입구역']));
+ assert.equal(c.surrounding.entrances.length,6);assert.ok(c.surrounding.buildingPolygons.length>300);assert.equal(c.stationApproaches,undefined);
+ assert.equal(s.stationApproaches.length,2);for(const r of s.stationApproaches){assert.equal(r.noInventedStationConnector,true);assert.notEqual(r.startNodeId,r.stationExit.sourceNodeId);assert.ok(r.edges.every(e=>e.tags.area!=='yes'));assert.equal(r.campusAnchorId,r.edges.at(-1).to);}
+ assert.equal(s.stationApproaches.find(x=>x.id==='DONGDAE-6').fieldClosureHold,true);
+});
