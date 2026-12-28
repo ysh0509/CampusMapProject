@@ -25,8 +25,8 @@ try{
  // Explicitly prevent silently retiring attached live device state.
  const actor=(await pool.query("select id from campus_flow.admin_principals where login_id='synthetic-admin@example.invalid'")).rows[0].id;
  const hardware=(await pool.query("insert into campus_ops.hardware(hardware_key,target_node_id,is_active) values('SYN-MIG-HW',$1,true) returning id",[oldNodes[0].id])).rows[0];
- const blocked=await preview();assert.ok(blocked.blockers.some(b=>b.key==='hardware_mappings'));await indoor({...body,graphToken:blocked.graphToken},409);assert.deepEqual(await publicTables(),before);
- await pool.query('update campus_ops.hardware set is_active=false where id=$1',[hardware.id]);
+ const blocked=await preview();assert.equal(blocked.operations.hardware.length,1);await indoor({...body,graphToken:blocked.graphToken},400);assert.deepEqual(await publicTables(),before);
+ await pool.query('update campus_ops.hardware set is_active=false,target_node_id=null where id=$1',[hardware.id]);
  const finalPreview=await preview();assert.deepEqual(finalPreview.blockers,[]);
  const migrated=await indoor({...body,graphToken:finalPreview.graphToken});assert.equal(migrated.state,'ACTIVATED');assert.equal(migrated.mapped.nodeMappings.length,oldNodes.length);assert.equal(migrated.mapped.edgeMappings.length,oldEdges.length);
  const next=await publicTables(),map=new Map(migrated.mapped.nodeMappings.map(m=>[m.oldId,m.newId]));assert.ok(next.indoor_nodes.filter(n=>n.floor_id===floor.id).every(n=>!oldNodes.some(o=>o.id===n.id)));
