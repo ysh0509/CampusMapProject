@@ -10,6 +10,7 @@
 ========================================================= */
 import { localApi } from '../admin/common/adminApi.js';
 import { findPath } from './pathfinder.js';
+import { subscribeCampusSnapshot } from './local-data.js';
 
 /* =========================================================
    MAP
@@ -72,12 +73,8 @@ const floorOverlay = document.getElementById('floorOverlay');
 init();
 
 async function init() {
-  await loadBuildingsAndFloors();
-  await loadAllNodes();
-  await loadAllIndoorEdges();
-  await loadNodeStatus();
-  bindEvents();
-  showGuide();
+  try {await Promise.all([loadBuildingsAndFloors(),loadAllNodes(),loadAllIndoorEdges(),loadNodeStatus()]);bindEvents();showGuide();subscribeCampusSnapshot(snapshot=>{const was=JSON.stringify(indoorEdges);indoorEdges=snapshot.tables.indoor_edges;allNodes=snapshot.tables.indoor_nodes;buildEdgeMap();if(was!==JSON.stringify(indoorEdges)&&floorRouteSteps.length){clearRoute();floorRouteSteps=[];nextFloorBtn.classList.add('hidden');const el=document.getElementById('statusText');if(el)el.textContent='경로 상태 변경 · 다시 탐색하세요';}});}
+  catch(e){const el=document.getElementById('statusText');if(el)el.textContent='로컬 데이터 조회 실패';console.error(e);}
 }
 
 /**
@@ -220,6 +217,7 @@ function bindEvents() {
     fillFloorSelectByBuilding(currentBuilding, startFloor);
     fillFloorSelectByBuilding(currentBuilding, endFloor);
     buildingMini.value = currentBuilding;
+    fillFloorSelectByBuilding(currentBuilding, floorMini);
     floorMini.value = currentFloorId;
   };
 
@@ -305,7 +303,7 @@ function bindEvents() {
     // 1. selectedMode가 'avoid_stairs' 인지 정확히 확인 (pathfinder.js의 COST_MODE 키값과 일치해야 함)
     // pathfinder.js에는 'stairs_avoid'라고 되어 있음! 
     // 만약 UI의 버튼 data-mode가 'avoid_stairs'라면 키값이 불일치함.
-    const modeToUse = selectedMode === 'avoid_stairs' ? 'stairs_avoid' : selectedMode;
+    const modeToUse = selectedMode === 'avoid_stairs' ? 'stairs_avoid' : selectedMode === 'shortest' ? 'fastest' : selectedMode;
 
     const route = findPath(graphObj, startId, endId, modeToUse);  
 
@@ -426,7 +424,7 @@ function buildGraphObj() {
 }
 
 function normalizeEdge(e) {
-  return { distance: e.distance || 1, elevation_diff: e.elevation_diff || 0, edgeType: e.type || 'walk', congestion: null };
+  return { distance: e.distance || 1, elevation_diff: e.elevation_diff || 0, edgeType: e.type || 'walk', congestion: e.congestion ?? null, restriction_penalty:e.restriction_penalty??0 };
 }
 
 function buildEdgeMap() {
@@ -443,31 +441,16 @@ function edgeByPair(a, b) { return edgeMap.get(`${a}-${b}`) || null; }
 
 function buildFloorRouteSteps(route) {
   floorRouteSteps = [];
-  const grouped = new Map();
-  route.forEach(id => {
-    const node = getNodeById(id);
-    if (!node) return;
+  // Preserve traversal order including repeated visits to the same floor.
+  let current = null;
+  for (const id of route || []) {
+    const node = getNodeById(id); if (!node) continue;
     const floorId = String(node.floor_id);
-    if (!grouped.has(floorId)) grouped.set(floorId, []);
-    grouped.get(floorId).push(String(id));
-  });
-  if (!route || route.length === 0) return;
-  const startNodeId = route[0];
-  const endNodeId = route[route.length - 1];
-  const startFloorId = String(getNodeById(startNodeId)?.floor_id);
-  const endFloorId = String(getNodeById(endNodeId)?.floor_id);
-  grouped.forEach((nodeIds, floorId) => {
-    const unique = [...new Set(nodeIds)];
-    const isStartFloor = floorId === startFloorId;
-    const isEndFloor = floorId === endFloorId;
-    if (unique.length <= 1 && !isStartFloor && !isEndFloor) return;
-    floorRouteSteps.push({ floorId, nodes: unique });
-  });
-  floorRouteSteps.sort((a, b) => {
-    const aFirst = route.find(id => String(getNodeById(id)?.floor_id) === a.floorId);
-    const bFirst = route.find(id => String(getNodeById(id)?.floor_id) === b.floorId);
-    return route.indexOf(aFirst) - route.indexOf(bFirst);
-  });
+    if (!current || current.floorId !== floorId) {
+      current = {floorId,nodes:[]}; floorRouteSteps.push(current);
+    }
+    current.nodes.push(String(id));
+  }
 }
 
 async function goNextFloorStep() {
@@ -501,7 +484,7 @@ async function drawFloorStepRoute(route) {
     if (!edge) continue;
     const from = getNodeById(a);
     const to = getNodeById(b);
-    if (!from || !to || String(from.floor_id) !== currentFloorId) continue;
+    if (!from || !to || String(from.floor_id) !== currentFloorId || String(to.floor_id) !== currentFloorId) continue;
 
     // [체크] 계단 회피 모드인데 계단(stairs) 경로가 포함되어 있는지 확인
     // (만약 findPath가 완벽하다면 이 조건에 걸리지 않아야 정상입니다)

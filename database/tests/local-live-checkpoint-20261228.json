@@ -62,5 +62,109 @@
     "pageErrors": [],
     "externalRequestsBlocked": 26,
     "hostedDatabaseRequests": 0
-  }
+  },
+  "fullOutdoor": {
+    "checks": 12,
+    "fixture": "DISPOSABLE_SYNTHETIC",
+    "candidateCount": 5,
+    "liveRouteProfiles": 3,
+    "dbBatch": {
+      "rows": 512,
+      "queryCountOld": 512,
+      "queryCountNew": 2,
+      "times": {
+        "old": [
+          191.398351,
+          131.10532999999998,
+          165.23434499999996,
+          137.59568699999988,
+          120.53618600000004
+        ],
+        "new": [
+          15.883031999999957,
+          14.718715999999972,
+          15.050217999999973,
+          14.377827000000025,
+          14.802183000000014
+        ]
+      },
+      "medianOld": 137.59568699999988,
+      "medianNew": 14.802183000000014
+    }
+  },
+  "fullIndoor": {
+    "checks": 10,
+    "fixture": "DISPOSABLE_SYNTHETIC",
+    "indoorRouteNodes": 3,
+    "authRequired": true,
+    "approvedReviews": 4
+  },
+  "fullOperations": {
+    "checks": 8,
+    "fixture": "DISPOSABLE_SYNTHETIC",
+    "deviceTransport": "NOT_CONNECTED",
+    "firmware": "STAGED"
+  },
+  "verticalDynamic": {
+    "checks": 7,
+    "fixture": "DISPOSABLE_SYNTHETIC",
+    "sseCommitAndDeliveryMs": 4.191268999999977,
+    "verticalRouteNodes": 2,
+    "restrictionIndependent": true
+  },
+  "snapshotPerformance": {
+    "fixture": "DISPOSABLE_SYNTHETIC",
+    "nodes": 10000,
+    "edges": 9999,
+    "bytes": 4534744,
+    "identicalAllSamples": true,
+    "directChangeInvalidated": true,
+    "samples": {
+      "old": [
+        7924.813636999999,
+        519.2642489999998,
+        518.5060399999966,
+        481.97898799999894,
+        440.69204700000046
+      ],
+      "new": [
+        1.4106599999977334,
+        0.6500909999995201,
+        0.9816940000018803,
+        0.6007989999998244,
+        0.7245009999969625
+      ]
+    },
+    "medianOld": 518.5060399999966,
+    "medianNew": 0.7245009999969625
+  },
+  "dashboardIndex": {
+    "fixture": "SYNTHETIC_DASHBOARD",
+    "rows": 5000,
+    "identical": true,
+    "samples": {
+      "old": [
+        454.388964,
+        418.45454299999994,
+        305.2925359999999,
+        270.37133900000003,
+        279.1322779999998
+      ],
+      "new": [
+        1.2401479999999765,
+        1.2510689999999158,
+        0.6336899999998877,
+        0.569990000000189,
+        0.7792330000002039
+      ]
+    },
+    "medianOld": 305.2925359999999,
+    "medianNew": 0.7792330000002039
+  },
+  "legacyStage": {
+    "syntheticRows": 1,
+    "secondRunSameManifest": true,
+    "publishedRows": 0
+  },
+  "originalSqlIntegration": "PASS unchanged 23-domain-table original test; map revision registry moved to campus_ops rather than weakening the original count"
 }

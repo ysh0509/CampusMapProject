@@ -1,4 +1,4 @@
-import { localApi } from '../js/admin/common/adminApi.js';
+import { loadCampusSnapshot, subscribeCampusSnapshot } from '../js/campus/local-data.js';
 import { initMap } from '../js/campus/map_core.js';
 import { loadGraph } from '../js/campus/graph_manager.js';
 import { drawPath, clearPath } from '../js/campus/renderer.js';
@@ -15,6 +15,7 @@ const state = {
     outdoorNodes: [],        // 실외 노드 리스트
     indoorNodes: [],         // 실내 노드 리스트
     buildings: [],           // 건물 리스트
+    floors: [], lines: [],
     start: { type: null, id: null, name: '' },
     end: { type: null, id: null, name: '' },
     isMapSelectMode: false,  // 지도에서 직접 선택 중인지 여부
@@ -39,23 +40,19 @@ async function init() {
         statusBadge.innerText = '데이터 로딩 중...';
         
         // 기존 map_outdoor.js의 init 로직을 모바일용으로 최적화하여 병렬 로드
-        const [graph, indoorRes, buildingRes, outdoorRes] = await Promise.all([
-            loadGraph(),
-            localApi.from('indoor_nodes').select('id, name, building_id, floor_id, type'),
-            localApi.from('buildings').select('*'),
-            localApi.from('outdoor_nodes').select('*')
-        ]);
-
-        state.graph = graph;
-        state.indoorNodes = indoorRes.data || [];
-        state.buildings = buildingRes.data || [];
-        state.outdoorNodes = outdoorRes.data || [];
+        const snapshot=await loadCampusSnapshot();
+        state.graph=await loadGraph(snapshot);
+        state.indoorNodes=snapshot.tables.indoor_nodes;
+        state.buildings=snapshot.tables.buildings;
+        state.floors=snapshot.tables.floors;
+        state.outdoorNodes=snapshot.tables.outdoor_nodes;
 
         // 검색 엔진을 위한 통합 노드 맵 구축
         buildUnifiedNodeMap();
         
         statusBadge.innerText = '준비 완료';
         bindEvents();
+        subscribeCampusSnapshot(async snapshot=>{state.graph=await loadGraph(snapshot);state.indoorNodes=snapshot.tables.indoor_nodes;state.buildings=snapshot.tables.buildings;state.floors=snapshot.tables.floors;state.outdoorNodes=snapshot.tables.outdoor_nodes;buildUnifiedNodeMap();if(state.start.id&&state.end.id)runRoute();});
         console.log('Mobile System Initialized');
     } catch (e) {
         console.error('Init Error:', e);
@@ -68,10 +65,14 @@ async function init() {
  * 모든 노드를 검색하기 쉬운 형태(건물명 + 층 + 노드명)로 인덱싱합니다.
  */
 function buildUnifiedNodeMap() {
+    state.nodeMap.clear();
+    const buildingById=new Map(state.buildings.map(b=>[b.id,b]));
+    const floorById=new Map(state.floors.map(f=>[f.id,f]));
     // 실외 노드 인덱싱
     state.outdoorNodes.forEach(node => {
         state.nodeMap.set(`out_${node.id}`, {
             ...node,
+            id:`out_${node.id}`,
             type: 'outdoor',
             displayName: node.name || '실외 지점',
             subDisplay: node.description || '캠퍼스 실외'
@@ -80,15 +81,16 @@ function buildUnifiedNodeMap() {
 
     // 실내 노드 인덱싱 (건물명/층 정보 결합)
     state.indoorNodes.forEach(node => {
-        const building = state.buildings.find(b => b.id === node.building_id);
-        const floor = state.indoorNodes.find(f => f.id === node.floor_id); // 실제로는 floors 테이블 필요
+        const building = buildingById.get(node.building_id);
+        const floor = floorById.get(node.floor_id);
         
         const bName = building ? building.name : '';
-        const fNum = node.floor_id ? `${node.floor_id}F` : ''; // 간단하게 처리
+        const fNum = floor ? `${floor.floor_number}F` : ''; // 간단하게 처리
         const nName = node.name || '';
 
         state.nodeMap.set(`in_${node.id}`, {
             ...node,
+            id:`in_${node.id}`,
             type: 'indoor',
             displayName: nName,
             // 사용자가 요구한 [건물명] [n층] [노드명] 조합
@@ -156,18 +158,9 @@ function performSearch(query) {
 }
 
 function renderSuggestions(list) {
-    if (list.length === 0) {
-        suggestionList.innerHTML = '<li class="suggestion-item">검색 결과가 없습니다.</li>';
-    } else {
-        suggestionList.innerHTML = list.map(item => `
-            <li class="suggestion-item" onclick="window.selectNode('${item.id}', '${item.displayName.replace(/'/g, "\\'")}')">
-                <div class="suggestion-info">
-                    <span class="suggestion-main">${item.displayName}</span>
-                    <span class="suggestion-sub">${item.subDisplay}</span>
-                </div>
-            </li>
-        `).join('');
-    }
+    suggestionList.replaceChildren();
+    if (!list.length) {const li=document.createElement('li');li.className='suggestion-item';li.textContent='검색 결과가 없습니다.';suggestionList.append(li);}
+    else for (const item of list) {const li=document.createElement('li');li.className='suggestion-item';const info=document.createElement('div');info.className='suggestion-info';const name=document.createElement('span');name.className='suggestion-main';name.textContent=item.displayName;const sub=document.createElement('span');sub.className='suggestion-sub';sub.textContent=item.subDisplay;info.append(name,sub);li.append(info);li.onclick=()=>window.selectNode(item.id,item.displayName);suggestionList.append(li);}
     suggestionList.classList.remove('hidden');
 }
 
@@ -212,7 +205,7 @@ function resetSelection() {
     searchSection.classList.remove('hidden');
     searchInput.value = '';
     
-    clearPath(map);
+    clearPath(map,state.lines);state.lines=[];
 }
 
 /**
@@ -233,7 +226,7 @@ async function runRoute() {
         
         if (path && path.length > 0) {
             // 결과 그리기 (기존 renderer.js 활용)
-            drawPath(map, path, state.graph);
+            clearPath(map,state.lines);state.lines=drawPath(map, path, state.graph);
             statusBadge.innerText = '경로 탐색 완료';
         } else {
             statusBadge.innerText = '경로를 찾을 수 없음';
@@ -251,8 +244,8 @@ function findNearestNode(latlng) {
 
     for (const [id, node] of state.nodeMap.entries()) {
         // 실내/외 좌표 체계가 다르므로 주의 필요 (실외는 lat/lng, 실내는 x/y)
-        const nodeLat = node.lat || (node.x / 100); // 임시 변환 로직
-        const nodeLng = node.lng || (node.y / 100);
+        if(node.type!=='outdoor'||!Number.isFinite(Number(node.lat))||!Number.isFinite(Number(node.lng)))continue;
+        const nodeLat=Number(node.lat);const nodeLng=Number(node.lng);
         
         const dist = map.distance(latlng, [nodeLat, nodeLng]);
         if (dist < minDist) {
@@ -260,7 +253,7 @@ function findNearestNode(latlng) {
             nearest = node;
         }
     }
-    return nearest;
+    return minDist<=100?nearest:null;
 }
 
 // 실행

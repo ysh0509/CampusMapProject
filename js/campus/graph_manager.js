@@ -220,6 +220,7 @@ export async function loadGraph(snapshot = null) {
           ? e.congestion
           : null,
 
+      restriction_penalty: e.restriction_penalty ?? 0,
       direction:
         e.direction
           ? e.direction
@@ -277,7 +278,8 @@ export async function loadGraph(snapshot = null) {
           ? e.type
           : 'walk',
 
-      congestion: null,
+      congestion: e.congestion ?? null,
+      restriction_penalty: e.restriction_penalty ?? 0,
 
       direction:
         e.direction

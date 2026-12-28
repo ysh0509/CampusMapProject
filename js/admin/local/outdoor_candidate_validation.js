@@ -1,3 +1,4 @@
+import { makeApprovalIndex, hasOtherApprovedEdge } from './candidate-view-index.js';
 const VALIDATION_PATH_IDS = new Set(['CAMPUS-MAIN', 'ENGINEERING-ACCESS', 'LIBRARY-CONNECTOR']);
 const CAMPUS_CENTER = [126.9980, 37.5585];
 const LOCAL_API_ORIGIN = '';
@@ -122,18 +123,16 @@ function isValidationCandidate(candidate) {
   return candidatePathIds(candidate).some((id) => id.startsWith('SMOKE-') || VALIDATION_PATH_IDS.has(id));
 }
 
+let cachedDashboard, cachedOperational=[], cachedById=new Map();
+const approvalIndices=new WeakMap();
 function operationalCandidates() {
-  return (dashboard?.candidates || []).filter((candidate) => !isValidationCandidate(candidate));
+  if(cachedDashboard!==dashboard){cachedDashboard=dashboard;cachedOperational=(dashboard?.candidates||[]).filter(candidate=>!isValidationCandidate(candidate));cachedById=new Map(cachedOperational.map(c=>[c.id,c]));}
+  return cachedOperational;
 }
+function candidateById(id){operationalCandidates();return cachedById.get(id);}
 
-function inputPaths() {
-  try {
-    const parsed = JSON.parse(elements.input.value);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
+let cachedInputText=null,cachedPaths=[];
+function inputPaths(){const input=elements.input.value;if(input!==cachedInputText){cachedInputText=input;try{const parsed=JSON.parse(input);cachedPaths=Array.isArray(parsed)?parsed:[];}catch{cachedPaths=[];}}return cachedPaths;}
 
 function worldPixel([lng, lat], zoom) {
   const scale = 256 * (2 ** zoom);
@@ -247,7 +246,7 @@ function isLayerVisible(candidate) {
 function selectCandidate(candidateId, focusFromMap = false) {
   selectedCandidateId = candidateId;
   if (focusFromMap) {
-    const candidate = operationalCandidates().find((item) => item.id === candidateId);
+    const candidate = candidateById(candidateId);
     activeFilter = 'ALL';
     activeStatusFilter = 'ALL';
     candidateSearch = candidateId.slice(0, 8);
@@ -270,7 +269,7 @@ function edgeNodeLabel(candidate, prefix) {
 
 function updateEdgeBuilder() {
   const candidates = operationalCandidates();
-  const selected = edgeNodeIds.map((id) => candidates.find((candidate) => candidate.id === id)).filter(Boolean);
+  const selected = edgeNodeIds.map((id) => candidateById(id)).filter(Boolean);
   elements.edgeBuilder.hidden = !edgeSelectionActive;
   elements.edgeBuilder.classList.toggle('chain-active', edgeSelectionActive && selected.length === 1);
   elements.edgeSelectionCount.textContent = `${selected.length} / 2 · 연속 모드 · 경유 ${manualEdgeWaypoints.length}`;
@@ -327,13 +326,8 @@ function edgeApprovalKey(candidate) {
 }
 
 function isAlreadyApprovedEdge(candidate, candidates = operationalCandidates()) {
-  const approvalKey = edgeApprovalKey(candidate);
-  if (!approvalKey) return false;
-  return candidates.some((other) => other.id !== candidate.id
-    && other.entity_kind === 'EDGE'
-    && ['APPROVED', 'MODIFIED'].includes(other.status)
-    && Boolean(other.promoted_edge_id)
-    && edgeApprovalKey(other) === approvalKey);
+  let index=approvalIndices.get(candidates);if(!index){index=makeApprovalIndex(candidates);approvalIndices.set(candidates,index);}
+  return hasOtherApprovedEdge(candidate,index);
 }
 
 function isBulkApprovableCandidate(candidate, candidates = operationalCandidates()) {
@@ -398,8 +392,9 @@ function clearAreaSelection() {
 
 function renderMap() {
   elements.map.replaceChildren();
-  const coordinates = mapCoordinates();
-  const hasOperationalGeometry = coordinates.length > 0;
+  const fitRequired=!currentCenter||currentZoom==null;
+  const coordinates=fitRequired?mapCoordinates():[];
+  const hasOperationalGeometry=fitRequired?coordinates.length>0:inputPaths().length>0||operationalCandidates().some(c=>candidateGeometry(c)?.coordinates?.length);
   elements.mapEmpty.classList.toggle('visible', !hasOperationalGeometry);
   const width = Math.max(elements.mapStage.clientWidth, 640);
   const height = Math.max(elements.mapStage.clientHeight, 420);
@@ -418,14 +413,17 @@ function renderMap() {
   const polyline = (points, className) => {
     if (points.length < 2) return;
     const element = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-    element.setAttribute('points', points.map(project).map((point) => point.join(',')).join(' '));
+    const projected=points.map(project);
+    const pad=24;
+    if(projected.every(p=>p[0]<-pad)||projected.every(p=>p[0]>width+pad)||projected.every(p=>p[1]<-pad)||projected.every(p=>p[1]>height+pad))return;
+    element.setAttribute('points', projected.map((point) => point.join(',')).join(' '));
     element.setAttribute('class', className);
     elements.map.append(element);
   };
   if (elements.layers.source.checked) inputPaths().forEach((path) => polyline(path.coordinates || [], 'source-path'));
   if (edgeSelectionActive && edgeNodeIds.length) {
     const selectedNodes = edgeNodeIds
-      .map((id) => operationalCandidates().find((candidate) => candidate.id === id))
+      .map((id) => candidateById(id))
       .filter(Boolean)
       .map((candidate) => candidateGeometry(candidate).coordinates);
     const previewCoordinates = [selectedNodes[0], ...manualEdgeWaypoints, ...selectedNodes.slice(1)];
@@ -448,6 +446,7 @@ function renderMap() {
     const geometry = candidateGeometry(candidate);
     if (!geometry?.coordinates) return;
     const [x, y] = project(geometry.coordinates);
+    if(x < -24 || x > width+24 || y < -24 || y > height+24)return;
     const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
     const radius = (currentZoom <= 15 ? 3 : currentZoom <= 17 ? 4 : 5) + (candidate.status === 'CANDIDATE' ? 1 : 0);
     circle.setAttribute('cx', x);

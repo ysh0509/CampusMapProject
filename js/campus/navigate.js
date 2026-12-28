@@ -181,7 +181,7 @@ function bindEvents() {
     });
     document.getElementById('startIndoorSel')?.addEventListener('change', e => {
         const val = e.target.value;
-        state.start.id = val ? val.replace('in_', '') : null;
+        state.start.id = val || null;
         updateSelectionVisuals();
     });
 
@@ -194,7 +194,7 @@ function bindEvents() {
     });
     document.getElementById('endIndoorSel')?.addEventListener('change', e => {
         const val = e.target.value;
-        state.end.id = val ? val.replace('in_', '') : null;
+        state.end.id = val || null;
         updateSelectionVisuals();
     });
 
@@ -266,8 +266,8 @@ function updateSelectionVisuals() {
     // 1. Start Marker
     if (state.start.id) {
         const node = state.graph.nodeMap.get(Number(state.start.id)) || state.graph.nodeMap.get(String(state.start.id));
-        if (node) {
-            const pos = node.type === 'indoor' ? [node.y, node.x] : [node.lat, node.lng];
+        if (node?.type==='outdoor') { // Indoor image pixels are never exterior map positions.
+            const pos=[node.lat,node.lng];
             addMarker(pos, '#10b981', '출발지');
         }
     }
@@ -275,8 +275,8 @@ function updateSelectionVisuals() {
     // 2. End Marker
     if (state.end.id) {
         const node = state.graph.nodeMap.get(Number(state.end.id)) || state.graph.nodeMap.get(String(state.end.id));
-        if (node) {
-            const pos = node.type === 'indoor' ? [node.y, node.x] : [node.lat, node.lng];
+        if (node?.type==='outdoor') { // Indoor image pixels are never exterior map positions.
+            const pos=[node.lat,node.lng];
             addMarker(pos, '#f59e0b', '도착지');
         }
     }
@@ -339,7 +339,7 @@ async function runIntegratedRoute() {
 
     worker.onmessage = (e) => {
         const { path, error } = e.data;
-        if (error || !path) {
+        if (error || !path?.length) {
             alert('경로를 찾을 수 없습니다.');
             setStatus('❌ 탐색 실패');
         } else {
@@ -351,7 +351,7 @@ async function runIntegratedRoute() {
 }
 
 function renderResult(path) {
-    drawPath(state.map, path, state.graph);
+    state.lines=drawPath(state.map, path, state.graph);
     updateRouteDetailCard(path);
     // Automatic View Switch logic can be added here
 }

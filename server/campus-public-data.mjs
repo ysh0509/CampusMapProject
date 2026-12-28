@@ -29,9 +29,11 @@ with plans as (
          case when e.scope = 'OUTDOOR' then st_asgeojson(e.path_geometry)::jsonb->'coordinates'
               when e.scope = 'INDOOR' and e.coordinate_space = 'FLOOR_IMAGE' and a.floor_id = b.floor_id
                    then st_asgeojson(e.path_geometry)::jsonb->'coordinates' end as coordinates,
-         a.pixel_width, a.pixel_height
+         a.pixel_width, a.pixel_height, coalesce(cg.value,0) as congestion, coalesce(rs.value,0) as restriction_penalty
   from campus_flow.routing_edges e join nodes a on a.id = e.from_node_id join nodes b on b.id = e.to_node_id
-  where e.is_active and e.walkable and e.approved_at is not null and e.approved_by is not null
+  left join campus_ops.current_route_reviews cg on cg.edge_id=e.id and cg.review_kind='CONGESTION'
+  left join campus_ops.current_route_reviews rs on rs.edge_id=e.id and rs.review_kind='RESTRICTION'
+  where coalesce(rs.restriction,'OPEN')<>'CLOSED' and e.is_active and e.walkable and e.approved_at is not null and e.approved_by is not null
     and ((e.scope = 'OUTDOOR' and a.scope = 'OUTDOOR' and b.scope = 'OUTDOOR')
       or (e.scope = 'INDOOR' and a.scope = 'INDOOR' and b.scope = 'INDOOR')
       or (e.scope = 'TRANSFER' and a.scope <> b.scope))
@@ -42,7 +44,7 @@ select jsonb_build_object(
   'plan_id',p.id,'object_key',p.object_key) order by f.id) from campus_flow.floors f left join plans p on p.floor_id=f.id), '[]'::jsonb),
  'nodes', coalesce((select jsonb_agg(to_jsonb(nodes) order by id) from nodes),'[]'::jsonb),
  'edges', coalesce((select jsonb_agg(to_jsonb(edges) order by id) from edges),'[]'::jsonb)
-) as snapshot`;
+) as snapshot, (select version::text from campus_ops.map_revision where singleton) as revision, least((select min(effective_until) from campus_ops.current_route_reviews),(select min(effective_from) from campus_ops.route_reviews where effective_from>now())) as next_expiry`;
 
 function kind(value) { return String(value || 'WALK').toLowerCase(); }
 function safeMediaKey(key) { return typeof key === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,180}\.(?:png|jpe?g)$/i.test(key) && !key.includes('..'); }
@@ -55,26 +57,32 @@ export function projectSnapshot(raw) {
     else tables.indoor_nodes.push({...common,x:n.x,y:n.y,building_id:n.building_id,floor_id:n.floor_id});
   }
   for (const e of raw.edges) {
-    const common={id:e.id,from_node:e.from_node_id,to_node:e.to_node_id,distance:e.distance_m,type:kind(e.kind),direction:e.direction==='BIDIRECTIONAL'?'bidirectional':'forward',elevation_diff:e.elevation_diff};
+    const common={id:e.id,from_node:e.from_node_id,to_node:e.to_node_id,distance:e.distance_m,type:kind(e.kind),direction:e.direction==='BIDIRECTIONAL'?'bidirectional':'forward',elevation_diff:e.elevation_diff,congestion:e.congestion??0,restriction_penalty:e.restriction_penalty??0};
     if(e.scope==='OUTDOOR') tables.outdoor_edges.push({...common,path_points:e.coordinates?.map(([lng,lat])=>[lat,lng])??null});
     else if(e.scope==='INDOOR') tables.indoor_edges.push({...common,path_points:e.coordinates?.map(([x,y])=>[x*1000/e.pixel_width,1000-y*1000/e.pixel_height])??null,is_bidirectional:common.direction==='bidirectional'});
     else tables.transfer_edges.push({...common,outdoor_node_id:e.from_scope==='OUTDOOR'?e.from_node_id:e.to_node_id,indoor_node_id:e.from_scope==='INDOOR'?e.from_node_id:e.to_node_id,cost:e.distance_m,direction:common.direction==='bidirectional'?'bidirectional':e.from_scope==='INDOOR'?'indoor_to_outdoor':'outdoor_to_indoor'});
   }
-  return {source:'LOCAL_POSTGRESQL',dynamicState:'NOT_CONNECTED',tables};
+  return {source:'LOCAL_POSTGRESQL',dynamicState:'LOCAL_REVIEWED_ONLY',tables};
 }
-export function makeSnapshotReader(pool, {ttlMs=500, now=Date.now}={}) {
+export function makeSnapshotReader(pool, {ttlMs=500, now=Date.now, checkRevision=false}={}) {
   let cached=null,pending=null,generation=0;
   return {
     invalidate(){generation++;cached=null;pending=null;},
     async read(){
-      if(cached && now()-cached.at<ttlMs)return cached;
+      if(cached && now()-cached.at<ttlMs && (cached.expiresAt==null||now()<cached.expiresAt))return cached;
       if(pending)return pending;
       const captured=generation;
       const task=(async()=>{
+        if(checkRevision && cached && cached.revision!=null && (cached.expiresAt==null||now()<cached.expiresAt)) {
+          const version=await pool.query('select version::text as revision from campus_ops.map_revision where singleton');
+          if(captured===generation && cached && version.rows[0]?.revision===cached.revision && (cached.expiresAt==null||now()<cached.expiresAt)){
+            cached={...cached,at:now()};return cached;
+          }
+        }
         const result=await pool.query(PUBLIC_SNAPSHOT_SQL);
         const payload=projectSnapshot(result.rows[0].snapshot);
         const body=JSON.stringify(payload);
-        const entry={body,etag:`"${createHash('sha256').update(body).digest('hex')}"`,at:now()};
+        const entry={body,etag:`"${createHash('sha256').update(body).digest('hex')}"`,at:now(),revision:result.rows[0].revision??null,expiresAt:result.rows[0].next_expiry?new Date(result.rows[0].next_expiry).getTime():null};
         if(captured===generation)cached=entry;
         return entry;
       })();

@@ -328,7 +328,7 @@ async function runRoute() {
     }
 
     renderRoutes();
-    setStatus('경로 탐색 완료');
+    setStatus(state.routes.some(r=>!r.disabled)?'경로 탐색 완료':'이용 가능한 승인 경로 없음');
   };
 
   routeWorker.onerror = () => { runBtn.disabled = false; setStatus('경로 계산 실패'); };

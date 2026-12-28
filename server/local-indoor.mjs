@@ -21,7 +21,13 @@ function point(value,plan){if(!Array.isArray(value)||value.length!==2)throw erro
 function distance(points){let result=0;for(let i=1;i<points.length;i++)result+=Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]);return result;}
 async function audit(c,actor,action,target,idValue,details){await c.query(`insert into campus_flow.audit_events(actor_id,action,target_type,target_id,risk_level,approval_required,after_state,reason) values((select id from campus_flow.admin_principals where id=$1),$2,$3,$4,'HIGH',true,$5::jsonb,'Local explicit operator review')`,[actor,action,target,idValue,JSON.stringify(details)]);}
 async function transaction(pool,work){const c=await pool.connect();try{await c.query('begin');const r=await work(c);await c.query('commit');return r;}catch(e){await c.query('rollback');throw e;}finally{c.release();}}
-async function planById(c,planId,lock=false){const r=await c.query(`select p.id,p.floor_id,p.pixel_width,p.pixel_height,p.version,p.is_current,f.building_id,b.campus_id from campus_flow.floor_plans p join campus_flow.floors f on f.id=p.floor_id join campus_flow.buildings b on b.id=f.building_id where p.id=$1 and p.is_current and b.campus_id=$2 ${lock?'for update of p':''}`,[id(planId),CAMPUS]);if(!r.rowCount)throw error('현재 평면도 버전이 아닙니다.',409);return r.rows[0];}
+async function lockFloor(c,floorId){await c.query(`select pg_advisory_xact_lock(hashtext($1))`,[`campus-floor:${floorId}`]);}
+async function planById(c,planId,lock=false){
+ const plan=id(planId);
+ if(lock){const hint=await c.query(`select floor_id from campus_flow.floor_plans where id=$1`,[plan]);if(!hint.rowCount)throw error('평면도를 찾을 수 없습니다.',404);await lockFloor(c,hint.rows[0].floor_id);}
+ const r=await c.query(`select p.id,p.floor_id,p.pixel_width,p.pixel_height,p.version,p.is_current,f.building_id,b.campus_id from campus_flow.floor_plans p join campus_flow.floors f on f.id=p.floor_id join campus_flow.buildings b on b.id=f.building_id where p.id=$1 and p.is_current and b.campus_id=$2 ${lock?'for update of p':''}`,[plan,CAMPUS]);if(!r.rowCount)throw error('현재 평면도 버전이 아닙니다.',409);return r.rows[0];
+}
+async function lockPlans(c,ids){const unique=[...new Set(ids.map(id))];const r=await c.query(`select id,floor_id from campus_flow.floor_plans where id=any($1::uuid[])`,[unique]);if(r.rowCount!==unique.length)throw error('평면도 원천 없음',409);for(const f of [...new Set(r.rows.map(v=>v.floor_id))].sort())await lockFloor(c,f);return Promise.all(unique.map(v=>planById(c,v,false)));}
 async function activeScale(c,planId){const r=await c.query(`select id,version,pixels_per_metre from campus_flow.spatial_scales where floor_plan_id=$1 and approved_at is not null and approved_by is not null order by version desc limit 1`,[planId]);if(!r.rowCount)throw error('승인된 축척이 필요합니다.',409);return r.rows[0];}
 async function approvedNode(c,nodeId){const r=await c.query(`select id,campus_id,scope::text,building_id,floor_id,kind::text,coordinate_space::text,source_position,st_x(position) as x,st_y(position) as y from campus_flow.routing_nodes where id=$1 and campus_id=$2 and is_active and approved_at is not null and approved_by is not null for share`,[id(nodeId),CAMPUS]);if(!r.rowCount)throw error('승인된 활성 노드가 필요합니다.',409);return r.rows[0];}
 async function generator(c){await c.query(`insert into campus_flow.generator_versions(id,generator_key,version,algorithm,feature_schema,parameters) values($1,'INDOOR_MANUAL','INDOOR_MANUAL_V1','EXPLICIT_PIXEL_AND_ENDPOINT_REVIEW','{"coordinate":"FLOOR_IMAGE"}','{"promotion":"HUMAN_APPROVAL_REQUIRED"}') on conflict(generator_key,version) do nothing`,[GENERATOR]);}
@@ -33,8 +39,9 @@ export async function listIndoor(pool){const [buildings,floors,plans,scales,node
  pool.query(`select s.id,s.floor_plan_id,s.version,s.pixels_per_metre,s.approved_at from campus_flow.spatial_scales s join campus_flow.floor_plans p on p.id=s.floor_plan_id join campus_flow.floors f on f.id=p.floor_id join campus_flow.buildings b on b.id=f.building_id where b.campus_id=$1 order by s.version`,[CAMPUS]),
  pool.query(`select id,name,scope::text,kind::text,floor_id,source_position->>'planId' as plan_id,st_x(position) as x,st_y(position) as y from campus_flow.routing_nodes where campus_id=$1 and is_active and approved_at is not null order by name,id`,[CAMPUS]),
  pool.query(`select id,entity_kind::text,status::text,original_payload,promoted_node_id,promoted_edge_id,created_at from campus_flow.candidates where campus_id=$1 and generator_version_id=$2 order by created_at desc,id limit 2000`,[CAMPUS,GENERATOR])]);return {buildings:buildings.rows,floors:floors.rows,plans:plans.rows,scales:scales.rows,nodes:nodes.rows,candidates:candidates.rows};}
-export async function indoorCommand(pool,mediaRoot,actor,body){
+export async function indoorCommand(pool,mediaRoot,actor,body,authenticated=false){
  id(actor);const action=body?.action;
+ const verifyActor=async c=>{if(authenticated){const r=await c.query(`select id from campus_flow.admin_principals where id=$1 and is_active and role in ('APPROVER','SUPER_ADMIN') for share`,[actor]);if(!r.rowCount)throw error('현재 로컬 검토 권한 필요',403);}};
  if(action==='upload_plan'){
   if(typeof body.base64!=='string'||body.base64.length>12*1024*1024||!/^[A-Za-z0-9+/]+={0,2}$/.test(body.base64))throw error('올바른 Base64 이미지 필요');
   const buffer=Buffer.from(body.base64,'base64'),info=imageInfo(buffer);const checksum=createHash('sha256').update(buffer).digest('hex');const objectKey=`${checksum}.${info.ext}`;
@@ -43,7 +50,7 @@ export async function indoorCommand(pool,mediaRoot,actor,body){
   const filename=path.join(realRoot,objectKey);
   try{await writeFile(filename,buffer,{flag:'wx',mode:0o600});}catch(e){if(e.code!=='EEXIST')throw e;const actual=await realpath(filename);if(actual!==filename||createHash('sha256').update(await readFile(actual)).digest('hex')!==checksum)throw error('미디어 충돌',409);}
   return transaction(pool,async c=>{
-   const floorId=id(body.floorId);const f=await c.query(`select f.id from campus_flow.floors f join campus_flow.buildings b on b.id=f.building_id where f.id=$1 and b.campus_id=$2 for update of f`,[floorId,CAMPUS]);if(!f.rowCount)throw error('층을 찾을 수 없습니다.',404);
+   await verifyActor(c);const floorId=id(body.floorId);await lockFloor(c,floorId);const f=await c.query(`select f.id from campus_flow.floors f join campus_flow.buildings b on b.id=f.building_id where f.id=$1 and b.campus_id=$2 for update of f`,[floorId,CAMPUS]);if(!f.rowCount)throw error('층을 찾을 수 없습니다.',404);
    const existing=await c.query(`select 1 from campus_flow.routing_nodes where floor_id=$1 and is_active limit 1`,[floorId]);if(existing.rowCount)throw error('승인 노드가 있는 평면도는 재정합 검토 없이 교체할 수 없습니다.',409);
    const dup=await c.query(`select id from campus_flow.floor_plans where checksum_sha256=$1`,[checksum]);if(dup.rowCount)throw error('이미 등록된 평면도입니다.',409);
    const next=await c.query(`select coalesce(max(version),0)+1 as version from campus_flow.floor_plans where floor_id=$1`,[floorId]);await c.query(`update campus_flow.floor_plans set is_current=false where floor_id=$1 and is_current`,[floorId]);
@@ -51,6 +58,7 @@ export async function indoorCommand(pool,mediaRoot,actor,body){
   });
  }
  return transaction(pool,async c=>{
+  await verifyActor(c);
   if(action==='create_floor'){
    const buildingId=id(body.buildingId),floorNumber=number(body.floorNumber,-20,200);if(!Number.isInteger(floorNumber))throw error('정수 층 번호 필요');
    const row=await c.query(`insert into campus_flow.floors(building_id,floor_number,label) select id,$2,$3 from campus_flow.buildings where id=$1 and campus_id=$4 returning id`,[buildingId,floorNumber,label(body.label),CAMPUS]);if(!row.rowCount)throw error('건물을 찾을 수 없습니다.',404);await audit(c,actor,'LOCAL_CREATE_FLOOR','floor',row.rows[0].id,{buildingId,floorNumber});return row.rows[0];
@@ -64,9 +72,15 @@ export async function indoorCommand(pool,mediaRoot,actor,body){
   if(action==='propose_node'){
    const p=await planById(c,body.planId,true),xy=point(body.point,p),kind=String(body.kind||'WAYPOINT');if(!kinds.has(kind))throw error('노드 유형 오류');return candidate(c,actor,'NODE',{scope:'INDOOR',planId:p.id,floorId:p.floor_id,buildingId:p.building_id,name:label(body.name),kind,point:xy},{type:'Point',coordinates:xy});
   }
-  if(action==='propose_edge'||action==='propose_transfer'){
+  if(action==='propose_edge'||action==='propose_transfer'||action==='propose_vertical'){
    const a=await approvedNode(c,body.fromNodeId),b=await approvedNode(c,body.toNodeId);if(a.id===b.id)throw error('동일 노드 간 연결 불가');const direction=body.direction==='FORWARD'?'FORWARD':'BIDIRECTIONAL';
    if(action==='propose_transfer'){if(!['INDOOR','OUTDOOR'].includes(a.scope)||!['INDOOR','OUTDOOR'].includes(b.scope)||a.scope===b.scope)throw error('실내외 승인 노드만 연결 가능');const inner=a.scope==='INDOOR'?a:b;const p=await planById(c,inner.source_position.planId,true);if(inner.floor_id!==p.floor_id)throw error('평면도 결속 불일치',409);return candidate(c,actor,'EDGE',{scope:'TRANSFER',from:a.id,to:b.id,planId:p.id,kind:'TRANSFER',direction,distanceM:number(body.distanceM,.01,1000),name:label(body.name||'실내외 출입구')},null);}
+   if(action==='propose_vertical'){
+    if(a.scope!=='INDOOR'||b.scope!=='INDOOR'||a.building_id!==b.building_id||a.floor_id===b.floor_id||a.coordinate_space!=='FLOOR_IMAGE'||b.coordinate_space!=='FLOOR_IMAGE')throw error('같은 건물의 다른 층 승인 노드 필요');
+    const kind=body.kind;if(!['STAIRS','ELEVATOR','ESCALATOR'].includes(kind))throw error('층간 연결은 계단·엘리베이터·에스컬레이터만 지원');
+    if((kind==='STAIRS'&&(a.kind!=='STAIR'||b.kind!=='STAIR'))||(kind==='ELEVATOR'&&(a.kind!=='ELEVATOR'||b.kind!=='ELEVATOR')))throw error('연결 유형과 두 노드의 유형이 일치해야 합니다.');
+    await lockPlans(c,[a.source_position.planId,b.source_position.planId]);return candidate(c,actor,'EDGE',{scope:'INDOOR',vertical:true,from:a.id,to:b.id,planId:a.source_position.planId,toPlanId:b.source_position.planId,kind,direction,distanceM:number(body.distanceM,.01,1000)},null);
+   }
    if(a.scope!=='INDOOR'||b.scope!=='INDOOR'||a.floor_id!==b.floor_id||a.coordinate_space!=='FLOOR_IMAGE'||b.coordinate_space!=='FLOOR_IMAGE'||a.source_position.planId!==b.source_position.planId)throw error('동일 현재 평면도 내 실내 노드만 연결 가능');
    const p=await planById(c,a.source_position.planId,true),scale=await activeScale(c,p.id);const waypoints=body.waypoints||[];if(!Array.isArray(waypoints)||waypoints.length>100)throw error('경유점 최대 100개');const coordinates=[[a.x,a.y],...waypoints.map(v=>point(v,p)),[b.x,b.y]],kind=String(body.kind||'WALK');if(!edgeKinds.has(kind))throw error('엣지 유형 오류');const metres=distance(coordinates)/scale.pixels_per_metre;if(!Number.isFinite(metres)||metres<=0)throw error('유효한 경로 거리 필요');
    return candidate(c,actor,'EDGE',{scope:'INDOOR',from:a.id,to:b.id,planId:p.id,scaleId:scale.id,kind,direction,distanceM:metres,coordinates},{type:'LineString',coordinates});
@@ -75,8 +89,8 @@ export async function indoorCommand(pool,mediaRoot,actor,body){
    const candidateId=id(body.candidateId),decision=body.decision;if(!['APPROVED','REJECTED'].includes(decision))throw error('검토 결정을 확인하세요');
    const r=await c.query(`select id,entity_kind::text,status::text,original_payload from campus_flow.candidates where id=$1 and campus_id=$2 and generator_version_id=$3 for update`,[candidateId,CAMPUS,GENERATOR]);const v=r.rows[0];if(!v||v.status!=='CANDIDATE')throw error('검토 대기 후보가 아닙니다.',409);const d=v.original_payload;
    if(decision==='APPROVED'){
-    const p=await planById(c,d.planId,true);if(d.scope==='INDOOR'&&v.entity_kind==='EDGE'){const sc=await activeScale(c,p.id);if(sc.id!==d.scaleId)throw error('축척 버전이 변경되었습니다. 후보 다시 생성 필요.',409);}
-    if(v.entity_kind==='EDGE'){const a=await approvedNode(c,d.from),b=await approvedNode(c,d.to);const dup=await c.query(`select 1 from campus_flow.routing_edges where is_active and ((from_node_id=$1 and to_node_id=$2) or (from_node_id=$2 and to_node_id=$1)) limit 1`,[a.id,b.id]);if(dup.rowCount)throw error('이미 승인된 연결입니다.',409);}
+    const p=d.vertical?(await lockPlans(c,[d.planId,d.toPlanId]))[0]:await planById(c,d.planId,true);if(d.scope==='INDOOR'&&v.entity_kind==='EDGE'&&!d.vertical){const sc=await activeScale(c,p.id);if(sc.id!==d.scaleId)throw error('축척 버전이 변경되었습니다. 후보 다시 생성 필요.',409);}
+    if(v.entity_kind==='EDGE'){const a=await approvedNode(c,d.from),b=await approvedNode(c,d.to);await c.query(`select pg_advisory_xact_lock(hashtext($1))`,[`campus-edge:${[a.id,b.id].sort().join(':')}`]);const dup=await c.query(`select 1 from campus_flow.routing_edges where is_active and ((from_node_id=$1 and to_node_id=$2) or (from_node_id=$2 and to_node_id=$1)) limit 1`,[a.id,b.id]);if(dup.rowCount)throw error('이미 승인된 연결입니다.',409);}
    }
    await c.query(`select campus_flow.record_candidate_decision($1,$2::campus_flow.candidate_status,$3,null,null,$4)`,[candidateId,decision,actor,String(body.reason||'로컬 확인').slice(0,500)]);
    let promotedId=null;

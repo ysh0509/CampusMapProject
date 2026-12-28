@@ -14,14 +14,19 @@ export async function loadCampusSnapshot({force=false}={}) {
   try{return await task;}finally{if(pending===task)pending=null;}
 }
 export function subscribeCampusSnapshot(onChange,onError=()=>{}) {
-  let stopped=false,timer,previous=snapshot;
+  let stopped=false,timer,running=false,queued=false,previous=snapshot;
+  const schedule=()=>{if(!stopped)timer=setTimeout(poll,5000);};
   const poll=async()=>{
-    if(stopped)return;
+    if(stopped)return;clearTimeout(timer);
+    if(running){queued=true;return;}running=true;
     try{if(typeof document==='undefined'||!document.hidden){const next=await loadCampusSnapshot({force:true});if(previous&&previous!==next)await onChange(next);previous=next;}}
-    catch(e){onError(e);}finally{if(!stopped)timer=setTimeout(poll,5000);}
+    catch(e){onError(e);}finally{running=false;if(queued){queued=false;void poll();}else schedule();}
   };
-  timer=setTimeout(poll,5000);
-  const stop=()=>{stopped=true;clearTimeout(timer);};
+  // Committed local writes invalidate immediately; bounded polling catches
+  // expiry and changes made by independently managed DB clients.
+  let source=null;if(typeof EventSource!=='undefined'){source=new EventSource('/api/campus/events');source.addEventListener('changed',()=>{void poll();});}
+  schedule();
+  const stop=()=>{stopped=true;clearTimeout(timer);source?.close();};
   if(typeof window!=='undefined')window.addEventListener('pagehide',stop,{once:true});
   return stop;
 }

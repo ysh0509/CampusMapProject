@@ -115,26 +115,28 @@ function edgeCost(edge, profileKey) {
   const slope = distance > 0 ? elevation / distance : 0;
   const edgeType = String(edge?.edgeType || 'walk').toLowerCase();
   const congestion = normalizedCongestion(edge);
+  const rawPenalty=Number(edge?.restriction_penalty);
+  const restrictionMultiplier=1+(Number.isFinite(rawPenalty)?Math.min(1,Math.max(0,rawPenalty)):0);
 
   if (profileKey === 'stairs_avoid' && (edgeType === 'stairs' || edgeType === 'escalator')) {
     return Infinity;
   }
 
   if (profileKey === 'fastest' || profileKey === 'stairs_avoid') {
-    if (edgeType === 'subway') return 360;
+    if (edgeType === 'subway') return 360 * restrictionMultiplier;
     let speed = 1.4;
     if (slope > 0) speed *= Math.max(0.35, 1 - slope * 0.7);
     if (slope < 0) speed *= Math.max(0.5, 1 + slope * 0.3);
     let seconds = distance / Math.max(0.5, speed);
     if (edgeType === 'stairs') seconds *= 1.8;
-    return seconds * (1 + congestion * 1.5);
+    return seconds * (1 + congestion * 1.5) * restrictionMultiplier;
   }
 
   let cost = distance;
   if (slope > 0) cost *= 1 + slope * 3;
   if (slope < 0) cost *= Math.max(0.5, 1 + slope * 1.2);
   if (edgeType === 'stairs') cost *= 2;
-  return cost * (1 + congestion);
+  return cost * (1 + congestion) * restrictionMultiplier;
 }
 
 function reconstructPath(cameFrom, start, goal) {

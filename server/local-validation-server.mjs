@@ -24,8 +24,10 @@ if (!['127.0.0.1', '::1', 'localhost'].includes(host)) {
   throw new Error('Local validation server must bind to a loopback address.');
 }
 
+const dbHost=process.env.LOCAL_DB_HOST || '127.0.0.1';
+if(!['127.0.0.1','localhost','::1'].includes(dbHost))throw new Error('Local database must bind to loopback.');
 const pool = new Pool({
-  host: process.env.LOCAL_DB_HOST || '127.0.0.1',
+  host: dbHost,
   port: Number(process.env.LOCAL_DB_PORT || 55432),
   database: process.env.LOCAL_DB_NAME || 'campus_flow',
   user: process.env.LOCAL_DB_USER || 'campus_flow',
@@ -35,7 +37,12 @@ const pool = new Pool({
   application_name: 'campus-flow-local-validation'
 });
 
-const publicSnapshot = makeSnapshotReader(pool);
+const publicSnapshot = makeSnapshotReader(pool,{checkRevision:true});
+const snapshotListeners = new Set();
+function notifySnapshotChanged(){
+ publicSnapshot.invalidate();
+ for(const res of snapshotListeners)if(!res.destroyed && !res.writableEnded)res.write('event: changed\ndata: {}\n\n');
+}
 const localAuth = makeLocalAdminAuth(pool);
 const mediaRoot = path.resolve(process.env.LOCAL_MEDIA_DIRECTORY || path.join(workspaceRoot, '.local-media'));
 const legacyMapPath = path.join(workspaceRoot, 'database', 'legacy', 'legacy-schema-map.json');
@@ -901,7 +908,7 @@ async function connectAdjacentApprovedNodes() {
   };
 }
 
-async function reviewOutdoorCandidate(body, reviewerId = localReviewerId) {
+async function reviewOutdoorCandidate(body, reviewerId = localReviewerId,authenticated=false) {
   const candidateId = String(body.candidateId || '');
   const decision = String(body.decision || '').toUpperCase();
   if (!/^[0-9a-f-]{36}$/i.test(candidateId)) {
@@ -917,6 +924,7 @@ async function reviewOutdoorCandidate(body, reviewerId = localReviewerId) {
   const client = await pool.connect();
   try {
     await client.query('begin');
+    if(authenticated){const actor=await client.query(`select id from campus_flow.admin_principals where id=$1 and is_active and role in ('APPROVER','SUPER_ADMIN') for share`,[reviewerId]);if(!actor.rowCount)throw Object.assign(new Error('현재 검토 권한 필요'),{statusCode:403});}
     const selected = await client.query(`
       select c.*, g.generator_key
       from campus_flow.candidates c
@@ -1282,7 +1290,7 @@ async function handleApi(request, response, pathname) {
   if(pathname==='/api/local/indoor'){
     try{
       if(request.method==='GET'){sendJson(response,200,await listIndoor(pool));return true;}
-      if(request.method==='POST'){requireLocalConfirmation(request);const body=await readJsonBody(request,12*1024*1024);sendJson(response,200,await indoorCommand(pool,mediaRoot,request.localReviewerId??localReviewerId,body));return true;}
+      if(request.method==='POST'){requireLocalConfirmation(request);const body=await readJsonBody(request,12*1024*1024);sendJson(response,200,await indoorCommand(pool,mediaRoot,request.localReviewerId??localReviewerId,body,Boolean(request.localReviewerId)));return true;}
     }catch(error){sendJson(response,error.statusCode||(error.code==='23505'?409:500),{error:error.statusCode?error.message:'로컬 실내 작업 실패'});return true;}
   }
 
@@ -1358,7 +1366,7 @@ async function handleApi(request, response, pathname) {
   if (request.method === 'POST' && pathname === '/api/local/outdoor-candidates/review') {
     try {
       requireLocalConfirmation(request);
-      sendJson(response, 200, await reviewOutdoorCandidate(await readJsonBody(request), request.localReviewerId ?? localReviewerId));
+      sendJson(response, 200, await reviewOutdoorCandidate(await readJsonBody(request), request.localReviewerId ?? localReviewerId,Boolean(request.localReviewerId)));
     } catch (error) {
       sendJson(response, error.statusCode || 500, { error: error.message, code: error.code || null });
     }
@@ -1478,6 +1486,12 @@ async function serveStatic(response, pathname) {
 
 async function handleCampusApi(request, response, pathname) {
   try {
+    if(request.method==='GET' && pathname==='/api/campus/events') {
+      if(snapshotListeners.size>=64){sendJson(response,503,{error:'Local event listener limit'});return;}
+      applySecurityHeaders(response);response.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Connection':'keep-alive'});response.write(': ready\n\n');
+      snapshotListeners.add(response);const heartbeat=setInterval(()=>{if(!response.destroyed)response.write(': keepalive\n\n');},15000);heartbeat.unref();
+      response.on('close',()=>{clearInterval(heartbeat);snapshotListeners.delete(response);});return;
+    }
     if (request.method === 'GET' && pathname === '/api/campus/snapshot') {
       const entry = await publicSnapshot.read();
       applySecurityHeaders(response);
@@ -1527,7 +1541,7 @@ const server = createServer(async (request, response) => {
       if(localAuth.configured){const user=await localAuth.getUser(request);if(!user){sendJson(response,401,{error:'로컬 관리자 로그인 필요'});return;}request.localReviewerId=user.id;}
       const handled = await handleApi(request, response, url.pathname);
       if (!handled) sendJson(response, 404, { error: 'Unknown local API endpoint.' });
-      if(request.method==='POST'&&response.statusCode<400)publicSnapshot.invalidate();
+      if(request.method==='POST'&&response.statusCode<400)notifySnapshotChanged();
       return;
     }
     if (!['GET', 'HEAD'].includes(request.method || 'GET')) {sendJson(response,405,{error:'Method not allowed.'});return;}
@@ -1540,6 +1554,7 @@ server.listen(port, host, () => {
 });
 
 async function shutdown() {
+  for(const r of snapshotListeners)r.end();
   server.close();
   await pool.end();
 }
