@@ -29,7 +29,7 @@ const state = {
   outdoorPathSet: null,
   lines: [],
   indoorNodes: [],
-  buildings: [],
+  buildings: [],outdoorPois:[],landmarkLayer:null,
   nodeStatus: new Map() // 실시간 혼잡도 저장을 위한 Map
 };
 
@@ -80,14 +80,14 @@ async function init() {
 
     state.graph = graph;
     state.indoorNodes = [...graph.nodeMap.values()]
-      .filter(node => node.type === 'indoor')
+      .filter(node => node.type === 'indoor'&&!node.virtual)
       .map(node => ({
         id: node.raw_id,
         name: node.name,
         building_id: node.building_id,
         floor_id: node.floor_id
       }));
-    state.buildings = buildingRes.data || [];
+    state.buildings = buildingRes.data || [];state.outdoorPois=snapshot.tables.outdoor_pois||[];renderLandmarks();
     initializeRouteWorker(graph);
     
     // 초기 혼잡도 데이터 로드
@@ -269,6 +269,11 @@ function renderRoutes() {
       ? '<span style="color:#94a3b8;">❌ 이용 불가</span>'
       : `<b>${label(r.type)}</b> <span style="float:right; font-size:12px;">⏱ ${r.time}분</span>`;
     card.appendChild(header);
+    if(!r.disabled&&r.gradeSummary){
+      const g=r.gradeSummary,info=document.createElement('div');info.className='guide-text';
+      info.textContent='경사 근거: 확인 '+g.reviewedSegments+' · 추정 '+g.estimatedSegments+' · 미확인 '+g.unknownSegments+(g.maxUphillPct==null?'':' · 최대 오르막 약 '+g.maxUphillPct.toFixed(1)+'%')+(g.unknownSegments||g.estimatedSegments?' (접근성 보장 아님)':'');
+      card.appendChild(info);
+    }
 
     if (i === state.activeRoute && !r.disabled) {
       const guide = document.createElement('div');
@@ -373,6 +378,11 @@ function label(type) {
   return labels[type] || type;
 }
 
+function renderLandmarks(){
+  if(state.landmarkLayer)state.landmarkLayer.clearLayers();else state.landmarkLayer=L.layerGroup().addTo(map);
+  for(const building of state.buildings||[]){if(!building.footprint)continue;const layer=L.geoJSON(building.footprint,{style:{color:'#8aa0a4',weight:1,fillColor:'#dbe7e6',fillOpacity:.22,interactive:false}});state.landmarkLayer.addLayer(layer);}
+  for(const poi of state.outdoorPois||[]){const linked=poi.routing_node_id?'out_'+poi.routing_node_id:null;const color=poi.poi_kind==='CAFE'?'#7c53a2':poi.poi_kind==='BUILDING_ENTRY'?'#247a84':'#4e7b53';const marker=L.circleMarker([poi.lat,poi.lng],{radius:6,color:'white',weight:1.6,fillColor:color,fillOpacity:.95});const title=document.createElement('span');title.textContent=poi.label+(linked?'':' (경로 미연결)');marker.bindTooltip(title);marker.on('click',()=>{if(!linked||!state.graph?.nodeMap.has(linked)){setStatus(poi.label+' · 경로 연결 미확인');return;}if(state.start.type==='outdoor'&&!state.start.id){state.start.id=linked;setStatus(poi.label+' 출발지 선택 완료');}else if(state.end.type==='outdoor'&&!state.end.id){state.end.id=linked;setStatus(poi.label+' 도착지 선택 완료');}else setStatus(poi.label+' · 출발/도착 선택 후 누르세요');renderOutdoor(state.outdoorPathSet);});state.landmarkLayer.addLayer(marker);}
+}
 function renderOutdoor(pathSet = null) {
   if (!state.graph) return;
   state.outdoorPathSet = pathSet;
@@ -484,7 +494,7 @@ function resetAll() {
 function subscribeRealtime() {
   subscribeCampusSnapshot(async snapshot => {
     state.graph = await loadGraph(snapshot);
-    state.buildings = snapshot.tables.buildings;
+    state.buildings = snapshot.tables.buildings;state.outdoorPois=snapshot.tables.outdoor_pois||[];renderLandmarks();
     state.indoorNodes = snapshot.tables.indoor_nodes;
     state.nodeStatus = new Map(snapshot.tables.node_status.map(s=>[`${s.node_scope}_${s.node_id}`,s.last_congestion_level]));
     initializeRouteWorker(state.graph);

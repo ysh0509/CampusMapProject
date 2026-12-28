@@ -14,18 +14,18 @@ export function prepareNormalizedEvidence(rawPaths,candidates){
  return {origins:[...origins.values()],derivations:[...derived.values()],rows};
 }
 async function insertChunks(client,query,rows,base=[],batchSize=128){for(let i=0;i<rows.length;i+=batchSize)await client.query(query,[...base,JSON.stringify(rows.slice(i,i+batchSize))]);}
-export async function stagePathOrigins(client,jobId,rawPaths,campusId){
+export async function stagePathOrigins(client,jobId,rawPaths,campusId,mapSourceId=null){
  if(!campusId)throw error('원본 경로 캠퍼스 결속 필요');
  const prepared=prepareNormalizedEvidence(rawPaths,[]),origins=prepared.origins.map(o=>({id:o.id,path_key:o.pathKey,raw_hash:o.rawHash,coordinates:o.coordinates}));
  await insertChunks(client,`insert into campus_geo.path_origins(id,job_id,path_key,raw_hash,coordinates,official_source_path_id)
  select r.id,$1,r.path_key,r.raw_hash,r.coordinates,(
-  select case when count(*)=1 then (array_agg(p.id))[1] else null end from campus_flow.map_source_paths p join campus_flow.map_sources ms on ms.id=p.map_source_id where ms.campus_id=$2 and p.external_id=r.path_key and st_asbinary(p.path_geometry)=st_asbinary(st_setsrid(st_geomfromgeojson(jsonb_build_object('type','LineString','coordinates',r.coordinates)),4326))
- ) from jsonb_to_recordset($3::jsonb) as r(id uuid,path_key text,raw_hash text,coordinates jsonb) on conflict(job_id,path_key) do nothing`,origins,[jobId,campusId]);
+  select case when count(*)=1 then (array_agg(p.id))[1] else null end from campus_flow.map_source_paths p join campus_flow.map_sources ms on ms.id=p.map_source_id where ms.campus_id=$2 and ($3::uuid is null or ms.id=$3) and p.external_id=r.path_key and st_asbinary(p.path_geometry)=st_asbinary(st_setsrid(st_geomfromgeojson(jsonb_build_object('type','LineString','coordinates',r.coordinates)),4326))
+ ) from jsonb_to_recordset($4::jsonb) as r(id uuid,path_key text,raw_hash text,coordinates jsonb) on conflict(job_id,path_key) do nothing`,origins,[jobId,campusId,mapSourceId]);
  const stored=(await client.query(`select id,path_key,raw_hash,coordinates from campus_geo.path_origins where job_id=$1`,[jobId])).rows;
  const expected=new Map(origins.map(p=>[p.path_key,p.raw_hash]));if(stored.length!==origins.length||stored.some(o=>expected.get(o.path_key)!==o.raw_hash))throw error('원본 경로 스테이징 불일치');return stored;
 }
-export async function insertNormalizedNodeCandidates(client,{campusId,generatorId,jobId,rawPaths,candidates,onProgress=()=>{},algorithmVersion='OUTDOOR_NODE_GENERATOR_V1'}){
- const origins=await stagePathOrigins(client,jobId,rawPaths,campusId),prepared=prepareNormalizedEvidence(rawPaths,candidates);
+export async function insertNormalizedNodeCandidates(client,{campusId,generatorId,jobId,rawPaths,candidates,mapSourceId=null,onProgress=()=>{},algorithmVersion='OUTDOOR_NODE_GENERATOR_V1'}){
+ const origins=await stagePathOrigins(client,jobId,rawPaths,campusId,mapSourceId),prepared=prepareNormalizedEvidence(rawPaths,candidates);
  const originByKey=new Map(origins.map(o=>[o.path_key,o.id]));
  for(const d of prepared.derivations)d.originId=originByKey.get(d.pathId);
  await insertChunks(client,`insert into campus_geo.path_derivations(id,origin_id,derived_hash,coordinates,vertex_count,algorithm_version) select r.id,r.origin_id,r.derived_hash,r.coordinates,jsonb_array_length(r.coordinates),$1 from jsonb_to_recordset($2::jsonb) as r(id uuid,origin_id uuid,derived_hash text,coordinates jsonb)`,prepared.derivations.map(d=>({id:d.id,origin_id:d.originId,derived_hash:d.derivedHash,coordinates:d.coordinates})),[algorithmVersion]);

@@ -2,6 +2,7 @@ import { createReadStream } from 'node:fs';
 import { readFile, stat, realpath } from 'node:fs/promises';
 import { makeSnapshotReader, safeMediaKey } from './campus-public-data.mjs';
 import { makeLocalAdminAuth } from './local-admin-auth.mjs';
+import {stageCampusSurvey,listCampusSurveyCandidates,reviewCampusSurveyCandidate,reviewCampusSurveyLandmark} from './campus-survey-stage.mjs';
 import {loadCampusOutdoorSurvey} from './campus-outdoor-survey.mjs';
 import {walkableAreaCommand} from './walkable-area-review.mjs';
 import {reviewFacility} from './floorplan-facilities.mjs';
@@ -1239,7 +1240,13 @@ async function handleApi(request, response, pathname) {
     }catch(error){sendJson(response,error.statusCode||(error.code==='23505'?409:500),{error:error.statusCode?error.message:'로컬 실내 작업 실패'});return true;}
   }
 
-  if(request.method==='GET'&&pathname==='/api/local/outdoor-survey'){sendJson(response,200,await loadCampusOutdoorSurvey());return true;}
+  if(pathname==='/api/local/outdoor-survey'){
+    try{
+     if(request.method==='GET'){sendJson(response,200,await loadCampusOutdoorSurvey());return true;}
+     if(request.method==='POST'){requireLocalConfirmation(request);const body=await readJsonBody(request);const actor=request.localReviewerId??localReviewerId,authenticated=Boolean(request.localReviewerId);if(body.action==='stage'){sendJson(response,200,await stageCampusSurvey(pool,actor,authenticated));return true;}if(body.action==='review'){sendJson(response,200,await reviewCampusSurveyCandidate(pool,actor,body,authenticated));return true;}if(body.action==='review_landmark'){sendJson(response,200,await reviewCampusSurveyLandmark(pool,actor,body,authenticated));return true;}throw Object.assign(new Error('지원하지 않는 교내 조사 명령'),{statusCode:400});}
+    }catch(e){sendJson(response,e.statusCode||500,{error:e.statusCode?e.message:'캠퍼스 조사 후보 저장 실패'});return true;}
+  }
+  if(pathname==='/api/local/outdoor-survey/candidates'&&request.method==='GET'){sendJson(response,200,await listCampusSurveyCandidates(pool));return true;}
   if (request.method === 'GET' && pathname === '/api/local/outdoor-candidates') {
     try {
       sendJson(response, 200, await queryOutdoorCandidateDashboard());
@@ -1384,7 +1391,7 @@ async function serveStatic(response, pathname) {
     ['/html/admin/admin_nodes.html','/html/admin/local/outdoor_candidate_validation.html'],
     ['/html/admin/admin_edges.html','/html/admin/local/outdoor_candidate_validation.html'],
     ['/html/admin/outdoor/admin_outdoor_map.html','/html/admin/local/outdoor_candidate_validation.html'],
-    ['/html/admin/outdoor/admin_elevation_editor.html','/html/admin/local/outdoor_candidate_validation.html'],
+    ['/html/admin/outdoor/admin_elevation_editor.html','/html/admin/local/campus_outdoor_survey.html'],
     ['/html/admin/indoor/admin_indoor.html','/html/admin/local/local_indoor.html'],
     ['/html/admin/indoor/admin_indoor_reconstruction.html','/html/admin/local/local_indoor.html'],
     ['/html/admin/indoor/transfer_edges.html','/html/admin/local/local_indoor.html'],

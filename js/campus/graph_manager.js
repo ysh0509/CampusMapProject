@@ -32,7 +32,7 @@ export function buildRoutingGraph(tables, {indoorOnly=false,snapshotRevision=nul
     if (nodeMap.has(id)) throw new Error('Duplicate routing node identity');
     nodeMap.set(id,indoor
       ? {id,raw_id:n.id,name:n.name,type:'indoor',x:Number(n.x),y:Number(n.y),building_id:n.building_id,floor_id:n.floor_id,coordinate_space:n.coordinate_space,coordinate_unit:n.coordinate_unit,virtual:n.virtual===true}
-      : {id,raw_id:n.id,name:n.name,type:'outdoor',lat:Number(n.lat),lng:Number(n.lng),elevation:n.elevation??null});
+      : {id,raw_id:n.id,name:n.name,type:'outdoor',lat:Number(n.lat),lng:Number(n.lng),elevation:n.elevation??null,estimated_elevation:n.estimated_elevation??null,elevation_quality:n.elevation_quality??null,accessibility_status:n.accessibility_status??null});
   }
   if (!indoorOnly) for(const n of tables.outdoor_nodes||[]) addNode(n,false);
   for(const n of tables.indoor_nodes||[]) addNode(n,true);
@@ -70,7 +70,7 @@ export function buildRoutingGraph(tables, {indoorOnly=false,snapshotRevision=nul
       congestion:e.congestion??null,restriction_penalty:e.restriction_penalty??0,
       direction,path_points:type==='transfer'?null:(e.path_points??null),
       elevation_diff:e.elevation_diff??((typeof fromNode.elevation==='number'&&typeof toNode.elevation==='number')?toNode.elevation-fromNode.elevation:null),slope_ratio:e.slope_ratio??null,
-      accessible:e.accessible
+      accessible:e.accessible,accessibility_status:e.accessibility_status??null,grade_quality:e.grade_quality??null
     };
     addArc(edge);
     if(bidirectional||direction==='bidirectional')addArc({...edge,arcId:edgeId+':R',from:to,to:from,elevation_diff:edge.elevation_diff==null?null:-edge.elevation_diff,slope_ratio:edge.slope_ratio==null?null:-Number(edge.slope_ratio),path_points:edge.path_points?edge.path_points.slice().reverse():null});
@@ -106,7 +106,7 @@ export function makeRoutingWorkerGraph(graphObj) {
   for(const [from,neighbors] of graphObj.graph){
     graph.set(from,neighbors.map(({to,edge})=>({to,edge:{
       arcId:edge.arcId,from:edge.from,to:edge.to,
-      distance:edge.distance,elevation_diff:edge.elevation_diff,slope_ratio:edge.slope_ratio,edgeType:edge.edgeType,
+      distance:edge.distance,elevation_diff:edge.elevation_diff,slope_ratio:edge.slope_ratio,edgeType:edge.edgeType,type:edge.type,grade_quality:edge.grade_quality,accessibility_status:edge.accessibility_status,
       congestion:edge.congestion,restriction_penalty:edge.restriction_penalty
     }})));
   }

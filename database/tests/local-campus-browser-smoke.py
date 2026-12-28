@@ -25,6 +25,19 @@ async def main():
   await page.goto(ORIGIN+'/html/admin/local/local_accounts.html');await expect(page.locator('#status')).to_contain_text('2개 계정')
   await page.goto(ORIGIN+'/html/admin/local/local_indoor.html');await expect(page.locator('#status')).to_contain_text('현재 평면도 1')
   await page.goto(ORIGIN+'/html/admin/local/local_operations.html');await expect(page.locator('#status')).to_contain_text('장치 1')
+  if os.environ.get('CAMPUS_EXPECT_SURVEY')=='1':
+   await page.goto(ORIGIN+'/html/admin/local/campus_outdoor_survey.html')
+   await expect(page.locator('#status')).to_contain_text('원본 조사 데이터 준비')
+   assert await page.locator('#survey-map .map-feature').count()>=200
+   assert await page.locator('#survey-map .node-marker').count()>=200
+   page.once('dialog',lambda dialog: asyncio.create_task(dialog.accept()))
+   await page.locator('#stage').click()
+   await expect(page.locator('#status')).to_contain_text('DB 검토 후보 등록 완료',timeout=15000)
+   await page.locator('#survey-map .map-feature').first.dispatch_event('click')
+   await expect(page.locator('#review-form')).to_be_visible()
+   await expect(page.locator('#edge-fields')).to_be_visible()
+   assert await page.locator('#counts').count()==1
+   if os.environ.get('CAMPUS_SURVEY_SCREENSHOT'):await page.screenshot(path=os.environ['CAMPUS_SURVEY_SCREENSHOT'])
   assert not errors,errors
   screenshot=os.environ.get('CAMPUS_SCREENSHOT');
   if screenshot:await page.screenshot(path=screenshot)

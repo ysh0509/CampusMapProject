@@ -3,10 +3,16 @@
 // silently turn a review candidate into a public route.
 import {readFile} from 'node:fs/promises';
 const sourceUrl=new URL('../database/seed/dgu-seoul-campus-outdoor-osm-evidence.json',import.meta.url);
+const topoUrl=new URL('../database/seed/dgu-seoul-topographic-elevation-evidence.json',import.meta.url);
+const footprintsUrl=new URL('../database/seed/dgu-seoul-campus-building-footprints-osm-evidence.json',import.meta.url);
 const finite=v=>typeof v==='number'&&Number.isFinite(v);
-export function buildCampusOutdoorSurvey(evidence){
+export function buildCampusOutdoorSurvey(evidence,topography=null,footprints=null){
  if(evidence?.schemaVersion!=='DGU-CAMPUS-OUTDOOR-OSM-EVIDENCE-v1'||!Array.isArray(evidence.nodes)||!Array.isArray(evidence.ways))throw Error('Invalid campus OSM evidence');
  const raw=new Map(evidence.nodes.map(v=>[String(v.id),v])),nodes=new Map(),edges=[];
+ const topo=new Map();
+ if(topography){if(topography.schemaVersion!=='DGU-SEOUL-TOPOGRAPHIC-ELEVATION-EVIDENCE-v1'||!Array.isArray(topography.nodes))throw Error('Invalid topographic elevation evidence');
+  for(const node of topography.nodes){const source=raw.get(String(node.osmNodeId));if(!source||Math.abs(node.lon-source.lon)>1e-7||Math.abs(node.lat-source.lat)>1e-7||!finite(node.estimatedTopoTinElevationM)||topo.has(String(node.osmNodeId)))throw Error('Topographic elevation source-node mismatch');topo.set(String(node.osmNodeId),node);}
+ }
  for(const way of evidence.ways){
   const tags=way.tags||{},highway=String(tags.highway||'');
   if(tags.foot==='no'||tags.access==='private'||tags.access==='no')continue;
@@ -15,14 +21,18 @@ export function buildCampusOutdoorSurvey(evidence){
    const a=raw.get(String(s.fromNode)),b=raw.get(String(s.toNode));
    if(!a||!b||![a.lon,a.lat,b.lon,b.lat,s.lengthM].every(finite)||s.lengthM<=0)throw Error('Unbound campus source segment');
    for(const n of [a,b])if(!nodes.has(String(n.id))){
-     const ele=Number(n.tags?.ele);nodes.set(String(n.id),{id:String(n.id),coordinate:[n.lon,n.lat],elevationM:typeof n.tags?.ele==='string'&&n.tags.ele.trim()&&Number.isFinite(ele)?ele:null,estimatedElevationM:finite(n.coarseDemElevationM)?n.coarseDemElevationM:null,elevationQuality:n.elevationQuality??'UNKNOWN',source:'OPENSTREETMAP_NODE',reviewStatus:'REVIEW_REQUIRED'});
+     const ele=Number(n.tags?.ele),t=topo.get(String(n.id));nodes.set(String(n.id),{id:String(n.id),coordinate:[n.lon,n.lat],elevationM:typeof n.tags?.ele==='string'&&n.tags.ele.trim()&&Number.isFinite(ele)?ele:null,estimatedElevationM:t?.estimatedTopoTinElevationM??(finite(n.coarseDemElevationM)?n.coarseDemElevationM:null),coarseDemElevationM:finite(n.coarseDemElevationM)?n.coarseDemElevationM:null,topographicEstimateM:t?.estimatedTopoTinElevationM??null,topographicSupport:t?{nearestOfficialSpot:t.nearestOfficialSpot,nearestContourSegmentSample:t.nearestContourSegmentSample,tinMaxVertexDistanceM:t.tinMaxVertexDistanceM}:null,elevationQuality:t?'SOURCE_VECTOR_TIN_ESTIMATE':n.elevationQuality??'UNKNOWN',source:'OPENSTREETMAP_NODE',reviewStatus:'REVIEW_REQUIRED'});
    }
    const incline=String(tags.incline||''),m=/^([+-]?\d+(?:\.\d+)?)%$/.exec(incline);
-   const slopeRatio=m?Number(m[1])/100:null;
-   edges.push({id:'osm-way-'+way.sourceId+'-'+ordinal,sourceWayId:way.sourceId,sourceVersion:way.sourceVersion,sourceUrl:way.sourceUrl,from:String(a.id),to:String(b.id),coordinates:[[a.lon,a.lat],[b.lon,b.lat]],lengthM:s.lengthM,kind:highway==='steps'?'STAIRS':'WALK',surface:tags.surface??null,inclineTag:incline||null,slopeRatio,estimatedGradeRatio:finite(s.coarseDemGradePct)&&s.lengthM>=30?s.coarseDemGradePct/100:null,elevationEligibility:s.elevationEligibility??null,gradeStatus:slopeRatio===null?'UNKNOWN_OR_DIRECTION_ONLY':'OSM_TAG_REVIEW_REQUIRED',wheelchairTag:tags.wheelchair??null,directionStatus:'PEDESTRIAN_DIRECTION_REVIEW_REQUIRED',reviewStatus:'REVIEW_REQUIRED'});
+   const slopeRatio=m?Number(m[1])/100:null,ta=topo.get(String(a.id)),tb=topo.get(String(b.id));
+   const coarse=finite(s.coarseDemGradePct)&&s.lengthM>=30?s.coarseDemGradePct/100:null;
+   // Interpolated terrain is not a surveyed path grade. Screen by length
+   // and nearby triangle support; never infer short ramp or stair slope.
+   const tin=ta&&tb&&s.lengthM>=20&&[ta,tb].every(t=>finite(t.tinMaxVertexDistanceM)&&t.tinMaxVertexDistanceM<=35)?(tb.estimatedTopoTinElevationM-ta.estimatedTopoTinElevationM)/s.lengthM:null;
+   edges.push({id:'osm-way-'+way.sourceId+'-'+ordinal,sourceWayId:way.sourceId,sourceVersion:way.sourceVersion,sourceUrl:way.sourceUrl,from:String(a.id),to:String(b.id),coordinates:[[a.lon,a.lat],[b.lon,b.lat]],lengthM:s.lengthM,kind:highway==='steps'?'STAIRS':'WALK',surface:tags.surface??null,inclineTag:incline||null,slopeRatio,estimatedGradeRatio:tin??coarse,coarseDemGradeRatio:coarse,estimatedTopoGradeRatio:tin,estimatedGradeSource:tin!==null?'SOURCE_VECTOR_TIN_ESTIMATE':coarse!==null?'COARSE_DEM':null,elevationEligibility:s.elevationEligibility??null,gradeStatus:slopeRatio===null?'UNKNOWN_OR_DIRECTION_ONLY':'OSM_TAG_REVIEW_REQUIRED',wheelchairTag:tags.wheelchair??null,directionStatus:'PEDESTRIAN_DIRECTION_REVIEW_REQUIRED',reviewStatus:'REVIEW_REQUIRED'});
   }
  }
  const pois=(evidence.pois||[]).filter(p=>p.scope==='INSIDE').map(p=>({...p,reviewStatus:'REVIEW_REQUIRED'}));
- return {schema:'CAMPUS_OUTDOOR_SURVEY_V1',campusBoundary:evidence.campusBoundary,attribution:evidence.license,asOf:evidence.asOf,nodes:[...nodes.values()],edges,pois,officialCafeInventory:evidence.officialCafeInventory??[],elevationPolicy:evidence.elevationPolicy,activation:'NOT_APPROVED',limitations:evidence.limitations};
+ return {schema:'CAMPUS_OUTDOOR_SURVEY_V1',campusBoundary:evidence.campusBoundary,attribution:evidence.license,asOf:evidence.asOf,nodes:[...nodes.values()],edges,pois,buildingFootprints:footprints?.schemaVersion==='DGU-CAMPUS-BUILDING-FOOTPRINT-CANDIDATES-v1'?footprints.footprints:[],officialCafeInventory:evidence.officialCafeInventory??[],elevationPolicy:evidence.elevationPolicy,topographicElevation:topography?{source:topography.source,confidence:topography.confidence,method:topography.method,limits:topography.limits}:null,activation:'NOT_APPROVED',limitations:evidence.limitations};
 }
-export async function loadCampusOutdoorSurvey(){return buildCampusOutdoorSurvey(JSON.parse(await readFile(sourceUrl,'utf8')));}
+export async function loadCampusOutdoorSurvey(){const optional=p=>readFile(p,'utf8').catch(e=>{if(e.code==='ENOENT')return null;throw e;});const [raw,topo,buildings]=await Promise.all([readFile(sourceUrl,'utf8'),optional(topoUrl),optional(footprintsUrl)]);return buildCampusOutdoorSurvey(JSON.parse(raw),topo?JSON.parse(topo):null,buildings?JSON.parse(buildings):null);}

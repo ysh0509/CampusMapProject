@@ -8,8 +8,8 @@ with plans as (
   select distinct on (p.floor_id) p.floor_id,p.id,coalesce(r.width,p.pixel_width) pixel_width,coalesce(r.height,p.pixel_height) pixel_height,r.id as reconstruction_id
   from campus_flow.floor_plans p left join campus_geo.floor_reconstructions r on r.source_plan_id=p.id and r.is_active and r.status='APPROVED' where p.is_current order by p.floor_id,p.version desc
 ), nodes as (
-  select n.id,coalesce((select string_agg(rv.label,' / ' order by rv.label) from campus_geo.current_room_reviews rv where rv.door_node_id=n.id),(select string_agg(fv.label,' / ' order by fv.label) from campus_geo.current_facility_reviews fv where fv.node_id=n.id),n.name) as name,n.name as base_name,n.scope::text, n.kind::text, n.building_id, n.floor_id,
-         n.coordinate_space::text, n.elevation_m,
+  select n.id,coalesce((select string_agg(rv.label,' / ' order by rv.label) from campus_geo.current_room_reviews rv where rv.door_node_id=n.id),(select string_agg(fv.label,' / ' order by fv.label) from campus_geo.current_facility_reviews fv where fv.node_id=n.id),(select string_agg(pv.label,' / ' order by pv.label) from campus_geo.current_survey_poi_reviews pv where pv.routing_node_id=n.id),n.name) as name,n.name as base_name,n.scope::text, n.kind::text, n.building_id, n.floor_id,
+         n.coordinate_space::text, n.elevation_m,n.estimated_elevation_m,n.elevation_quality,n.accessibility_status,
          case when n.scope = 'OUTDOOR' then st_x(n.position)
               when n.coordinate_space = 'FLOOR_IMAGE' and p.pixel_width > 0
                    then st_x(n.position) * 1000 / p.pixel_width end as x,
@@ -23,7 +23,7 @@ with plans as (
       and st_x(n.position) between 0 and p.pixel_width and st_y(n.position) between 0 and p.pixel_height))
 ), edges as (
   select e.id, e.from_node_id, e.to_node_id, e.scope::text, e.kind::text,
-         e.direction::text, e.distance_m, e.coordinate_space::text, e.slope_ratio,
+         e.direction::text,e.distance_m,e.coordinate_space::text,e.slope_ratio,e.accessible,e.accessibility_status,case when e.grade_quality='UNKNOWN' and a.elevation_m is not null and b.elevation_m is not null and a.elevation_quality in('MEASURED','OSM_TAG_REVIEWED') and b.elevation_quality in('MEASURED','OSM_TAG_REVIEWED') then 'REVIEWED_NODE_DELTA' else e.grade_quality end grade_quality,
          a.scope as from_scope,b.scope as to_scope,
          b.elevation_m-a.elevation_m as elevation_diff,
          case when e.scope = 'OUTDOOR' then st_asgeojson(e.path_geometry)::jsonb->'coordinates'
@@ -39,7 +39,8 @@ with plans as (
       or (e.scope = 'TRANSFER' and a.scope <> b.scope))
 )
 select jsonb_build_object(
- 'buildings', coalesce((select jsonb_agg(jsonb_build_object('id',id,'name',name) order by id) from campus_flow.buildings where campus_id=$1), '[]'::jsonb),
+ 'buildings', coalesce((select jsonb_agg(jsonb_build_object('id',b.id,'name',b.name,'footprint',st_asgeojson(coalesce(case when b.approved_at is not null then b.footprint end,st_multi(foot.geometry)))::jsonb) order by b.id) from campus_flow.buildings b left join lateral(select f.geometry from campus_geo.current_survey_footprint_reviews v join campus_geo.campus_survey_footprints f using(import_id,source_way_id) where v.building_id=b.id order by v.id desc limit 1) foot on true where b.campus_id=$1), '[]'::jsonb),
+ 'outdoor_pois', coalesce((select jsonb_agg(to_jsonb(q) order by q.source_id) from (select distinct on(v.source_id) v.source_id,v.label,v.poi_kind,st_x(p.position) lng,st_y(p.position) lat,n.id routing_node_id,v.building_id from campus_geo.current_survey_poi_reviews v join campus_geo.campus_survey_pois p using(import_id,source_id) join campus_geo.campus_survey_imports i on i.id=v.import_id and i.campus_id=$1 left join nodes n on n.id=v.routing_node_id order by v.source_id,v.id desc) q),'[]'::jsonb),
  'floors', coalesce((select jsonb_agg(jsonb_build_object('id',f.id,'building_id',f.building_id,'floor_number',f.floor_number,'floor_key',f.floor_key,'name',f.label,
   'plan_id',p.id,'reconstruction_id',p.reconstruction_id) order by f.id) from campus_flow.floors f left join plans p on p.floor_id=f.id join campus_flow.buildings b on b.id=f.building_id where b.campus_id=$1), '[]'::jsonb),
  'nodes', coalesce((select jsonb_agg(to_jsonb(nodes) order by id) from nodes),'[]'::jsonb),
@@ -55,15 +56,15 @@ select jsonb_build_object(
 function kind(value) { return String(value || 'WALK').toLowerCase(); }
 function safeMediaKey(key) { return typeof key === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,180}\.(?:png|jpe?g)$/i.test(key) && !key.includes('..'); }
 export function projectSnapshot(raw) {
-  const tables = {buildings:raw.buildings, floors:[], indoor_nodes:[], outdoor_nodes:[], indoor_edges:[], outdoor_edges:[], transfer_edges:[], node_status:[],walkable_areas:raw.walkable_areas||[]};
+  const tables = {buildings:raw.buildings, floors:[], indoor_nodes:[], outdoor_nodes:[], indoor_edges:[], outdoor_edges:[], transfer_edges:[], node_status:[],walkable_areas:raw.walkable_areas||[],outdoor_pois:raw.outdoor_pois||[]};
   tables.floors = raw.floors.map(({plan_id, reconstruction_id,object_key,...floor})=>({...floor,reconstruction_id:reconstruction_id??null,map_image_url:reconstruction_id ? `/api/campus/floor-redraw/${encodeURIComponent(reconstruction_id)}` : null}));
   for (const n of raw.nodes) {
     const common={id:n.id,name:n.name,type:kind(n.kind)};
-    if(n.scope==='OUTDOOR') tables.outdoor_nodes.push({...common,lat:n.y,lng:n.x,elevation:n.elevation_m});
+    if(n.scope==='OUTDOOR') tables.outdoor_nodes.push({...common,lat:n.y,lng:n.x,elevation:n.elevation_m,estimated_elevation:n.estimated_elevation_m,elevation_quality:n.elevation_quality,accessibility_status:n.accessibility_status});
     else tables.indoor_nodes.push({...common,x:n.x,y:n.y,building_id:n.building_id,floor_id:n.floor_id});
   }
   for (const e of raw.edges) {
-    const common={id:e.id,from_node:e.from_node_id,to_node:e.to_node_id,distance:e.distance_m,type:kind(e.kind),direction:e.direction==='BIDIRECTIONAL'?'bidirectional':'forward',elevation_diff:e.elevation_diff,slope_ratio:e.slope_ratio??null,congestion:e.congestion??0,restriction_penalty:e.restriction_penalty??0};
+    const common={id:e.id,from_node:e.from_node_id,to_node:e.to_node_id,distance:e.distance_m,type:kind(e.kind),direction:e.direction==='BIDIRECTIONAL'?'bidirectional':'forward',elevation_diff:e.elevation_diff,slope_ratio:e.slope_ratio??null,grade_quality:e.grade_quality??null,accessible:e.accessible,accessibility_status:e.accessibility_status,congestion:e.congestion??0,restriction_penalty:e.restriction_penalty??0};
     if(e.scope==='OUTDOOR') tables.outdoor_edges.push({...common,path_points:e.coordinates?.map(([lng,lat])=>[lat,lng])??null});
     else if(e.scope==='INDOOR') tables.indoor_edges.push({...common,path_points:e.coordinates?.map(([x,y])=>[x*1000/e.pixel_width,1000-y*1000/e.pixel_height])??null,is_bidirectional:common.direction==='bidirectional'});
     else tables.transfer_edges.push({...common,outdoor_node_id:e.from_scope==='OUTDOOR'?e.from_node_id:e.to_node_id,indoor_node_id:e.from_scope==='INDOOR'?e.from_node_id:e.to_node_id,cost:e.distance_m,direction:common.direction==='bidirectional'?'bidirectional':e.from_scope==='INDOOR'?'indoor_to_outdoor':'outdoor_to_indoor'});

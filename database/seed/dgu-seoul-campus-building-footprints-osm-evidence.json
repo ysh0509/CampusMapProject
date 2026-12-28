@@ -1,0 +1,2363 @@
+{
+  "schemaVersion": "DGU-CAMPUS-BUILDING-FOOTPRINT-CANDIDATES-v1",
+  "campus": "DGU-SEOUL",
+  "asOf": "2026-12-28",
+  "license": {
+    "name": "Open Database License (ODbL) 1.0",
+    "attribution": "© OpenStreetMap contributors",
+    "url": "https://www.openstreetmap.org/copyright",
+    "note": "이 파일 중 OpenStreetMap 파생 데이터는 ODbL 적용. 공개 지도/파생 DB 배포 시 적합한 저작자 표시 및 해당 라이선스 의무를 준수. 별도 데이터 출처의 저작물에는 별도 조건."
+  },
+  "source": "https://api.openstreetmap.org/api/0.6/map?bbox=126.9938,37.5552,127.0063,37.5628",
+  "campusBoundarySource": "https://www.openstreetmap.org/way/268230784",
+  "counts": {
+    "footprints": 31,
+    "exactNameMatches": 14,
+    "withAnyNameHint": 21
+  },
+  "limitations": [
+    "Closed OSM building ways fully within campus polygon; relations or boundary-crossing buildings may be absent.",
+    "Exact name match is a review hint, not official footprint certification. No geometry is public/approved by this file.",
+    "OSM contributors data under ODbL; respect attribution."
+  ],
+  "footprints": [
+    {
+      "id": "268230579",
+      "version": "6",
+      "timestamp": "2020-08-23T16:37:51Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/268230579",
+      "name": "정보문화관(P)",
+      "tags": {
+        "building": "university",
+        "building:levels": "4",
+        "height": "16",
+        "name": "정보문화관(P)",
+        "name:ko": "정보문화관(P)"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              126.9984663,
+              37.5597588
+            ],
+            [
+              126.9985396,
+              37.5592991
+            ],
+            [
+              126.9986361,
+              37.5593407
+            ],
+            [
+              126.9987086,
+              37.5593906
+            ],
+            [
+              126.9987676,
+              37.5594607
+            ],
+            [
+              126.9987863,
+              37.5595245
+            ],
+            [
+              126.998781,
+              37.5596117
+            ],
+            [
+              126.9987622,
+              37.5596946
+            ],
+            [
+              126.9987461,
+              37.5597456
+            ],
+            [
+              126.9987153,
+              37.5597797
+            ],
+            [
+              126.9986546,
+              37.5597715
+            ],
+            [
+              126.9986281,
+              37.5598952
+            ],
+            [
+              126.9985757,
+              37.5598901
+            ],
+            [
+              126.9985979,
+              37.5597705
+            ],
+            [
+              126.9984663,
+              37.5597588
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": null,
+      "mappingEvidence": "UNBOUND_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": [
+        {
+          "code": "DGU-SEOUL-B021",
+          "name": "정보문화관P",
+          "reason": "PUNCTUATION_ONLY"
+        }
+      ]
+    },
+    {
+      "id": "268230580",
+      "version": "4",
+      "timestamp": "2020-08-23T16:37:51Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/268230580",
+      "name": "학림관(J)",
+      "tags": {
+        "building": "university",
+        "building:levels": "5",
+        "height": "22.4",
+        "name": "학림관(J)"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              126.9993952,
+              37.5604962
+            ],
+            [
+              126.999316,
+              37.5603042
+            ],
+            [
+              126.9995492,
+              37.5602455
+            ],
+            [
+              126.9997881,
+              37.5601838
+            ],
+            [
+              127.0000217,
+              37.5601277
+            ],
+            [
+              127.0002642,
+              37.5600667
+            ],
+            [
+              127.0003422,
+              37.5602656
+            ],
+            [
+              127.000157,
+              37.5603112
+            ],
+            [
+              127.0001301,
+              37.5602474
+            ],
+            [
+              126.9998412,
+              37.5603171
+            ],
+            [
+              126.9995749,
+              37.5603856
+            ],
+            [
+              126.9996017,
+              37.5604494
+            ],
+            [
+              126.9993952,
+              37.5604962
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": null,
+      "mappingEvidence": "UNBOUND_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": [
+        {
+          "code": "DGU-SEOUL-B016",
+          "name": "학림관",
+          "reason": "PARENTHETICAL_ALIAS_HINT"
+        }
+      ]
+    },
+    {
+      "id": "268231221",
+      "version": "4",
+      "timestamp": "2020-08-23T16:37:51Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/268231221",
+      "name": "만해관",
+      "tags": {
+        "building": "university",
+        "building:levels": "2",
+        "height": "8",
+        "name": "만해관"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              127.0006325,
+              37.5573628
+            ],
+            [
+              127.0008415,
+              37.557307
+            ],
+            [
+              127.0010238,
+              37.5577365
+            ],
+            [
+              127.0010992,
+              37.5579157
+            ],
+            [
+              127.0013298,
+              37.5578689
+            ],
+            [
+              127.0014076,
+              37.5580517
+            ],
+            [
+              127.0009785,
+              37.5581474
+            ],
+            [
+              127.0010616,
+              37.5583409
+            ],
+            [
+              127.0008309,
+              37.5584004
+            ],
+            [
+              127.0005842,
+              37.5578306
+            ],
+            [
+              127.0007632,
+              37.5577839
+            ],
+            [
+              127.0007988,
+              37.5577753
+            ],
+            [
+              127.0006325,
+              37.5573628
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": "DGU-SEOUL-B003",
+      "mappingEvidence": "EXACT_NORMALIZED_NAME_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": [
+        {
+          "code": "DGU-SEOUL-B003",
+          "name": "만해관",
+          "reason": "EXACT_NAME"
+        }
+      ]
+    },
+    {
+      "id": "268231222",
+      "version": "4",
+      "timestamp": "2020-08-23T16:37:51Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/268231222",
+      "name": "명진관",
+      "tags": {
+        "building": "university",
+        "building:levels": "3",
+        "height": "12",
+        "name": "명진관",
+        "name:ko": "명진관"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              127.000344,
+              37.5573921
+            ],
+            [
+              127.0002094,
+              37.5574295
+            ],
+            [
+              127.0002474,
+              37.5575155
+            ],
+            [
+              126.9999587,
+              37.5575958
+            ],
+            [
+              126.9999517,
+              37.5575736
+            ],
+            [
+              126.9999062,
+              37.5575856
+            ],
+            [
+              126.9998536,
+              37.5575995
+            ],
+            [
+              126.9998653,
+              37.5576217
+            ],
+            [
+              126.9995874,
+              37.5577031
+            ],
+            [
+              126.9995393,
+              37.557609
+            ],
+            [
+              126.9994293,
+              37.557643
+            ],
+            [
+              126.9995473,
+              37.5578833
+            ],
+            [
+              126.99966,
+              37.5578472
+            ],
+            [
+              126.9996466,
+              37.5578174
+            ],
+            [
+              126.9999143,
+              37.5577402
+            ],
+            [
+              126.9999283,
+              37.5577698
+            ],
+            [
+              126.9999705,
+              37.5577576
+            ],
+            [
+              127.0000241,
+              37.557742
+            ],
+            [
+              127.0000101,
+              37.5577143
+            ],
+            [
+              127.0002984,
+              37.5576303
+            ],
+            [
+              127.0003118,
+              37.5576643
+            ],
+            [
+              127.0004459,
+              37.5576282
+            ],
+            [
+              127.000344,
+              37.5573921
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": "DGU-SEOUL-B001",
+      "mappingEvidence": "EXACT_NORMALIZED_NAME_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": [
+        {
+          "code": "DGU-SEOUL-B001",
+          "name": "명진관",
+          "reason": "EXACT_NAME"
+        }
+      ]
+    },
+    {
+      "id": "268231333",
+      "version": "4",
+      "timestamp": "2017-01-24T06:05:58Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/268231333",
+      "name": "중앙도서관",
+      "tags": {
+        "building": "yes",
+        "name": "중앙도서관",
+        "name:ko": "중앙도서관"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              126.9989536,
+              37.5582089
+            ],
+            [
+              126.9989139,
+              37.558139
+            ],
+            [
+              126.9988477,
+              37.5580095
+            ],
+            [
+              126.9988387,
+              37.5579449
+            ],
+            [
+              126.9988397,
+              37.5578627
+            ],
+            [
+              126.9988469,
+              37.5578049
+            ],
+            [
+              126.9988699,
+              37.5577152
+            ],
+            [
+              126.998921,
+              37.5576374
+            ],
+            [
+              126.9989968,
+              37.5576162
+            ],
+            [
+              126.9989707,
+              37.5575574
+            ],
+            [
+              126.9991654,
+              37.5574989
+            ],
+            [
+              126.9993831,
+              37.5580686
+            ],
+            [
+              126.9989536,
+              37.5582089
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": "DGU-SEOUL-B028",
+      "mappingEvidence": "EXACT_NORMALIZED_NAME_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": [
+        {
+          "code": "DGU-SEOUL-B028",
+          "name": "중앙도서관",
+          "reason": "EXACT_NAME"
+        }
+      ]
+    },
+    {
+      "id": "268231939",
+      "version": "2",
+      "timestamp": "2020-08-23T16:37:51Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/268231939",
+      "name": "남산학사",
+      "tags": {
+        "building": "dormitory",
+        "building:levels": "15",
+        "name": "남산학사"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              126.9975556,
+              37.5583364
+            ],
+            [
+              126.997676,
+              37.5582133
+            ],
+            [
+              126.997923,
+              37.558364
+            ],
+            [
+              126.9980846,
+              37.5583263
+            ],
+            [
+              126.997942,
+              37.5579734
+            ],
+            [
+              126.9981085,
+              37.5579311
+            ],
+            [
+              126.9983418,
+              37.5584752
+            ],
+            [
+              126.9980561,
+              37.5585573
+            ],
+            [
+              126.9980212,
+              37.5585347
+            ],
+            [
+              126.997923,
+              37.5585548
+            ],
+            [
+              126.9975556,
+              37.5583364
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": null,
+      "mappingEvidence": "UNBOUND_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": [
+        {
+          "code": "DGU-SEOUL-B025",
+          "name": "남산학사(기숙사)",
+          "reason": "PARENTHETICAL_ALIAS_HINT"
+        }
+      ]
+    },
+    {
+      "id": "268231941",
+      "version": "5",
+      "timestamp": "2022-03-17T19:00:35Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/268231941",
+      "name": "신공학관",
+      "tags": {
+        "building": "university",
+        "building:levels": "9",
+        "name": "신공학관"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              126.9981187,
+              37.557934
+            ],
+            [
+              126.9984024,
+              37.5578353
+            ],
+            [
+              126.9986222,
+              37.5579663
+            ],
+            [
+              126.9987437,
+              37.5582433
+            ],
+            [
+              126.9987036,
+              37.5582544
+            ],
+            [
+              126.9987419,
+              37.5583412
+            ],
+            [
+              126.9987513,
+              37.5583627
+            ],
+            [
+              126.9985555,
+              37.5584165
+            ],
+            [
+              126.998352,
+              37.5584706
+            ],
+            [
+              126.9982852,
+              37.558327
+            ],
+            [
+              126.9984937,
+              37.5582672
+            ],
+            [
+              126.9984091,
+              37.5580712
+            ],
+            [
+              126.9982668,
+              37.5581107
+            ],
+            [
+              126.9982422,
+              37.5580537
+            ],
+            [
+              126.9981769,
+              37.5580715
+            ],
+            [
+              126.9981187,
+              37.557934
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": "DGU-SEOUL-B026",
+      "mappingEvidence": "EXACT_NORMALIZED_NAME_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": [
+        {
+          "code": "DGU-SEOUL-B026",
+          "name": "신공학관",
+          "reason": "EXACT_NAME"
+        }
+      ]
+    },
+    {
+      "id": "268779564",
+      "version": "4",
+      "timestamp": "2025-02-14T12:56:39Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/268779564",
+      "name": "정각원",
+      "tags": {
+        "building": "yes",
+        "name": "정각원"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              127.0012769,
+              37.5573285
+            ],
+            [
+              127.0013159,
+              37.557515
+            ],
+            [
+              127.0010152,
+              37.5575546
+            ],
+            [
+              127.0009761,
+              37.5573682
+            ],
+            [
+              127.0011105,
+              37.5573505
+            ],
+            [
+              127.0012769,
+              37.5573285
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": "DGU-SEOUL-B005",
+      "mappingEvidence": "EXACT_NORMALIZED_NAME_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": [
+        {
+          "code": "DGU-SEOUL-B005",
+          "name": "정각원",
+          "reason": "EXACT_NAME"
+        }
+      ]
+    },
+    {
+      "id": "268782777",
+      "version": "4",
+      "timestamp": "2020-08-23T16:37:51Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/268782777",
+      "name": "사회과학관.경영관",
+      "tags": {
+        "building": "university",
+        "building:levels": "5",
+        "height": "22.4",
+        "name": "사회과학관.경영관",
+        "name:ko": "사회과학관.경영관"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              127.0023569,
+              37.5572473
+            ],
+            [
+              127.0028454,
+              37.5571314
+            ],
+            [
+              127.0028319,
+              37.5570951
+            ],
+            [
+              127.0027723,
+              37.5569119
+            ],
+            [
+              127.0025723,
+              37.556854
+            ],
+            [
+              127.0025992,
+              37.5566802
+            ],
+            [
+              127.0029031,
+              37.5567564
+            ],
+            [
+              127.0031195,
+              37.5573197
+            ],
+            [
+              127.0026492,
+              37.5574333
+            ],
+            [
+              127.0028146,
+              37.5578571
+            ],
+            [
+              127.0026069,
+              37.5579028
+            ],
+            [
+              127.0023569,
+              37.5572473
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": null,
+      "mappingEvidence": "UNBOUND_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": []
+    },
+    {
+      "id": "268782778",
+      "version": "4",
+      "timestamp": "2020-08-23T16:37:51Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/268782778",
+      "name": "혜화관",
+      "tags": {
+        "building": "university",
+        "building:levels": "6",
+        "height": "24.5",
+        "name": "혜화관"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              127.001656,
+              37.5578071
+            ],
+            [
+              127.0016057,
+              37.5576534
+            ],
+            [
+              127.0015889,
+              37.5575984
+            ],
+            [
+              127.0016853,
+              37.5575799
+            ],
+            [
+              127.0016006,
+              37.5573424
+            ],
+            [
+              127.0016788,
+              37.5573295
+            ],
+            [
+              127.0016495,
+              37.557234
+            ],
+            [
+              127.0017178,
+              37.5572185
+            ],
+            [
+              127.0017504,
+              37.557314
+            ],
+            [
+              127.0018481,
+              37.5572934
+            ],
+            [
+              127.0019718,
+              37.5576282
+            ],
+            [
+              127.0021445,
+              37.5580782
+            ],
+            [
+              127.0019295,
+              37.5581169
+            ],
+            [
+              127.0018221,
+              37.5577787
+            ],
+            [
+              127.001656,
+              37.5578071
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": "DGU-SEOUL-B006",
+      "mappingEvidence": "EXACT_NORMALIZED_NAME_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": [
+        {
+          "code": "DGU-SEOUL-B006",
+          "name": "혜화관",
+          "reason": "EXACT_NAME"
+        }
+      ]
+    },
+    {
+      "id": "268782779",
+      "version": "2",
+      "timestamp": "2020-08-23T16:37:51Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/268782779",
+      "name": "혜화별관",
+      "tags": {
+        "building": "university",
+        "building:levels": "3",
+        "height": "12",
+        "name": "혜화별관"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              127.001327,
+              37.557203
+            ],
+            [
+              127.0014914,
+              37.5571633
+            ],
+            [
+              127.0015355,
+              37.5572779
+            ],
+            [
+              127.0014964,
+              37.5572856
+            ],
+            [
+              127.0015973,
+              37.5575489
+            ],
+            [
+              127.0014573,
+              37.5575799
+            ],
+            [
+              127.001327,
+              37.557203
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": "DGU-SEOUL-B007",
+      "mappingEvidence": "EXACT_NORMALIZED_NAME_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": [
+        {
+          "code": "DGU-SEOUL-B007",
+          "name": "혜화별관",
+          "reason": "EXACT_NAME"
+        }
+      ]
+    },
+    {
+      "id": "268782780",
+      "version": "2",
+      "timestamp": "2017-04-12T14:50:20Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/268782780",
+      "name": "동국대 박물관",
+      "tags": {
+        "building": "yes",
+        "name": "동국대 박물관",
+        "name:en": "Dongguk University Museum"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              127.0022184,
+              37.5581883
+            ],
+            [
+              127.0023432,
+              37.5581145
+            ],
+            [
+              127.0024963,
+              37.5582773
+            ],
+            [
+              127.0023707,
+              37.5583463
+            ],
+            [
+              127.0022184,
+              37.5581883
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": null,
+      "mappingEvidence": "UNBOUND_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": []
+    },
+    {
+      "id": "270031929",
+      "version": "6",
+      "timestamp": "2026-03-15T15:21:31Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/270031929",
+      "name": "상록원 학생식당",
+      "tags": {
+        "addr:housenumber": "30",
+        "building": "university",
+        "building:levels": "3",
+        "name": "상록원 학생식당"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              126.9994515,
+              37.5571718
+            ],
+            [
+              126.9993721,
+              37.5569275
+            ],
+            [
+              126.9994099,
+              37.556938
+            ],
+            [
+              126.9994375,
+              37.5568756
+            ],
+            [
+              126.9995029,
+              37.5568275
+            ],
+            [
+              126.9995897,
+              37.5568002
+            ],
+            [
+              126.9996756,
+              37.556809
+            ],
+            [
+              126.9997223,
+              37.5568275
+            ],
+            [
+              126.9997737,
+              37.5568571
+            ],
+            [
+              126.9998157,
+              37.5569053
+            ],
+            [
+              126.9998484,
+              37.5569497
+            ],
+            [
+              126.9998624,
+              37.5570052
+            ],
+            [
+              126.9998531,
+              37.5570607
+            ],
+            [
+              126.9998905,
+              37.5570756
+            ],
+            [
+              126.9998642,
+              37.5571001
+            ],
+            [
+              126.9998374,
+              37.5570869
+            ],
+            [
+              126.9998073,
+              37.557124
+            ],
+            [
+              126.9997638,
+              37.5571532
+            ],
+            [
+              126.9997068,
+              37.5571718
+            ],
+            [
+              126.9996365,
+              37.5571798
+            ],
+            [
+              126.9995897,
+              37.5571745
+            ],
+            [
+              126.9995227,
+              37.5571479
+            ],
+            [
+              126.9994515,
+              37.5571718
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": null,
+      "mappingEvidence": "UNBOUND_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": []
+    },
+    {
+      "id": "270032326",
+      "version": "3",
+      "timestamp": "2020-08-23T16:37:51Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/270032326",
+      "name": "과학관",
+      "tags": {
+        "building": "university",
+        "building:levels": "3",
+        "height": "12",
+        "name": "과학관",
+        "name:ko": "과학관"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              126.9994691,
+              37.5572143
+            ],
+            [
+              126.9995771,
+              37.5571876
+            ],
+            [
+              126.9996064,
+              37.5572621
+            ],
+            [
+              127.0002225,
+              37.5571161
+            ],
+            [
+              127.0002761,
+              37.5572806
+            ],
+            [
+              126.9995562,
+              37.5574452
+            ],
+            [
+              126.9994691,
+              37.5572143
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": "DGU-SEOUL-B027",
+      "mappingEvidence": "EXACT_NORMALIZED_NAME_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": [
+        {
+          "code": "DGU-SEOUL-B027",
+          "name": "과학관",
+          "reason": "EXACT_NAME"
+        }
+      ]
+    },
+    {
+      "id": "270032385",
+      "version": "4",
+      "timestamp": "2021-02-04T17:38:39Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/270032385",
+      "name": "체육관",
+      "tags": {
+        "building": "yes",
+        "building:levels": "2",
+        "height": "10",
+        "name": "체육관",
+        "name:ko": "체육관"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              127.0000149,
+              37.559643
+            ],
+            [
+              127.0004133,
+              37.5595686
+            ],
+            [
+              127.0005372,
+              37.5599721
+            ],
+            [
+              127.0001415,
+              37.5600495
+            ],
+            [
+              127.0000149,
+              37.559643
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": "DGU-SEOUL-B015",
+      "mappingEvidence": "EXACT_NORMALIZED_NAME_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": [
+        {
+          "code": "DGU-SEOUL-B015",
+          "name": "체육관",
+          "reason": "EXACT_NAME"
+        }
+      ]
+    },
+    {
+      "id": "270032386",
+      "version": "5",
+      "timestamp": "2021-02-04T17:38:39Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/270032386",
+      "name": "학생회관",
+      "tags": {
+        "building": "university",
+        "building:levels": "6",
+        "height": "24.5",
+        "name": "학생회관",
+        "name:ko": "학생회관"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              126.9985042,
+              37.5599138
+            ],
+            [
+              126.9981945,
+              37.5600394
+            ],
+            [
+              126.9983173,
+              37.5602598
+            ],
+            [
+              126.9986098,
+              37.5601574
+            ],
+            [
+              126.9986482,
+              37.5601688
+            ],
+            [
+              126.9986962,
+              37.5601498
+            ],
+            [
+              126.998701,
+              37.5600946
+            ],
+            [
+              126.9986482,
+              37.5600546
+            ],
+            [
+              126.9985978,
+              37.5600698
+            ],
+            [
+              126.998576,
+              37.5600323
+            ],
+            [
+              126.9985042,
+              37.5599138
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": "DGU-SEOUL-B019",
+      "mappingEvidence": "EXACT_NORMALIZED_NAME_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": [
+        {
+          "code": "DGU-SEOUL-B019",
+          "name": "학생회관",
+          "reason": "EXACT_NAME"
+        }
+      ]
+    },
+    {
+      "id": "270032443",
+      "version": "5",
+      "timestamp": "2020-08-23T16:37:51Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/270032443",
+      "name": "본관",
+      "tags": {
+        "building": "university",
+        "building:levels": "4",
+        "height": "15.7",
+        "name": "본관",
+        "name:ko": "본관"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              126.9994171,
+              37.5587926
+            ],
+            [
+              126.9992698,
+              37.5584316
+            ],
+            [
+              126.9992029,
+              37.5584369
+            ],
+            [
+              126.9991628,
+              37.5583433
+            ],
+            [
+              126.9991995,
+              37.5583334
+            ],
+            [
+              126.9991861,
+              37.5583148
+            ],
+            [
+              126.9996047,
+              37.5581927
+            ],
+            [
+              126.9996448,
+              37.558283
+            ],
+            [
+              126.9997993,
+              37.5586295
+            ],
+            [
+              126.9998424,
+              37.5587236
+            ],
+            [
+              126.999762,
+              37.5587475
+            ],
+            [
+              126.9997252,
+              37.5587289
+            ],
+            [
+              126.9996666,
+              37.5587456
+            ],
+            [
+              126.9995656,
+              37.5587743
+            ],
+            [
+              126.999531,
+              37.5587842
+            ],
+            [
+              126.999454,
+              37.5588059
+            ],
+            [
+              126.9994171,
+              37.5587926
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": null,
+      "mappingEvidence": "UNBOUND_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": [
+        {
+          "code": "DGU-SEOUL-B002",
+          "name": "본관(남산홀)",
+          "reason": "PARENTHETICAL_ALIAS_HINT"
+        }
+      ]
+    },
+    {
+      "id": "270032444",
+      "version": "3",
+      "timestamp": "2020-08-23T16:37:51Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/270032444",
+      "name": "다향관",
+      "tags": {
+        "building": "university",
+        "building:levels": "3",
+        "height": "15.5",
+        "name": "다향관"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              127.0001337,
+              37.558843
+            ],
+            [
+              127.0001255,
+              37.5588162
+            ],
+            [
+              127.0000968,
+              37.5588218
+            ],
+            [
+              127.0000634,
+              37.5587395
+            ],
+            [
+              127.0000819,
+              37.5587336
+            ],
+            [
+              127.0001014,
+              37.558728
+            ],
+            [
+              127.0000925,
+              37.5587055
+            ],
+            [
+              127.0006606,
+              37.5585456
+            ],
+            [
+              127.0006962,
+              37.5585378
+            ],
+            [
+              127.0007263,
+              37.5586148
+            ],
+            [
+              127.0006225,
+              37.5586785
+            ],
+            [
+              127.0003212,
+              37.5587501
+            ],
+            [
+              127.0003379,
+              37.5587899
+            ],
+            [
+              127.0001337,
+              37.558843
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": "DGU-SEOUL-B013",
+      "mappingEvidence": "EXACT_NORMALIZED_NAME_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": [
+        {
+          "code": "DGU-SEOUL-B013",
+          "name": "다향관",
+          "reason": "EXACT_NAME"
+        }
+      ]
+    },
+    {
+      "id": "270032530",
+      "version": "2",
+      "timestamp": "2020-08-23T16:37:51Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/270032530",
+      "name": "정보문화관(Q)",
+      "tags": {
+        "building": "university",
+        "building:levels": "3",
+        "height": "12",
+        "name": "정보문화관(Q)"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              126.9981315,
+              37.5598904
+            ],
+            [
+              126.9983307,
+              37.559898
+            ],
+            [
+              126.9983739,
+              37.5599303
+            ],
+            [
+              126.9984459,
+              37.559898
+            ],
+            [
+              126.9984483,
+              37.5598238
+            ],
+            [
+              126.9983955,
+              37.5597952
+            ],
+            [
+              126.9984331,
+              37.559551
+            ],
+            [
+              126.9983211,
+              37.5595402
+            ],
+            [
+              126.9982875,
+              37.5598238
+            ],
+            [
+              126.9981387,
+              37.55982
+            ],
+            [
+              126.9981315,
+              37.5598904
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": null,
+      "mappingEvidence": "UNBOUND_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": [
+        {
+          "code": "DGU-SEOUL-B020",
+          "name": "정보문화관Q",
+          "reason": "PUNCTUATION_ONLY"
+        }
+      ]
+    },
+    {
+      "id": "270032663",
+      "version": "3",
+      "timestamp": "2020-08-23T16:37:51Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/270032663",
+      "name": "원흥관",
+      "tags": {
+        "building": "university",
+        "building:levels": "6",
+        "height": "24.5",
+        "name": "원흥관"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              126.9982347,
+              37.5594774
+            ],
+            [
+              126.9982611,
+              37.5592548
+            ],
+            [
+              126.9982815,
+              37.5592515
+            ],
+            [
+              126.9982731,
+              37.5592186
+            ],
+            [
+              126.9983115,
+              37.5591729
+            ],
+            [
+              126.9982971,
+              37.5591101
+            ],
+            [
+              126.9986111,
+              37.5589222
+            ],
+            [
+              126.9989213,
+              37.5587428
+            ],
+            [
+              126.9990005,
+              37.5587048
+            ],
+            [
+              126.9989741,
+              37.5586344
+            ],
+            [
+              126.9988517,
+              37.5586629
+            ],
+            [
+              126.9987892,
+              37.5584992
+            ],
+            [
+              126.9989688,
+              37.558442
+            ],
+            [
+              126.9990173,
+              37.5584307
+            ],
+            [
+              126.9991493,
+              37.5587771
+            ],
+            [
+              126.9990485,
+              37.5588018
+            ],
+            [
+              126.9990989,
+              37.5588665
+            ],
+            [
+              126.9990485,
+              37.5588989
+            ],
+            [
+              126.9990664,
+              37.5589157
+            ],
+            [
+              126.9991181,
+              37.5589693
+            ],
+            [
+              126.9990461,
+              37.559015
+            ],
+            [
+              126.9990077,
+              37.558975
+            ],
+            [
+              126.9989669,
+              37.5590016
+            ],
+            [
+              126.9989933,
+              37.5590226
+            ],
+            [
+              126.9988265,
+              37.5591204
+            ],
+            [
+              126.9985516,
+              37.5592719
+            ],
+            [
+              126.9985036,
+              37.5592338
+            ],
+            [
+              126.9984871,
+              37.5592445
+            ],
+            [
+              126.9984749,
+              37.5592558
+            ],
+            [
+              126.9984363,
+              37.5594945
+            ],
+            [
+              126.9982347,
+              37.5594774
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": null,
+      "mappingEvidence": "UNBOUND_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": [
+        {
+          "code": "DGU-SEOUL-B022",
+          "name": "원흥관1",
+          "reason": "AMBIGUOUS_WING_HINT"
+        },
+        {
+          "code": "DGU-SEOUL-B023",
+          "name": "원흥관2",
+          "reason": "AMBIGUOUS_WING_HINT"
+        }
+      ]
+    },
+    {
+      "id": "270032664",
+      "version": "2",
+      "timestamp": "2020-08-23T16:37:51Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/270032664",
+      "name": "원흥별관",
+      "tags": {
+        "building": "university",
+        "building:levels": "3",
+        "height": "12",
+        "name": "원흥별관"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              126.99865,
+              37.5585792
+            ],
+            [
+              126.9987483,
+              37.5585573
+            ],
+            [
+              126.9988108,
+              37.5587333
+            ],
+            [
+              126.9987196,
+              37.55876
+            ],
+            [
+              126.99865,
+              37.5585792
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": "DGU-SEOUL-B024",
+      "mappingEvidence": "EXACT_NORMALIZED_NAME_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": [
+        {
+          "code": "DGU-SEOUL-B024",
+          "name": "원흥별관",
+          "reason": "EXACT_NAME"
+        }
+      ]
+    },
+    {
+      "id": "270033366",
+      "version": "4",
+      "timestamp": "2026-03-09T10:25:02Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/270033366",
+      "name": "문화관",
+      "tags": {
+        "building": "university",
+        "building:levels": "4",
+        "height": "15.96",
+        "name": "문화관",
+        "name:en": "Art Building",
+        "name:ko": "문화관"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              127.0027693,
+              37.5574412
+            ],
+            [
+              127.0031022,
+              37.5582662
+            ],
+            [
+              127.0031946,
+              37.5582428
+            ],
+            [
+              127.0031812,
+              37.5582906
+            ],
+            [
+              127.0032046,
+              37.5583383
+            ],
+            [
+              127.0032448,
+              37.5583596
+            ],
+            [
+              127.0033017,
+              37.5583675
+            ],
+            [
+              127.0033687,
+              37.5583436
+            ],
+            [
+              127.0033955,
+              37.5582985
+            ],
+            [
+              127.0033754,
+              37.5582454
+            ],
+            [
+              127.0033486,
+              37.5582056
+            ],
+            [
+              127.0034022,
+              37.558195
+            ],
+            [
+              127.0032414,
+              37.5578154
+            ],
+            [
+              127.0032783,
+              37.5578075
+            ],
+            [
+              127.0031008,
+              37.5573536
+            ],
+            [
+              127.0027693,
+              37.5574412
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": "DGU-SEOUL-B010",
+      "mappingEvidence": "EXACT_NORMALIZED_NAME_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": [
+        {
+          "code": "DGU-SEOUL-B010",
+          "name": "문화관",
+          "reason": "EXACT_NAME"
+        }
+      ]
+    },
+    {
+      "id": "270033367",
+      "version": "3",
+      "timestamp": "2020-08-23T16:37:51Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/270033367",
+      "name": "학술관",
+      "tags": {
+        "building": "university",
+        "building:levels": "4",
+        "height": "15.96",
+        "name": "학술관",
+        "name:ko": "학술관"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              127.0034423,
+              37.5577225
+            ],
+            [
+              127.0034527,
+              37.5582255
+            ],
+            [
+              127.0035528,
+              37.5582242
+            ],
+            [
+              127.0035428,
+              37.5584074
+            ],
+            [
+              127.0035897,
+              37.5583888
+            ],
+            [
+              127.0036232,
+              37.5583622
+            ],
+            [
+              127.0036566,
+              37.5583304
+            ],
+            [
+              127.0036935,
+              37.5582693
+            ],
+            [
+              127.0037102,
+              37.5582242
+            ],
+            [
+              127.0037136,
+              37.5581738
+            ],
+            [
+              127.0037169,
+              37.5581101
+            ],
+            [
+              127.0037069,
+              37.5580411
+            ],
+            [
+              127.0036868,
+              37.5579694
+            ],
+            [
+              127.0036499,
+              37.5579083
+            ],
+            [
+              127.0036064,
+              37.5579322
+            ],
+            [
+              127.0036131,
+              37.5577252
+            ],
+            [
+              127.0034423,
+              37.5577225
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": "DGU-SEOUL-B011",
+      "mappingEvidence": "EXACT_NORMALIZED_NAME_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": [
+        {
+          "code": "DGU-SEOUL-B011",
+          "name": "학술관",
+          "reason": "EXACT_NAME"
+        }
+      ]
+    },
+    {
+      "id": "272227564",
+      "version": "3",
+      "timestamp": "2014-06-19T02:32:34Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/272227564",
+      "name": "카페쎄리오",
+      "tags": {
+        "building": "yes",
+        "name": "카페쎄리오"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              126.9995381,
+              37.5589454
+            ],
+            [
+              126.9995652,
+              37.5588851
+            ],
+            [
+              126.9996735,
+              37.5589157
+            ],
+            [
+              126.9996409,
+              37.5589768
+            ],
+            [
+              126.9995381,
+              37.5589454
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": null,
+      "mappingEvidence": "UNBOUND_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": []
+    },
+    {
+      "id": "272227806",
+      "version": "7",
+      "timestamp": "2025-02-14T12:56:39Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/272227806",
+      "name": "카페보니애",
+      "tags": {
+        "building": "yes",
+        "name": "카페보니애",
+        "name:en": "Cafe Vonie",
+        "name:ko": "카페보니애"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              126.9990896,
+              37.5604861
+            ],
+            [
+              126.998983,
+              37.5604498
+            ],
+            [
+              126.9989598,
+              37.5604006
+            ],
+            [
+              126.9989966,
+              37.5603897
+            ],
+            [
+              126.9990856,
+              37.5603627
+            ],
+            [
+              126.999138,
+              37.5604714
+            ],
+            [
+              126.9990896,
+              37.5604861
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": null,
+      "mappingEvidence": "UNBOUND_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": []
+    },
+    {
+      "id": "272258960",
+      "version": "2",
+      "timestamp": "2020-08-23T16:37:51Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/272258960",
+      "name": "계산관",
+      "tags": {
+        "building": "university",
+        "building:levels": "4",
+        "height": "15.2",
+        "name": "계산관"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              126.9992961,
+              37.5601293
+            ],
+            [
+              126.9993183,
+              37.5601854
+            ],
+            [
+              126.9990381,
+              37.5602552
+            ],
+            [
+              126.9990182,
+              37.5601923
+            ],
+            [
+              126.998953,
+              37.5602013
+            ],
+            [
+              126.9989133,
+              37.5600979
+            ],
+            [
+              126.9988821,
+              37.5601046
+            ],
+            [
+              126.9988481,
+              37.5600462
+            ],
+            [
+              126.9988538,
+              37.5600192
+            ],
+            [
+              126.9989502,
+              37.559999
+            ],
+            [
+              126.9989757,
+              37.560017
+            ],
+            [
+              126.9990069,
+              37.5600889
+            ],
+            [
+              126.9990721,
+              37.5600866
+            ],
+            [
+              126.9991089,
+              37.5601743
+            ],
+            [
+              126.9992961,
+              37.5601293
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": null,
+      "mappingEvidence": "UNBOUND_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": [
+        {
+          "code": "DGU-SEOUL-B017",
+          "name": "계산관A",
+          "reason": "AMBIGUOUS_WING_HINT"
+        },
+        {
+          "code": "DGU-SEOUL-B018",
+          "name": "계산관B",
+          "reason": "AMBIGUOUS_WING_HINT"
+        }
+      ]
+    },
+    {
+      "id": "272258961",
+      "version": "1",
+      "timestamp": "2014-04-06T10:49:38Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/272258961",
+      "name": null,
+      "tags": {
+        "building": "university"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              126.9991373,
+              37.5604215
+            ],
+            [
+              126.9992961,
+              37.5603788
+            ],
+            [
+              126.9993436,
+              37.5604985
+            ],
+            [
+              126.999211,
+              37.5605316
+            ],
+            [
+              126.99916,
+              37.5604934
+            ],
+            [
+              126.9991373,
+              37.5604215
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": null,
+      "mappingEvidence": "UNBOUND_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": []
+    },
+    {
+      "id": "272537475",
+      "version": "1",
+      "timestamp": "2014-04-07T09:22:30Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/272537475",
+      "name": "동국대종각",
+      "tags": {
+        "building": "yes",
+        "name": "동국대종각"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              127.0006167,
+              37.5573
+            ],
+            [
+              127.0005942,
+              37.5572367
+            ],
+            [
+              127.0006786,
+              37.5572178
+            ],
+            [
+              127.000702,
+              37.5572828
+            ],
+            [
+              127.0006167,
+              37.5573
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": null,
+      "mappingEvidence": "UNBOUND_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": []
+    },
+    {
+      "id": "288727079",
+      "version": "2",
+      "timestamp": "2017-01-24T01:32:45Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/288727079",
+      "name": "카페쎄리오",
+      "tags": {
+        "building": "yes",
+        "name": "카페쎄리오"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              126.9995952,
+              37.558841
+            ],
+            [
+              126.9995656,
+              37.5587743
+            ],
+            [
+              126.9996666,
+              37.5587456
+            ],
+            [
+              126.9996976,
+              37.5588127
+            ],
+            [
+              126.9995952,
+              37.558841
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": null,
+      "mappingEvidence": "UNBOUND_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": []
+    },
+    {
+      "id": "503387916",
+      "version": "2",
+      "timestamp": "2020-08-23T16:37:51Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/503387916",
+      "name": null,
+      "tags": {
+        "building": "university",
+        "building:levels": "2",
+        "height": "8"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              127.0005134,
+              37.5600754
+            ],
+            [
+              127.0005833,
+              37.5602694
+            ],
+            [
+              127.0007548,
+              37.5602306
+            ],
+            [
+              127.0007226,
+              37.5601339
+            ],
+            [
+              127.0008379,
+              37.5601073
+            ],
+            [
+              127.0007829,
+              37.5599213
+            ],
+            [
+              127.0006113,
+              37.5599585
+            ],
+            [
+              127.0006421,
+              37.5600467
+            ],
+            [
+              127.0005134,
+              37.5600754
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": null,
+      "mappingEvidence": "UNBOUND_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": []
+    },
+    {
+      "id": "1346181912",
+      "version": "1",
+      "timestamp": "2024-12-25T15:41:00Z",
+      "sourceUrl": "https://www.openstreetmap.org/way/1346181912",
+      "name": "미디어센터",
+      "tags": {
+        "building": "yes",
+        "building:levels": "1",
+        "name": "MediaCenter",
+        "name:ko": "미디어센터"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              126.9993518,
+              37.5582422
+            ],
+            [
+              126.9993256,
+              37.5581894
+            ],
+            [
+              126.9994206,
+              37.5581669
+            ],
+            [
+              126.9994374,
+              37.5582168
+            ],
+            [
+              126.9994113,
+              37.5582266
+            ],
+            [
+              126.9993869,
+              37.5582318
+            ],
+            [
+              126.9993664,
+              37.5582362
+            ],
+            [
+              126.9993518,
+              37.5582422
+            ]
+          ]
+        ]
+      },
+      "officialBuildingCode": null,
+      "mappingEvidence": "UNBOUND_REVIEW_REQUIRED",
+      "reviewStatus": "OSM_FOOTPRINT_GEOMETRY_REVIEW_REQUIRED",
+      "mappingCandidates": []
+    }
+  ]
+}

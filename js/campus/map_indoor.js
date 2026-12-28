@@ -8,6 +8,7 @@
 /* =========================================================
    IMPORT
 ========================================================= */
+import {attachTemporaryAreaPoint} from './walkable-areas.js';
 import { findRoute } from './pathfinder.js';
 import { buildRoutingGraph } from './graph_manager.js';
 import { routeArcAt } from './route_metrics.js';
@@ -31,6 +32,7 @@ let mode = 'guide';
 let buildings = [];
 let floors = [];
 let indoorEdges = [];
+let walkableAreas=[];let mapPickMode=null;let temporarySelections={start:null,end:null};
 let nodes = [];
 let allNodes = [];
 let currentBuilding = null;
@@ -142,7 +144,8 @@ function applyIndoorSnapshot(snapshot){
   const tables=snapshot.tables;
   buildings=[...tables.buildings].sort((a,b)=>String(a.name).localeCompare(String(b.name)));
   floors=[...tables.floors].sort(compareFloorLabels);
-  allNodes=tables.indoor_nodes;indoorEdges=tables.indoor_edges;indoorGraph=null;
+  allNodes=tables.indoor_nodes;indoorEdges=tables.indoor_edges;walkableAreas=tables.walkable_areas||[];indoorGraph=null;
+  temporarySelections={start:null,end:null};mapPickMode=null;for(const select of [startNode,endNode])for(const opt of [...(select?.options||[])])if(opt.dataset.temporary)opt.remove();
   snapshotRevision=snapshot.snapshotETag??null;
   nodeStatusMap=new Map(tables.node_status.filter(r=>r.node_scope==='indoor')
     .map(r=>[String(r.node_id),String(r.last_congestion_level||'').toUpperCase()]));
@@ -268,8 +271,26 @@ function bindEvents() {
     if (Math.abs(delta) < 45) return;
     setMobilePanelExpanded(delta < 0);
   }, { passive: true });
-  startFloor.onchange = () => fillNodeSelectByFloor(startFloor.value, startNode);
-  endFloor.onchange = () => fillNodeSelectByFloor(endFloor.value, endNode);
+  startNode.onchange=()=>{if(!startNode.selectedOptions[0]?.dataset.temporary){temporarySelections.start=null;indoorGraph=null;}};
+  endNode.onchange=()=>{if(!endNode.selectedOptions[0]?.dataset.temporary){temporarySelections.end=null;indoorGraph=null;}};
+  startFloor.onchange = () => {temporarySelections.start=null;indoorGraph=null;fillNodeSelectByFloor(startFloor.value,startNode);};
+  endFloor.onchange = () => {temporarySelections.end=null;indoorGraph=null;fillNodeSelectByFloor(endFloor.value,endNode);};
+  for(const which of ['start','end']){
+    const btn=document.getElementById('pick-'+which+'-on-map');
+    btn?.addEventListener('click',()=>{const el=document.getElementById('statusText');if(!walkableAreas.some(a=>String(a.floor_id)===String(currentFloorId))){if(el)el.textContent='현재 층에 승인된 개방형 보행 영역이 없습니다.';return;}mapPickMode=which;if(el)el.textContent=(which==='start'?'출발':'도착')+' 위치를 승인된 보행 영역 안에서 선택하세요.';});
+  }
+  map.on('click',e=>{
+    if(!mapPickMode)return;
+    const which=mapPickMode,point={floorId:currentFloorId,x:e.latlng.lng,y:e.latlng.lat,key:which};
+    const other=which==='start'?'end':'start';let base={indoor_nodes:allNodes,indoor_edges:indoorEdges,walkable_areas:walkableAreas};
+    if(temporarySelections[other]){const prev=attachTemporaryAreaPoint(base,temporarySelections[other]);if(prev)base=prev.tables;}
+    const picked=attachTemporaryAreaPoint(base,point),el=document.getElementById('statusText');if(!picked){if(el)el.textContent='이 위치는 승인된 개방형 영역 내부가 아니거나 장애물 영역입니다.';return;}
+    temporarySelections[which]=point;indoorGraph=null;mapPickMode=null;
+    const floorSelect=which==='start'?startFloor:endFloor,nodeSelect=which==='start'?startNode:endNode;
+    floorSelect.value=currentFloorId;fillNodeSelectByFloor(currentFloorId,nodeSelect);
+    if(![...nodeSelect.options].some(o=>String(o.value)===String(picked.nodeId))){const opt=new Option('지도 선택 위치',picked.nodeId);opt.dataset.temporary='true';nodeSelect.append(opt);}
+    nodeSelect.value=picked.nodeId;if(el)el.textContent=(which==='start'?'출발':'도착')+' 위치 선택 완료';
+  });
 
   document.querySelectorAll('.modeBtn').forEach(btn => {
     btn.onclick = () => {
@@ -372,6 +393,7 @@ function renderNodes() {
 }
 
 function clearAllRouteData() {
+  temporarySelections={start:null,end:null};mapPickMode=null;indoorGraph=null;
   // 1. 지도 데이터 삭제
   clearRoute();
   clearRouteNodeMarkers();
@@ -397,7 +419,12 @@ function clearAllRouteData() {
    GRAPH / ROUTE LOGIC (기존 로직 유지)
 ========================================================= */
 function buildGraphObj() {
-  return indoorGraph ??= buildRoutingGraph({indoor_nodes:allNodes,indoor_edges:indoorEdges},{indoorOnly:true,snapshotRevision});
+  if(indoorGraph)return indoorGraph;
+  let tables={indoor_nodes:allNodes,indoor_edges:indoorEdges,walkable_areas:walkableAreas};
+  for(const which of ['start','end'])if(temporarySelections[which]){
+    const next=attachTemporaryAreaPoint(tables,temporarySelections[which]);if(next)tables=next.tables;
+  }
+  return indoorGraph=buildRoutingGraph(tables,{indoorOnly:true,snapshotRevision});
 }
 
 // Keep same-floor arc IDs, including visits to the same floor at separate

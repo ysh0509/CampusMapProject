@@ -26,7 +26,7 @@ export function expandWalkableAreas(tables){
  for(const area of areas){
   const rings=area.polygon?.coordinates;if(area.polygon?.type!=='Polygon'||!Array.isArray(rings)||!rings.every(validRing)||rings.reduce((n,r)=>n+r.length,0)>128)continue;
   const scale=Number(area.pixels_per_metre),width=Number(area.pixel_width),height=Number(area.pixel_height);
-  if(!(scale>0&&width>0&&height>0)||!Array.isArray(area.portals)||area.portals.length<2||area.portals.length>32)continue;
+  if(!(scale>0&&width>0&&height>0)||!Array.isArray(area.portals)||area.portals.length<2||area.portals.length>34)continue;
   const normalized=p=>[p[0]*1000/width,1000-p[1]*1000/height],vertices=[];
   const portalIds=new Set();let malformed=false;
   for(const p of area.portals){
@@ -49,4 +49,24 @@ export function expandWalkableAreas(tables){
   }
  }
  return {...tables,indoor_nodes,indoor_edges};
+}
+
+// A clicked position is a request-scoped portal, not an approved persisted node.
+// It is usable only inside exactly one open, published walkable polygon.
+export function attachTemporaryAreaPoint(tables,{floorId,x,y,key='point'}){
+ if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>1000||y<0||y>1000||!/^[a-z0-9_-]{1,32}$/i.test(key))return null;
+ const hits=[];
+ for(const area of tables.walkable_areas||[]){
+  if(String(area.floor_id)!==String(floorId)||!area.polygon?.coordinates)continue;
+  const point=[x*area.pixel_width/1000,(1000-y)*area.pixel_height/1000];
+  if(pointInWalkableArea(point,area.polygon.coordinates))hits.push({area,point});
+ }
+ if(hits.length!==1)return null;
+ const {area,point}=hits[0];
+ const same=area.portals.find(p=>distance(p.point,point)<1e-6);if(same)return {tables,nodeId:same.id,areaId:area.id};
+ if(area.portals.length>=34)return null;
+ const id='temporary-area-'+area.id+'-'+Math.round(x*1e6)+'-'+Math.round(y*1e6);
+ if(tables.indoor_nodes.some(n=>String(n.id)===id))return null;
+ const next={...tables,indoor_nodes:[...tables.indoor_nodes,{id,name:'지도 선택 위치',type:'waypoint',floor_id:area.floor_id,building_id:area.building_id,x,y,virtual:true}],walkable_areas:tables.walkable_areas.map(a=>a.id===area.id?{...a,portals:[...a.portals,{id,point,temporary:true}]}:a)};
+ return {tables:next,nodeId:id,areaId:area.id};
 }

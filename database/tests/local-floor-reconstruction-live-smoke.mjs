@@ -1,5 +1,5 @@
 // Explicit disposable local DB. No user photographs are committed to tests.
-import assert from 'node:assert/strict';import {Pool} from 'pg';import {readFile} from 'node:fs/promises';import {loadGraph} from '../../js/campus/graph_manager.js';import {findPath} from '../../js/campus/pathfinder.js';
+import assert from 'node:assert/strict';import {Pool} from 'pg';import {readFile} from 'node:fs/promises';import {loadGraph} from '../../js/campus/graph_manager.js';import {findPath} from '../../js/campus/pathfinder.js';import {attachTemporaryAreaPoint} from '../../js/campus/walkable-areas.js';import {buildRoutingGraph} from '../../js/campus/graph_manager.js';
 if(process.env.CAMPUS_E2E_DISPOSABLE!=='1'||!/^campus_e2e_/.test(process.env.LOCAL_DB_NAME||''))throw Error('Explicit disposable DB required');
 const pool=new Pool({host:'127.0.0.1',port:55432,database:process.env.LOCAL_DB_NAME,user:'campus_flow'}),root='http://127.0.0.1:4174';let cookie;const checks=[];const mark=v=>{checks.push(v);console.log('PASS',v);};
 const api='/api/local/indoor';async function call(uri,body,expected=200){const r=await fetch(root+uri,{method:body===undefined?'GET':'POST',headers:{...(cookie?{Cookie:cookie}:{}),...(body===undefined?{}:{'Content-Type':'application/json','X-Local-Validation':'true'})},body:body===undefined?undefined:JSON.stringify(body)});const j=await r.json();assert.equal(r.status,expected,JSON.stringify(j));return {j,cookie:r.headers.get('set-cookie')?.split(';')[0]};}
@@ -84,11 +84,13 @@ try{
   await call(api,{...body,confirmReviewedArea:false},400);
   const result=(await call(api,body)).j;
   const raw=(await call('/api/campus/snapshot')).j;assert.equal(raw.tables.walkable_areas.length,1);
+  const area=raw.tables.walkable_areas[0];const temp=attachTemporaryAreaPoint(raw.tables,{floorId:f.id,x:120*1000/area.pixel_width,y:1000-180*1000/area.pixel_height,key:'start'});assert.ok(temp);assert.ok(findPath(buildRoutingGraph(temp.tables),'in_'+temp.nodeId,'in_'+zp).length>=4);assert.equal(attachTemporaryAreaPoint(raw.tables,{floorId:f.id,x:190*1000/area.pixel_width,y:1000-180*1000/area.pixel_height,key:'point'}),null);
   const g=await loadGraph(raw);const route=findPath(g,'in_'+ap,'in_'+zp);assert.ok(route.length>=4);assert.ok(route.some(k=>k.includes('area-')));
   assert.equal((await pool.query('select count(*)::int n from campus_flow.routing_edges where (from_node_id=$1 and to_node_id=$2) or (from_node_id=$2 and to_node_id=$1)',[ap,zp])).rows[0].n,0);
   await call(api,{action:'review_walkable_area',areaId:result.area_id,state:'CLOSED',confirmReviewedArea:true});
   const closed=await loadGraph((await call('/api/campus/snapshot')).j);assert.equal(findPath(closed,'in_'+ap,'in_'+zp).length,0);
-  mark('hybrid walkable polygon obstacle avoidance, portal binding and dynamic closure without stored pair routes');
+  mark('hybrid walkable polygon obstacle avoidance, arbitrary position, portal binding and dynamic closure without stored pair routes');
+  if(process.env.CAMPUS_EXPECT_HYBRID_BROWSER==='1')await call(api,{action:'review_walkable_area',areaId:result.area_id,state:'OPEN',confirmReviewedArea:true});
  }
  // User-provided photo paths may be passed privately. Test additional supplied examples without publishing.
  const files=(process.env.CAMPUS_PRIVATE_PLAN_FILES||'').split('|').filter(Boolean);const outcomes=[];for(let i=0;i<files.length;i++){const b=data.buildings[i+1];const f=(await call(api,{action:'create_floor',buildingId:b.id,floorKey:'QA'+i,label:'PRIVATE QUALITY TEST'})).j;const r=(await call(api,{action:'upload_and_analyze',floorId:f.id,base64:(await readFile(files[i])).toString('base64')})).j;outcomes.push({status:r.analysis.status,nodes:r.analysis.nodeCount??0,edges:r.analysis.edgeCount??0,resubmitReasons:r.analysis.quality?.resubmitReasons?.map(v=>v.code??String(v))||[]});assert.equal(r.analysis.status,'HOLD');assert.equal(r.analysis.generatedCandidates,0);if(r.analysis.id)await call(api,{action:'review_redraw',reconstructionId:r.analysis.id,decision:'APPROVED'},409);}

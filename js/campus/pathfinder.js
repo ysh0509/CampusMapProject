@@ -229,16 +229,23 @@ function findRouteInternal(graphObj, start, goal, mode, options, request) {
       path.reverse();selectedEdges.reverse();
       const arcIds=[];
       let selectedCost=0,distanceM=0,estimatedSeconds=0;
+      const gradeSummary={reviewedSegments:0,estimatedSegments:0,unknownSegments:0,outdoorDistanceM:0,knownGradeDistanceM:0,maxUphillPct:null};let hasGradeProvenance=false;
       for(const edge of selectedEdges){
         arcIds.push(edge.arcId);
         const selectedEdgeCost=edgeCost(edge,profileKey);
         selectedCost+=selectedEdgeCost;
         distanceM+=normalizedDistance(edge);
         estimatedSeconds+=profileKey==='optimal'?edgeCost(edge,'fastest'):selectedEdgeCost;
+        if(edge.type==='outdoor'&&edge.grade_quality!=null){
+          hasGradeProvenance=true;const len=normalizedDistance(edge);gradeSummary.outdoorDistanceM+=len;
+          const grade=edge.slope_ratio!=null?Number(edge.slope_ratio):edge.elevation_diff!=null&&len>0?Number(edge.elevation_diff)/len:NaN;
+          if(!Number.isFinite(grade)||['UNKNOWN','LEGACY_UNVERIFIED'].includes(edge.grade_quality)){gradeSummary.unknownSegments++;}
+          else{gradeSummary.knownGradeDistanceM+=len;if(['COARSE_ESTIMATE','TOPOGRAPHIC_TIN_ESTIMATE'].includes(edge.grade_quality))gradeSummary.estimatedSegments++;else gradeSummary.reviewedSegments++;gradeSummary.maxUphillPct=Math.max(gradeSummary.maxUphillPct??0,grade*100);}
+        }
       }
       // Do not return an internally inconsistent arc chain or cost.
       if(selectedCost!==current.cost)return {...emptyResult,visitedNodes:settled.size};
-      return {...emptyResult,path,arcIds,found:true,totalCost:current.cost,visitedNodes:settled.size,distanceM,estimatedSeconds};
+      return {...emptyResult,path,arcIds,found:true,totalCost:current.cost,visitedNodes:settled.size,distanceM,estimatedSeconds,...(hasGradeProvenance?{gradeSummary}:{})};
     }
 
     for (const neighbor of graph.get(current.nodeId) || []) {

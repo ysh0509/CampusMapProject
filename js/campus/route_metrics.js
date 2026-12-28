@@ -10,12 +10,13 @@ export function calculateMovementMetrics(edge) {
     edge?.horizontal_distance_m ?? edge?.distance_m ?? edge?.distance,
     0
   );
-  const elevationDiffM = Number.isFinite(Number(edge?.elevation_diff_m ?? edge?.elevation_diff))
+  const explicitGrade=edge?.slope_ratio==null?NaN:Number(edge.slope_ratio);
+  const elevationDiffM = Number.isFinite(explicitGrade)?explicitGrade*horizontalDistanceM:Number.isFinite(Number(edge?.elevation_diff_m ?? edge?.elevation_diff))
     ? Number(edge.elevation_diff_m ?? edge.elevation_diff)
     : 0;
   const movementDistanceM = Math.hypot(horizontalDistanceM, elevationDiffM);
   const grade = horizontalDistanceM > 0 ? elevationDiffM / horizontalDistanceM : 0;
-  return { horizontalDistanceM, elevationDiffM, movementDistanceM, grade };
+  return { horizontalDistanceM, elevationDiffM, movementDistanceM, grade,gradeQuality:edge?.grade_quality??null };
 }
 
 /** Tobler hiking function: direction-aware walking speed in metres/second. */

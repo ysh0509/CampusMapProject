@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';import {Pool} from 'pg';import {stageCampusSurvey,listCampusSurveyCandidates,reviewCampusSurveyCandidate,reviewCampusSurveyLandmark} from '../../server/campus-survey-stage.mjs';import {makeSnapshotReader} from '../../server/campus-public-data.mjs';import {buildRoutingGraph} from '../../js/campus/graph_manager.js';import {findRoute} from '../../js/campus/pathfinder.js';
+if(process.env.CAMPUS_E2E_DISPOSABLE!=='1'||!/^campus_e2e_/.test(process.env.LOCAL_DB_NAME||''))throw Error('Explicit disposable DB required');
+const pool=new Pool({host:'127.0.0.1',port:55432,database:process.env.LOCAL_DB_NAME,user:'campus_flow'}),actor='10000000-0000-0000-0000-000000000099',reason='DISPOSABLE TEST REVIEW ONLY; no actual field approval';
+const review=(candidate,options={})=>reviewCampusSurveyCandidate(pool,actor,{candidateId:candidate,decision:'APPROVED',confirmObserved:true,reason,...options},false);
+try{
+ await stageCampusSurvey(pool,actor,false);const state=await listCampusSurveyCandidates(pool),edges=state.candidates.filter(c=>c.entity_kind==='EDGE');
+ const stair=edges.find(e=>e.original_payload.kind==='STAIRS');assert.ok(stair);
+ const ids=[stair.original_payload.fromCandidateId,stair.original_payload.toCandidateId];
+ const hill=edges.find(e=>e.original_payload.kind==='WALK'&&Math.abs(e.original_payload.coarseDemGradeRatio||0)>.005&&![e.original_payload.fromCandidateId,e.original_payload.toCandidateId].some(x=>ids.includes(x)));assert.ok(hill);
+ const used=new Set([...ids,hill.original_payload.fromCandidateId,hill.original_payload.toCandidateId]);const topo=edges.find(e=>e.original_payload.kind==='WALK'&&Math.abs(e.original_payload.estimatedTopoGradeRatio||0)>.005&&![e.original_payload.fromCandidateId,e.original_payload.toCandidateId].some(x=>used.has(x)));assert.ok(topo);
+ await assert.rejects(review(stair.id,{direction:'BIDIRECTIONAL'}),/양쪽 원본 노드/);
+ await assert.rejects(review(stair.id,{direction:'BIDIRECTIONAL',accessibilityStatus:'VERIFIED_ACCESSIBLE'}),/계단/);
+ const results=[];for(const edge of [stair,hill,topo])for(const id of [edge.original_payload.fromCandidateId,edge.original_payload.toCandidateId])results.push(await review(id,{elevationStatus:'UNKNOWN',accessibilityStatus:'UNKNOWN'}));
+ assert.equal(results.length,6);
+ const sta=await review(stair.id,{direction:'BIDIRECTIONAL',gradeStatus:'UNKNOWN',accessibilityStatus:'VERIFIED_INACCESSIBLE'});
+ const hi=await review(hill.id,{direction:'REVERSE',gradeStatus:'COARSE_ESTIMATE',accessibilityStatus:'UNKNOWN'});
+ const ti=await review(topo.id,{direction:'BIDIRECTIONAL',gradeStatus:'TOPOGRAPHIC_TIN_ESTIMATE',accessibilityStatus:'UNKNOWN'});assert.ok(sta.promotedId&&hi.promotedId&&ti.promotedId);
+ const rows=(await pool.query("select id,kind::text,direction::text,has_stairs,slope_ratio,grade_quality,accessibility_status,from_node_id,to_node_id from campus_flow.routing_edges where id=any($1::uuid[])",[[sta.promotedId,hi.promotedId,ti.promotedId]])).rows;
+ const s=rows.find(r=>r.id===sta.promotedId),h=rows.find(r=>r.id===hi.promotedId);
+ assert.equal(s.kind,'STAIRS');assert.equal(s.has_stairs,true);assert.equal(s.accessibility_status,'VERIFIED_INACCESSIBLE');
+ assert.equal(h.slope_ratio,-hill.original_payload.coarseDemGradeRatio);assert.equal(h.grade_quality,'COARSE_ESTIMATE');assert.equal(h.direction,'FORWARD');const t=rows.find(r=>r.id===ti.promotedId);assert.equal(t.slope_ratio,topo.original_payload.estimatedTopoGradeRatio);assert.equal(t.grade_quality,'TOPOGRAPHIC_TIN_ESTIMATE');
+ const heights=(await pool.query('select elevation_m,estimated_elevation_m,elevation_quality from campus_flow.routing_nodes where id=any($1::uuid[])',[results.map(v=>v.promotedId)])).rows;assert.ok(heights.every(n=>n.elevation_m===null&&Number.isFinite(n.estimated_elevation_m)&&n.elevation_quality==='UNKNOWN'));
+ const fp=state.footprints.find(x=>x.suggested_building_id);assert.ok(fp);
+ const cafe=state.pois.find(x=>x.poi_kind==='CAFE_CANDIDATE');assert.ok(cafe);
+ const fpReview=await reviewCampusSurveyLandmark(pool,actor,{importId:state.import.id,sourceId:fp.source_way_id,landmarkType:'FOOTPRINT',decision:'APPROVED',buildingId:fp.suggested_building_id,confirmObserved:true,reason},false);
+ assert.equal(fpReview.building_id,fp.suggested_building_id);
+ const poiReview=await reviewCampusSurveyLandmark(pool,actor,{importId:state.import.id,sourceId:cafe.source_id,landmarkType:'POI',decision:'APPROVED',label:'SYNTHETIC REVIEWED CAFE',poiKind:'CAFE',confirmObserved:true,reason},false);
+ assert.equal(poiReview.routing_node_id,null);
+ const snapshot=JSON.parse((await makeSnapshotReader(pool).read()).body);assert.ok(snapshot.tables.buildings.find(b=>b.id===fp.suggested_building_id)?.footprint);const cafePublic=snapshot.tables.outdoor_pois.find(p=>p.label==='SYNTHETIC REVIEWED CAFE');assert.ok(cafePublic);assert.equal(cafePublic.routing_node_id,null);const g=buildRoutingGraph(snapshot.tables);
+ const normal=findRoute(g,'out_'+s.from_node_id,'out_'+s.to_node_id,'optimal');assert.ok(normal.found);assert.equal(findRoute(g,'out_'+s.from_node_id,'out_'+s.to_node_id,'stairs_avoid').found,false);
+ const slopeRoute=findRoute(g,'out_'+h.from_node_id,'out_'+h.to_node_id,'optimal');assert.ok(slopeRoute.found);assert.equal(slopeRoute.gradeSummary.estimatedSegments,1);assert.equal(findRoute(g,'out_'+h.to_node_id,'out_'+h.from_node_id,'optimal').found,false);
+ await assert.rejects(review(stair.id,{direction:'BIDIRECTIONAL'}),/검토 대기/);
+ console.log(JSON.stringify({nodeApprovals:6,edgeApprovals:3,stairsKind:true,stairsAvoidBlocked:true,reverseSlope:h.slope_ratio,gradeQuality:h.grade_quality,topographicSlope:t.slope_ratio,topographicQuality:t.grade_quality,coarseElevationSeparate:true,duplicateBlocked:true,footprintReviewed:true,poiUnlinkedDisplayed:true,scope:'DISPOSABLE TEST REVIEW ONLY'}));
+}finally{await pool.end();}
