@@ -1,0 +1,109 @@
+{
+  "schemaVersion": "DGU-CAMPUS-OBSERVATIONS-V1",
+  "asOf": "2026-12-28",
+  "issues": [
+    {
+      "id": "LOTUS-CONSTRUCTION",
+      "title": "로터스관 공사 및 임시 통행 제한",
+      "status": "USER_REPORTED_RESTRICTION_EXACT_GEOMETRY_UNVERIFIED",
+      "observation": "로터스관이 건설 중이며 일부 구역은 사용 불가, 향후 캠퍼스 면적 확장 가능.",
+      "evidence": [
+        {
+          "type": "USER_FIELD_REPORT",
+          "date": "2026-12-28"
+        },
+        {
+          "type": "OFFICIAL_NOTICE",
+          "url": "https://www.dongguk.edu/article/GENERALNOTICES/detail/26765284",
+          "note": "2026-07 동호로 외부 보행로 개통 안내; 전체 공사구역 통행 가능 의미 아님."
+        },
+        {
+          "type": "OFFICIAL_ADMISSION_GUIDE",
+          "url": "https://ipsi.dongguk.edu/upload/file/20261006095039VE3PSQ.PDF#page=6",
+          "note": "2026-10 일부 보행구간 통행 제한/우회 안내. 현재 정확한 구역 지도 필요."
+        },
+        {
+          "type": "OFFICIAL_PROJECT",
+          "url": "https://ilove.dongguk.edu/page/28",
+          "note": "2025-09 착공, 2028 준공 계획과 새로운 정문/차량 게이트 추진; 과거 부지 취득. 계획 경계와 실제 개방 구간을 동일시하지 않음."
+        }
+      ],
+      "action": "검증된 임시 폐쇄 다각형과 유효기간을 받은 후 활성화; 경계 확장은 새로운 원천 버전으로 검토.",
+      "geometry": null
+    },
+    {
+      "id": "SCULPTURE-WALKWAY-MISSING",
+      "title": "조소실습장 부근 누락 보행로",
+      "status": "USER_REPORTED_MISSING_ROUTE",
+      "observation": "현재 보행망에 조소실 부근 경로가 누락됨.",
+      "evidence": [
+        {
+          "type": "USER_FIELD_REPORT",
+          "date": "2026-12-28"
+        },
+        {
+          "type": "OFFICIAL_ADMISSION_MAP",
+          "url": "https://ipsi.dongguk.edu/upload/file/20260223162709VVB8GM.PDF#page=44",
+          "note": "조소실습장 시설 표기 확인; 개별 실제 연결 및 좌표 미확인."
+        },
+        {
+          "type": "ROAD_MAP_AND_OSM_CHECK",
+          "note": "공식 입학처 지도 대운동장 인접 32번 조소실습장. 지도 표시 확인, OSM 원본 조소 명칭 node/way 없음. 정확한 추가 경로 및 좌표 미검증."
+        }
+      ],
+      "action": "실제 보행 동선 및 출입구 좌표를 현장 근거와 연결하여 후보를 추가.",
+      "geometry": null
+    },
+    {
+      "id": "NAMSAN-DORM-NEW-ENGINEERING-ENTRANCES",
+      "title": "남산학사·신공학관 1층 출입 연결",
+      "status": "USER_REPORTED_SHARED_STRUCTURE_LOWER_APPROACH_ROADVIEW_CONFIRMED_ENTRY_POINT_UNVERIFIED",
+      "observation": "남산학사 부근 기존 지도는 3층 출입구만 표시, 1층 출입구 누락. 남산학사와 신공학관은 공동 건축 구조로 조사해야 함.",
+      "evidence": [
+        {
+          "type": "USER_FIELD_REPORT",
+          "date": "2026-12-28"
+        },
+        {
+          "type": "OFFICIAL_DORM_GUIDE",
+          "url": "https://dorm.dongguk.edu/page/2121",
+          "note": "충무로역 접근과 교내 신공학관 엘리베이터 1층 하행 안내. 정확한 문 좌표 및 실제 층별 보행 연결은 별도 확인."
+        },
+        {
+          "type": "ROADVIEW_OBSERVATION",
+          "url": "https://map.naver.com/p/search/동국대학교%20남산학사/place/21052289?p=FBNFbA-vpWfx1ykcrTMYRA,108.57,10,80,Float",
+          "captureMonth": "2026-09",
+          "note": "필동로1길 하부 진입 광장과 별도 계단·오르막 관찰. 수목/차량으로 문 표찰과 정확한 층/좌표는 직접 판독 불가. 원본 거리뷰 이미지는 보존/복제하지 않음."
+        },
+        {
+          "type": "OSM_OPEN_TOPOLOGY",
+          "footprintWays": [
+            "268231939",
+            "268231941"
+          ],
+          "approachWayIds": [
+            "272232099",
+            "272232101",
+            "272232100"
+          ],
+          "sharedSourceNodes": [
+            {
+              "osmNodeId": "2771878495",
+              "lat": 37.5586429,
+              "lon": 126.997872
+            },
+            {
+              "osmNodeId": "2771878498",
+              "lat": 37.5585771,
+              "lon": 126.9981338
+            }
+          ],
+          "note": "하부 필동로1길→보행로→계단 원본 공유노드 확인. 272232101은 기존 교내 경계 교차로 제외됨. 남산학사/신공학관 OSM footprint는 별도 논리 객체이며 1F 문 자체 연결 정보 없음. 실제 출입 접근 예외 범위 검토 전 임의 경로 연장 금지."
+        }
+      ],
+      "action": "공유 물리 구조와 논리 시설을 분리, 각 층 출입구의 실측/로드뷰 근거를 별도 확인.",
+      "geometry": null
+    }
+  ],
+  "policy": "추가 위치·공사 폐쇄·건물 증분은 현장 검토 전 공개 경로 확정 금지."
+}

@@ -1,0 +1,105 @@
+{
+  "schemaVersion": "DGU-ACCESS-CORRECTION-EVIDENCE-v1",
+  "asOf": "2026-12-28",
+  "status": "REVIEW_CANDIDATES_NOT_AUTO_ROUTABLE",
+  "namsanJointBuilding": {
+    "logicalBuildingCodes": [
+      "DGU-SEOUL-B025",
+      "DGU-SEOUL-B026"
+    ],
+    "logicalFacilityNames": [
+      "남산학사",
+      "신공학관"
+    ],
+    "sharedPhysicalComplex": "User field clarification: same physical building complex. Official dorm guide confirms internal vertical connection; legal building-boundary and level datum not independently verified.",
+    "officialDormSource": "https://dorm.dongguk.edu/page/2121",
+    "officialFloorDirectory": "https://dorm.dongguk.edu/page/2125",
+    "confirmedDescriptions": [
+      "필동로 방향 골목을 통한 남산학사 및 행정팀 접근",
+      "캠퍼스 내부 중앙도서관/본관 옆 계단 및 신공학관 내부 엘리베이터로 1층 하행",
+      "공식 층별 안내에 1층·3층 등의 신공학관 연결통로 명시됨; 층 번호는 시설별 local floor label"
+    ],
+    "userCorrection": "3층 출입구만 지도에 있으며 1층 출입구 누락.",
+    "osmBuildingObjects": [
+      {
+        "id": "268231939",
+        "name": "남산학사",
+        "url": "https://www.openstreetmap.org/way/268231939"
+      },
+      {
+        "id": "268231941",
+        "name": "신공학관",
+        "url": "https://www.openstreetmap.org/way/268231941"
+      }
+    ],
+    "lowerApproachRoad": "https://www.openstreetmap.org/way/272232099",
+    "sourceRoadSharedNode": {
+      "osmNodeId": "2771878495",
+      "lat": 37.5586429,
+      "lon": 126.997872,
+      "url": "https://www.openstreetmap.org/node/2771878495"
+    },
+    "nearbyPedestrianConnection": {
+      "osmWayId": "272232101",
+      "url": "https://www.openstreetmap.org/way/272232101",
+      "fromNode": "2771878495",
+      "toNode": "2771878498",
+      "note": "Mapped pedestrian path from Pildong-ro 1-gil to mapped steps way272232100; not verified as the actual 1F door edge."
+    },
+    "roadview": {
+      "provider": "NAVER Map public browser",
+      "observedAt": "2026-12-28",
+      "captureDate": "2026-09",
+      "roadName": "필동로1길",
+      "panoId": "FBNFbA-vpWfx1ykcrTMYRA",
+      "url": "https://map.naver.com/p/search/동국대학교%20남산학사/place/21052289?p=FBNFbA-vpWfx1ykcrTMYRA,108.57,10,80,Float",
+      "observation": "Lower building-facing public approach and paved forecourt visible; Dongguk University branding, pedestrian activity, neighboring steps and inclined approach visible. Door sign/floor label obstructed by foliage/vehicles; official dorm guide supports a lower 1F candidate.",
+      "coordinatesFromProtectedImagery": null,
+      "status": "APPROACH_VISUALLY_OBSERVED_DOOR_AND_FLOOR_LABEL_UNVERIFIED"
+    },
+    "kakaoRoadview": "Place found, opening roadview twice with reload caused temporary-unavailable message. No imagery retrieved.",
+    "requiredFieldVerification": [
+      "1F door exact location and sign photo",
+      "1F and 3F exterior-to-interior physical level relationship and cross-facility walking connection",
+      "whether actual path is authorized to public/registered residents; avoid exposing private dorm access"
+    ]
+  },
+  "sculptureWorkshop": {
+    "name": "조소실습장",
+    "officialIdIn2027AdmissionGuide": 32,
+    "officialGuideUrl": "https://ipsi.dongguk.edu/upload/file/20260223162709VVB8GM.PDF#page=44",
+    "nearDescription": "대운동장 인접, NAVER map displayed facility name south of 대운동장; source guide establishes facility name only.",
+    "osmNameMatchCount": 0,
+    "geometry": null,
+    "routeStatus": "MISSING_SOURCE_ROUTE_AND_LOCATION",
+    "requiredFieldVerification": "현장 사진 또는 공개 허용된 정확한 좌표와 연결 보행로/출입구 자료."
+  },
+  "lotusConstruction": {
+    "name": "로터스관",
+    "status": "UNDER_CONSTRUCTION_PED_ACCESS_REVIEW",
+    "constructionOfficialUrl": "https://ilove.dongguk.edu/page/28",
+    "plannedAvailability": "2028",
+    "confirmedLandHistory": [
+      "2012-07 중문 국유지 남산공원 구역 해제 인가",
+      "2013-09 장충동 모자원 연립주택 34세대 매입",
+      "2014-11 중문 일대 국유지 860평 매입",
+      "2025-09 착공"
+    ],
+    "plannedNewGate": true,
+    "officialLegalBoundarySource": "https://opengov.seoul.go.kr/og/com/download.php?dname=%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C%EA%B3%A0%EC%8B%9C+%EC%A0%9C2018-303%ED%98%B8.pdf&uri=%2Ffiles%2Fdcdata%2F100001%2F20180918%2FF0000067305683.pdf#page=1",
+    "legalBoundary2018AreaSqM": 153698.4,
+    "legalAreaChangedIn2018": false,
+    "currentBoundaryGeometry": null,
+    "officialOctoberDetour": "https://ipsi.dongguk.edu/upload/file/20261006095039VE3PSQ.PDF#page=6",
+    "officialOctoberDetourDescription": "동대입구역6 방면 버스정류장 및 에스컬레이터 주변 통로에서 장충단공원 쪽 우회, 학술관 주변을 지나 문화관으로 이동. 일부 통행 제한.",
+    "officialJuneJulyExternalRoad": "https://www.dongguk.edu/article/GENERALNOTICES/detail/26765284",
+    "externalRoadOpenDate": "2026-07-01",
+    "externalRoadOpenScope": "동호로 보행로(동대입구역6~앰배서더호텔) 전 구간; 내부 공사 출입 허용까지 의미하지 않음.",
+    "historicalJanClosure": "https://social.dongguk.edu/article/notice/detail/205880?pageIndex=1",
+    "historicalJanClosurePeriod": "2026.01~04",
+    "historicalClosureDescription": "중문 경사로·혜화관 측면 계단 등. 기간 종료 후 현재 차단 여부에 자동 적용하지 말 것.",
+    "currentConstructionGISGeometry": null,
+    "routingPolicy": "공사 구역의 정확한 현장 경계와 현재 우회 경로를 검증할 때까지 영향 구간 검토대상. 이전 OSM 경계/도로를 무조건 통행 가능 또는 차단으로 간주하지 않음."
+  },
+  "rights": "No proprietary map geometry or imagery copied; road-view observations in prose only. OSM source references and coordinates subject to ODbL and required attribution."
+}

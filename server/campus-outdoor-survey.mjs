@@ -5,6 +5,7 @@ import {readFile} from 'node:fs/promises';
 const sourceUrl=new URL('../database/seed/dgu-seoul-campus-outdoor-osm-evidence.json',import.meta.url);
 const topoUrl=new URL('../database/seed/dgu-seoul-topographic-elevation-evidence.json',import.meta.url);
 const footprintsUrl=new URL('../database/seed/dgu-seoul-campus-building-footprints-osm-evidence.json',import.meta.url);
+const observationsUrl=new URL('../database/seed/dgu-campus-current-observations.json',import.meta.url);
 const finite=v=>typeof v==='number'&&Number.isFinite(v);
 export function buildCampusOutdoorSurvey(evidence,topography=null,footprints=null){
  if(evidence?.schemaVersion!=='DGU-CAMPUS-OUTDOOR-OSM-EVIDENCE-v1'||!Array.isArray(evidence.nodes)||!Array.isArray(evidence.ways))throw Error('Invalid campus OSM evidence');
@@ -35,4 +36,4 @@ export function buildCampusOutdoorSurvey(evidence,topography=null,footprints=nul
  const pois=(evidence.pois||[]).filter(p=>p.scope==='INSIDE').map(p=>({...p,reviewStatus:'REVIEW_REQUIRED'}));
  return {schema:'CAMPUS_OUTDOOR_SURVEY_V1',campusBoundary:evidence.campusBoundary,attribution:evidence.license,asOf:evidence.asOf,nodes:[...nodes.values()],edges,pois,buildingFootprints:footprints?.schemaVersion==='DGU-CAMPUS-BUILDING-FOOTPRINT-CANDIDATES-v1'?footprints.footprints:[],officialCafeInventory:evidence.officialCafeInventory??[],elevationPolicy:evidence.elevationPolicy,topographicElevation:topography?{source:topography.source,confidence:topography.confidence,method:topography.method,limits:topography.limits}:null,activation:'NOT_APPROVED',limitations:evidence.limitations};
 }
-export async function loadCampusOutdoorSurvey(){const optional=p=>readFile(p,'utf8').catch(e=>{if(e.code==='ENOENT')return null;throw e;});const [raw,topo,buildings]=await Promise.all([readFile(sourceUrl,'utf8'),optional(topoUrl),optional(footprintsUrl)]);return buildCampusOutdoorSurvey(JSON.parse(raw),topo?JSON.parse(topo):null,buildings?JSON.parse(buildings):null);}
+export async function loadCampusOutdoorSurvey(){const optional=p=>readFile(p,'utf8').catch(e=>{if(e.code==='ENOENT')return null;throw e;});const [raw,topo,buildings,observations]=await Promise.all([readFile(sourceUrl,'utf8'),optional(topoUrl),optional(footprintsUrl),optional(observationsUrl)]);return {...buildCampusOutdoorSurvey(JSON.parse(raw),topo?JSON.parse(topo):null,buildings?JSON.parse(buildings):null),observations:observations?JSON.parse(observations).issues:[]};}
