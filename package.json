@@ -13,7 +13,8 @@
     "local:admin:bootstrap": "node scripts/bootstrap-local-admin.mjs",
     "local:upgrade": "node scripts/apply-local-upgrade.mjs",
     "local:legacy:inspect": "node scripts/legacy-backup-stage.mjs",
-    "test:floorplan": "python database/tests/floorplan-vectorizer.test.py"
+    "test:floorplan": "python database/tests/floorplan-vectorizer.test.py",
+    "test:e2e": "node database/tests/run-disposable-e2e.mjs --create-disposable"
   },
   "dependencies": {
     "pg": "8.23.0"
