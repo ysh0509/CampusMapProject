@@ -1,6 +1,7 @@
-import { loadCampusSnapshot, subscribeCampusSnapshot, floorDisplayLabel } from '../js/campus/local-data.js';
-import { initMap } from '../js/campus/map_core.js';
+import { loadPublicCampusSnapshot, subscribeCampusSnapshot, floorDisplayLabel, referenceOnlyMessage } from '../js/campus/local-data.js';
+import { initMap, renderCampusBase } from '../js/campus/map_core.js';
 import { loadGraph } from '../js/campus/graph_manager.js';
+import {materializeOutdoorRequest,tryOutdoorPoint} from '../js/campus/outdoor-request-selection.js';
 import { drawPath, clearPath } from '../js/campus/renderer.js';
 // 기존 pathfinder 로직을 가져오기 위해 별도 모듈화 되어있다고 가정하거나 내부 구현
 import { findRoute } from '../js/campus/pathfinder.js';
@@ -10,7 +11,7 @@ import { findRoute } from '../js/campus/pathfinder.js';
  */
 const map = initMap('map');
 const state = {
-    graph: null,
+    graph: null, snapshot:null, markerLayer:L.layerGroup().addTo(map),
     nodeMap: new Map(),      // 모든 노드의 상세 정보 (id -> data)
     outdoorNodes: [],        // 실외 노드 리스트
     indoorNodes: [],         // 실내 노드 리스트
@@ -31,6 +32,9 @@ const startDisplay = document.getElementById('start-display');
 const endDisplay = document.getElementById('end-display');
 const statusBadge = document.getElementById('status-badge');
 const currentModeText = document.getElementById('current-mode-text');
+const sheet=document.getElementById('bottom-sheet'),sheetToggle=document.getElementById('sheet-toggle');
+function setSheet(expanded){sheet.classList.toggle('expanded',expanded);sheetToggle.setAttribute('aria-expanded',String(expanded));sheetToggle.setAttribute('aria-label',expanded?'검색 패널 접기':'검색 패널 펼치기');}
+sheetToggle.addEventListener('click',()=>setSheet(!sheet.classList.contains('expanded')));
 
 /**
  * [1. 초기화]
@@ -40,7 +44,8 @@ async function init() {
         statusBadge.innerText = '데이터 로딩 중...';
         
         // 기존 map_outdoor.js의 init 로직을 모바일용으로 최적화하여 병렬 로드
-        const snapshot=await loadCampusSnapshot();
+        const snapshot=await loadPublicCampusSnapshot();
+        state.snapshot=snapshot;
         state.graph=await loadGraph(snapshot);
         state.indoorNodes=snapshot.tables.indoor_nodes;
         state.buildings=snapshot.tables.buildings;
@@ -50,9 +55,17 @@ async function init() {
         // 검색 엔진을 위한 통합 노드 맵 구축
         buildUnifiedNodeMap();
         
-        statusBadge.innerText = '준비 완료';
+        renderCampusBase(map,snapshot.tables,{passivePois:true,referenceOnly:Boolean(snapshot.referenceOnly)});
+        setReferenceMode(snapshot.referenceOnly);
         bindEvents();
-        subscribeCampusSnapshot(async snapshot=>{state.graph=await loadGraph(snapshot);state.indoorNodes=snapshot.tables.indoor_nodes;state.buildings=snapshot.tables.buildings;state.floors=snapshot.tables.floors;state.outdoorNodes=snapshot.tables.outdoor_nodes;buildUnifiedNodeMap();if(state.start.id&&state.end.id)runRoute();});
+        subscribeCampusSnapshot(async snapshot=>{
+          const wasReference=Boolean(state.snapshot?.referenceOnly);state.snapshot=snapshot;state.indoorNodes=snapshot.tables.indoor_nodes;state.buildings=snapshot.tables.buildings;state.floors=snapshot.tables.floors;state.outdoorNodes=snapshot.tables.outdoor_nodes;buildUnifiedNodeMap();renderCampusBase(map,snapshot.tables,{passivePois:true,referenceOnly:Boolean(snapshot.referenceOnly)});
+          const request=materializeOutdoorRequest(snapshot,state);state.graph=request.graph;
+          if(snapshot.referenceOnly||request.invalid.length){resetSelection();setReferenceMode(snapshot.referenceOnly);if(!snapshot.referenceOnly)statusBadge.innerText='지도 변경 · 다시 선택하세요';return;}
+          for(const key of ['start','end'])state[key].id=request.ids[key];
+          if(wasReference)setReferenceMode(false);if(state.isMapSelectMode)renderSelectionMarkers();
+          if(state.start.id&&state.end.id)runRoute();
+        },()=>{},{publicView:true,initial:snapshot});
         console.log('Mobile System Initialized');
     } catch (e) {
         console.error('Init Error:', e);
@@ -115,21 +128,19 @@ function bindEvents() {
 
     // 지도에서 직접 선택 모드 활성화
     document.getElementById('btn-map-select').addEventListener('click', () => {
-        state.isMapSelectMode = true;
-        state.selectionTarget = state.start.id ? 'end' : 'start';
-        statusBadge.innerText = '지도에서 지점을 터치하세요';
-        alert('지도의 마커를 터치하여 위치를 선택하세요.');
+        if(state.snapshot?.referenceOnly){statusBadge.innerText='DB 미연결 · 참고 지도';return;}
+        state.isMapSelectMode=true;state.selectionTarget=state.start.id?'end':'start';renderSelectionMarkers();setSheet(false);
+        statusBadge.innerText='승인 노드 또는 개방 영역 선택';
     });
 
     // 지도 클릭 이벤트 (지도에서 직접 선택 기능)
     map.on('click', (e) => {
         if (!state.isMapSelectMode) return;
 
-        // 클릭한 좌표에서 가장 가까운 노드 찾기 (실제 구현 시 거리 계산 로직 필요)
-        const clickedNode = findNearestNode(e.latlng);
-        if (clickedNode) {
-            selectNode(clickedNode.id, clickedNode.displayName);
-        }
+        const key=state.selectionTarget;if(!key||!state.snapshot||state.snapshot.referenceOnly)return;
+        const chosen=tryOutdoorPoint(state.snapshot,{start:state.start,end:state.end,[key]:{type:'outdoor'}},key,{lng:e.latlng.lng,lat:e.latlng.lat});
+        if(!chosen){statusBadge.innerText='승인된 노드 또는 개방 영역을 선택하세요';return;}
+        state.graph=chosen.graph;state[key]={...chosen.selections[key],id:chosen.ids[key],name:'지도 선택 위치'};for(const k of ['start','end'])state[k].id=chosen.ids[k];finishSelection(key,'지도 선택 위치');
     });
 
     // 경로 찾기 실행
@@ -165,27 +176,30 @@ function renderSuggestions(list) {
 }
 
 // 전역 함수로 노출 (HTML 인라인 onclick 대응)
-window.selectNode = function(id, name) {
-    const target = state.selectionTarget;
-    state[target] = { id, name, type: id.startsWith('in_') ? 'indoor' : 'outdoor' };
-    
-    // UI 업데이트
-    if (target === 'start') {
-        startDisplay.innerText = name;
-        state.selectionTarget = 'end';
-    } else {
-        endDisplay.innerText = name;
-        state.selectionTarget = null;
+function setReferenceMode(value){
+    const offline=Boolean(value);searchInput.disabled=offline;document.getElementById('btn-map-select').disabled=offline;document.getElementById('btn-run-route').disabled=offline;
+    statusBadge.innerText=offline?'DB 미연결 · 참고 지도':'준비 완료';
+    statusBadge.title=offline?referenceOnlyMessage:'승인된 지도 데이터';setSheet(!offline);
+    if(offline){state.markerLayer.clearLayers();state.isMapSelectMode=false;}
+}
+function renderSelectionMarkers(){
+    state.markerLayer.clearLayers();if(state.snapshot?.referenceOnly)return;
+    for(const node of state.outdoorNodes){const lat=Number(node.lat),lng=Number(node.lng);if(!Number.isFinite(lat)||!Number.isFinite(lng))continue;
+      const id='out_'+node.id,marker=L.circleMarker([lat,lng],{radius:5,weight:1.5,color:'#fff',fillColor:'#176b63',fillOpacity:1,bubblingMouseEvents:false});
+      const title=document.createElement('span');title.textContent=node.name||'승인 노드';marker.bindTooltip(title);marker.on('click',()=>window.selectNode(id,title.textContent));state.markerLayer.addLayer(marker);
     }
-
-    // 검색창 및 리스트 닫기
-    searchInput.value = name;
-    suggestionList.classList.add('hidden');
-    
-    // UI 모드 전환 (검색창 -> 결과 카드)
-    if (state.start.id && state.end.id) {
-        showSelectionCard();
-    }
+}
+function finishSelection(target,name){
+    state.isMapSelectMode=false;state.markerLayer.clearLayers();
+    if(target==='start'){startDisplay.innerText=name;state.selectionTarget='end';}else{endDisplay.innerText=name;state.selectionTarget=null;}
+    searchInput.value=name;suggestionList.classList.add('hidden');setSheet(true);statusBadge.innerText=target==='start'?'출발지 선택 완료':'도착지 선택 완료';
+    if(state.start.id&&state.end.id)showSelectionCard();
+}
+window.selectNode=function(id,name){
+    const target=state.selectionTarget;if(!target||state.snapshot?.referenceOnly||!state.nodeMap.has(id))return;
+    state[target]={id,name,type:id.startsWith('in_')?'indoor':'outdoor'};
+    const request=materializeOutdoorRequest(state.snapshot,state);if(request.invalid.includes(target)){statusBadge.innerText='승인 경로 연결이 변경되었습니다';return;}
+    state.graph=request.graph;for(const key of ['start','end'])state[key].id=request.ids[key];finishSelection(target,name);
 };
 
 function showSelectionCard() {
@@ -205,13 +219,16 @@ function resetSelection() {
     searchSection.classList.remove('hidden');
     searchInput.value = '';
     
-    clearPath(map,state.lines);state.lines=[];
+    clearPath(map,state.lines);state.lines=[];state.markerLayer.clearLayers();state.isMapSelectMode=false;
+    if(state.snapshot)state.graph=materializeOutdoorRequest(state.snapshot,state).graph;
+    setSheet(!state.snapshot?.referenceOnly);
 }
 
 /**
  * [5. 경로 탐색 실행]
  */
 async function runRoute() {
+    if(state.snapshot?.referenceOnly){statusBadge.innerText='DB 미연결 · 참고 지도';return;}
     if (!state.start.id || !state.end.id) return;
 
     statusBadge.innerText = '경로 계산 중...';
@@ -236,25 +253,6 @@ async function runRoute() {
         console.error(e);
         statusBadge.innerText = '경로 계산 오류';
     }
-}
-
-// 헬퍼 함수: 가장 가까운 노드 찾기
-function findNearestNode(latlng) {
-    let nearest = null;
-    let minDist = Infinity;
-
-    for (const [id, node] of state.nodeMap.entries()) {
-        // 실내/외 좌표 체계가 다르므로 주의 필요 (실외는 lat/lng, 실내는 x/y)
-        if(node.type!=='outdoor'||!Number.isFinite(Number(node.lat))||!Number.isFinite(Number(node.lng)))continue;
-        const nodeLat=Number(node.lat);const nodeLng=Number(node.lng);
-        
-        const dist = map.distance(latlng, [nodeLat, nodeLng]);
-        if (dist < minDist) {
-            minDist = dist;
-            nearest = node;
-        }
-    }
-    return minDist<=100?nearest:null;
 }
 
 // 실행

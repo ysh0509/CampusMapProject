@@ -1,3 +1,4 @@
+import {loadReferenceContextData} from '../../campus/runtime-mode.js';
 import { makeApprovalIndex, hasOtherApprovedEdge } from './candidate-view-index.js';
 const VALIDATION_PATH_IDS = new Set(['CAMPUS-MAIN', 'ENGINEERING-ACCESS', 'LIBRARY-CONNECTOR']);
 const CAMPUS_CENTER = [126.9980, 37.5585];
@@ -53,11 +54,14 @@ const elements = {
     source: document.getElementById('layer-source'),
     pending: document.getElementById('layer-pending'),
     approved: document.getElementById('layer-approved'),
-    rejected: document.getElementById('layer-rejected')
+    rejected: document.getElementById('layer-rejected'),
+    reference:document.getElementById('layer-reference'),
+    tiles:document.getElementById('layer-tiles')
   }
 };
 
 let dashboard = null;
+let referenceContext=null;
 let activeFilter = 'ALL';
 let activeStatusFilter = 'CANDIDATE';
 let candidateSearch = '';
@@ -80,7 +84,6 @@ let currentZoom = null;
 let dragState = null;
 let selectionDrag = null;
 let wheelAccumulator = 0;
-let osmAutoLoadAttempted = false;
 elements.input.value = '[]';
 
 function showToast(message, error = false) {
@@ -162,8 +165,8 @@ function mapCoordinates() {
 }
 
 function currentMapBbox() {
-  const width = Math.max(elements.mapStage.clientWidth, 640);
-  const height = Math.max(elements.mapStage.clientHeight, 420);
+  const width = (elements.mapStage.clientWidth||640);
+  const height = (elements.mapStage.clientHeight||420);
   const centerWorld = worldPixel(currentCenter || CAMPUS_CENTER, currentZoom ?? 17);
   const northwest = coordinateFromWorld([centerWorld[0] - width / 2, centerWorld[1] - height / 2], currentZoom ?? 17);
   const southeast = coordinateFromWorld([centerWorld[0] + width / 2, centerWorld[1] + height / 2], currentZoom ?? 17);
@@ -188,6 +191,7 @@ function fittedView(coordinates, width, height) {
 
 function renderTiles(centerWorld, zoom, width, height) {
   elements.tiles.replaceChildren();
+  if(!elements.layers.tiles.checked)return; // external imagery is opt-in
   const tileZoom = Math.min(zoom, maxTileZoom);
   const overzoomScale = 2 ** (zoom - tileZoom);
   const displayTileSize = 256 * overzoomScale;
@@ -348,8 +352,8 @@ function updateBulkSelectionUi() {
 }
 
 function screenPoint(coordinate) {
-  const width = Math.max(elements.mapStage.clientWidth, 640);
-  const height = Math.max(elements.mapStage.clientHeight, 420);
+  const width = (elements.mapStage.clientWidth||640);
+  const height = (elements.mapStage.clientHeight||420);
   const centerWorld = worldPixel(currentCenter, currentZoom);
   const world = worldPixel(coordinate, currentZoom);
   return [width / 2 + world[0] - centerWorld[0], height / 2 + world[1] - centerWorld[1]];
@@ -390,14 +394,36 @@ function clearAreaSelection() {
   updateBulkSelectionUi();
 }
 
+// Reference-only geometry is rendered below candidate layers. It is never
+// placed in mapCoordinates(), inputPaths() or reviewed graph persistence.
+function drawReferenceMap(project,width,height){
+ const data=referenceContext;elements.mapStage.dataset.referenceStatus=data?'REFERENCE_ONLY':'UNAVAILABLE';if(!data||!elements.layers.reference.checked)return;
+ const groups=new Map();
+ const add=(kind,lines,closed=false)=>{
+  for(const line of lines||[]){if(!Array.isArray(line)||line.length<2)continue;const points=line.map(project);if(points.some(p=>!p.every(Number.isFinite)))continue;
+   if(points.every(p=>p[0]<-30)||points.every(p=>p[0]>width+30)||points.every(p=>p[1]<-30)||points.every(p=>p[1]>height+30))continue;
+   const piece='M'+points.map(([x,y])=>x.toFixed(1)+','+y.toFixed(1)).join('L')+(closed?'Z':'');
+   if(!groups.has(kind))groups.set(kind,[]);groups.get(kind).push(piece);
+  }
+ };
+ const polys=g=>g?.type==='Polygon'?g.coordinates:g?.type==='MultiPolygon'?g.coordinates.flat():[];
+ add('reference-boundary',polys(data.boundary),true);
+ const near=data.surrounding;
+ if(near?.routingEligible===false){add('reference-near-building',near.buildingPolygons,true);for(const [k,lines] of Object.entries(near.roads||{}))if(['MAJOR','LOCAL','WALK'].includes(k))add('reference-road-'+k.toLowerCase(),lines);}
+ for(const space of data.publicSpaces||[])if(space.routingEligible===false)add('reference-space',polys(space.geometry),true);
+ for(const f of data.footprints||[])add('reference-building',polys(f.geometry),true);
+ for(const route of data.paths||[])add('reference-path-'+(route.kind==='STAIRS'?'stairs':'walk'),[route.coordinates]);
+ for(const [className,parts] of groups){const el=document.createElementNS('http://www.w3.org/2000/svg','path');el.setAttribute('class','reference-geometry '+className);el.setAttribute('d',parts.join(''));el.setAttribute('fill-rule','evenodd');elements.map.append(el);}
+ if(currentZoom>=17)for(const f of data.footprints||[]){const ring=polys(f.geometry)[0];if(!f.name||!ring?.length)continue;const x=ring.reduce((s,p)=>s+p[0],0)/ring.length,y=ring.reduce((s,p)=>s+p[1],0)/ring.length,[px,py]=project([x,y]);if(px<10||py<10||px>width-10||py>height-10)continue;const el=document.createElementNS('http://www.w3.org/2000/svg','text');el.setAttribute('x',px);el.setAttribute('y',py);el.setAttribute('class','reference-map-label');el.textContent=f.name;elements.map.append(el);}
+}
 function renderMap() {
   elements.map.replaceChildren();
   const fitRequired=!currentCenter||currentZoom==null;
   const coordinates=fitRequired?mapCoordinates():[];
   const hasOperationalGeometry=fitRequired?coordinates.length>0:inputPaths().length>0||operationalCandidates().some(c=>candidateGeometry(c)?.coordinates?.length);
-  elements.mapEmpty.classList.toggle('visible', !hasOperationalGeometry);
-  const width = Math.max(elements.mapStage.clientWidth, 640);
-  const height = Math.max(elements.mapStage.clientHeight, 420);
+  elements.mapEmpty.classList.toggle('visible', !hasOperationalGeometry);elements.mapEmpty.classList.toggle('reference-ready',Boolean(referenceContext&&elements.layers.reference.checked));
+  const width = (elements.mapStage.clientWidth||640);
+  const height = (elements.mapStage.clientHeight||420);
   if (!currentCenter || currentZoom == null) {
     const fitted = hasOperationalGeometry ? fittedView(coordinates, width, height) : { center: CAMPUS_CENTER, zoom: 17 };
     currentCenter = fitted.center;
@@ -410,6 +436,7 @@ function renderMap() {
     const world = worldPixel(coordinate, currentZoom);
     return [width / 2 + world[0] - centerWorld[0], height / 2 + world[1] - centerWorld[1]];
   };
+  drawReferenceMap(project,width,height);
   const polyline = (points, className) => {
     if (points.length < 2) return;
     const element = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
@@ -639,10 +666,8 @@ async function refresh(quiet = false) {
   try {
     dashboard = await requestJson('/api/local/outdoor-candidates');
     render();
-    if (!osmAutoLoadAttempted && inputPaths().length === 0) {
-      osmAutoLoadAttempted = true;
-      await loadOsmPaths(true);
-    }
+    // External OSM requests require the operator's explicit source action.
+    // Bundled reference geometry makes an empty candidate list usable offline.
     if (!quiet) showToast('Phase 4 상태를 새로고침했습니다.');
   } catch (error) {
     elements.connection.className = 'connection-chip error';
@@ -1151,6 +1176,7 @@ elements.loadMoreCandidates.addEventListener('click', () => {
   renderCandidates();
 });
 new ResizeObserver(scheduleMapRender).observe(elements.mapStage);
+void loadReferenceContextData().then(data=>{referenceContext=data;renderMap();}).catch(()=>{elements.mapStage.dataset.referenceStatus='UNAVAILABLE';});
 refresh(true);
 
 // Preserve map visibility on narrow displays; review controls remain available.

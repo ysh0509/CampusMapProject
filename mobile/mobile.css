@@ -13,7 +13,7 @@ body, html {
     height: 100%;
     overflow: hidden;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    background-color: #f1f5f9;
+    background-color: #f4f7f5;
 }
 
 /* =========================================================
@@ -38,14 +38,14 @@ body, html {
     right: 15px;
     height: 44px;
     z-index: 1000;
-    border-radius: 22px;
+    border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 0 16px;
-    background: rgba(255, 255, 255, 0.8);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: #fff;
+
+    -webkit-
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
     border: 1px solid rgba(255, 255, 255, 0.3);
 }
@@ -53,7 +53,7 @@ body, html {
 #current-mode-text {
     font-size: 14px;
     font-weight: 700;
-    color: #1e293b;
+    color: #243b3b;
 }
 
 .mode-badge {
@@ -61,7 +61,7 @@ body, html {
     padding: 3px 8px;
     border-radius: 10px;
     background: #e2e8f0;
-    color: #64748b;
+    color: #657778;
     font-weight: 600;
 }
 
@@ -88,11 +88,7 @@ body, html {
 }
 
 .sheet-handle {
-    width: 40px;
-    height: 5px;
-    background: #cbd5e1;
-    border-radius: 10px;
-    margin: 12px auto;
+    display:grid;place-items:center;width:100%;height:40px;background:transparent;border:0;cursor:pointer;margin:0 auto;
 }
 
 .sheet-content {
@@ -114,7 +110,7 @@ body, html {
 .search-bar-wrapper {
     display: flex;
     align-items: center;
-    background: #f1f5f9;
+    background: #f4f7f5;
     border-radius: 14px;
     padding: 4px 8px;
     border: 2px solid transparent;
@@ -123,7 +119,7 @@ body, html {
 
 .search-bar-wrapper:focus-within {
     background: white;
-    border-color: #3b82f6;
+    border-color: #176b63;
     box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
 }
 
@@ -134,7 +130,7 @@ body, html {
     background: transparent;
     font-size: 16px; /* iOS 줌 방지 */
     outline: none;
-    color: #1e293b;
+    color: #243b3b;
 }
 
 .btn-map-select {
@@ -155,7 +151,7 @@ body, html {
     list-style: none;
     padding: 0;
     margin: 10px 0 0 0;
-    border-top: 1px solid #f1f5f9;
+    border-top: 1px solid #f4f7f5;
 }
 
 .suggestion-item {
@@ -173,12 +169,12 @@ body, html {
 .suggestion-main {
     font-size: 15px;
     font-weight: 600;
-    color: #1e293b;
+    color: #243b3b;
 }
 
 .suggestion-sub {
     font-size: 13px;
-    color: #64748b; /* [건물명] [n층] 정보 */
+    color: #657778; /* [건물명] [n층] 정보 */
 }
 
 /* =========================================================
@@ -200,7 +196,7 @@ body, html {
 
 .selection-row .label {
     font-size: 14px;
-    color: #64748b;
+    color: #657778;
 }
 
 .selection-row .value {
@@ -212,7 +208,7 @@ body, html {
 .btn-route-run {
     width: 100%;
     height: 52px;
-    background: #3b82f6;
+    background: #176b63;
     color: white;
     border: none;
     border-radius: 14px;
@@ -233,3 +229,7 @@ body, html {
 
 /* 유틸리티 */
 .hidden { display: none !important; }
+
+#current-mode-text{text-decoration:none}#node-search-input:disabled,#btn-map-select:disabled,#btn-run-route:disabled{opacity:.6;cursor:not-allowed}.campus-map-data-status{max-width:240px;white-space:normal}.leaflet-bottom{bottom:180px}
+
+.sheet-handle span{display:block;width:40px;height:5px;border-radius:8px;background:#9aafab}.sheet-handle:focus-visible{outline:3px solid #176b63;outline-offset:-4px}.leaflet-bottom{bottom:60px}body:has(.bottom-sheet.expanded) .leaflet-bottom{bottom:180px}

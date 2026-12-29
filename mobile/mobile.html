@@ -3,11 +3,12 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Smart Campus Mobile</title>
 
     <!-- Leaflet CSS -->
-    <link rel="stylesheet" href="/assets/vendor/leaflet/leaflet.css" />
+    <link rel="stylesheet" href="../assets/vendor/leaflet/leaflet.css" />
+    <link rel="stylesheet" href="../css/campus/local-basemap.css">
     <!-- 모바일 전용 스타일 -->
     <link rel="stylesheet" href="mobile.css">
 </head>
@@ -18,15 +19,15 @@
 
     <!-- 2. 상단 상태 표시줄: 현재 모드(실내/실외) 및 시스템 상태 표시 -->
     <div id="top-status-bar" class="glass-effect">
-        <span id="current-mode-text">실외 경로 탐색</span>
-        <span class="mode-badge" id="status-badge">GPS 대기 중</span>
+        <a id="current-mode-text" href="../html/campus/map_outdoor.html">동국대 캠퍼스맵</a>
+        <span class="mode-badge" id="status-badge">지도 준비 중</span>
     </div>
 
     <!-- 3. 하단 시트 (Bottom Sheet): 검색 및 경로 설정의 핵심 UI -->
     <div id="bottom-sheet" class="bottom-sheet">
-        <div class="sheet-handle"></div>
+        <button type="button" id="sheet-toggle" class="sheet-handle" aria-controls="mobile-sheet-content" aria-expanded="false" aria-label="검색 패널 펼치기"><span></span></button>
 
-        <div class="sheet-content">
+        <div class="sheet-content" id="mobile-sheet-content">
 
             <!-- [A] 검색 섹션: 네이버 지도 스타일의 입력창과 추천 리스트 -->
             <div id="search-section" class="search-container">
@@ -79,7 +80,7 @@
     </div>
 
     <!-- Leaflet JS -->
-    <script src="/assets/vendor/leaflet/leaflet.js"></script>
+    <script src="../assets/vendor/leaflet/leaflet.js"></script>
     <!-- 모바일 전용 로직 (ES Modules) -->
     <script type="module" src="mobile.js"></script>
 </body>
