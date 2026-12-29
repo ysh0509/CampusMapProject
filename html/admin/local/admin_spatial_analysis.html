@@ -1,0 +1,25 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>카메라 공간 분석 | Campus Flow</title><link rel="stylesheet" href="/css/admin/local_admin_shell.css"><link rel="stylesheet" href="/css/admin/local_admin_workspace.css"><link rel="stylesheet" href="/css/admin/local_spatial_analysis.css"></head>
+<body><main class="admin-workspace">
+<div class="page-intro"><div><span class="eyebrow">CAMPUS FLOW · SPATIAL ANALYSIS</span><h1>단일 카메라 2D 공간 분석</h1><p>실제 로컬 분석 서비스의 원본 영상과 바닥 접점 투영 탑뷰를 표시합니다.</p></div><div class="actions"><button type="button" id="reconnect">연결 다시 확인</button><a href="/html/admin/local/local_operations.html?view=camera">카메라 매핑</a></div></div>
+<div class="notice" id="service-state" role="status">서비스 연결 확인 중…</div>
+<div class="metrics">
+<article class="card metric"><span>감지 인원</span><strong id="people-count">—</strong></article>
+<article class="card metric"><span>처리 속도 (FPS)</span><strong id="fps">—</strong></article>
+<article class="card metric"><span>보정 상태</span><strong class="metric-word" id="calibration-state">—</strong></article>
+<article class="card metric"><span>입력 크기</span><strong class="metric-word" id="frame-size">—</strong></article>
+<article class="card metric"><span>카메라 상태</span><strong class="metric-word" id="camera-state">미확인</strong></article>
+</div>
+<div class="spatial-grid">
+<div class="spatial-visual"><section class="card viewer"><h2>카메라 원본</h2><p id="point-guide">최신 영상을 연결한 뒤 4점을 선택하세요.</p>
+<div class="stream-stage" id="source-stage"><span class="stream-placeholder" id="source-placeholder">최신 원본 프레임 없음</span><img id="source-stream" alt="관리자 전용 원본 프레임" hidden><svg id="calibration-overlay" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg></div></section>
+<section class="card viewer"><h2>Top view · 바닥 접점 투영</h2><p>표시 영상은 로컬 분석 서버의 실제 결과입니다.</p><div class="stream-stage" id="topview-stage"><span class="stream-placeholder" id="topview-placeholder">최신 탑뷰 프레임 없음</span><img id="topview-stream" alt="관리자 전용 탑뷰 프레임" hidden></div></section></div>
+<section class="card spatial-config"><h2>공간 보정 설정</h2><p>영상 소스는 운영자가 로컬 서비스에서 지정합니다. 웹 화면에서 외부 URL이나 장치 접속 값을 변경하지 않습니다.</p>
+<form id="calibration-form">
+<div class="fields"><label>공간 가로 (m)<input id="space-width" type="number" min=".01" max="10000" step="any" required></label><label>공간 세로 (m)<input id="space-height" type="number" min=".01" max="10000" step="any" required></label></div>
+<div class="fields"><label>탑뷰 출력 너비 (px)<input id="output-width" type="number" min="320" max="1920" step="1" required></label><label>탑뷰 출력 높이 (px)<input id="output-height" type="number" min="240" max="1080" step="1" required></label></div>
+<label>감지 신뢰도<input id="confidence" type="number" min=".05" max="1" step="any" required></label>
+<ol id="point-list"></ol><p>좌상단 → 우상단 → 우하단 → 좌하단 순서로 실제 바닥의 사각형을 선택합니다. 왜곡된 평면이나 다른 높이의 바닥에는 보정값이 맞지 않을 수 있습니다.</p>
+<div class="actions"><button id="reset-points" type="button">지점 초기화</button><button id="save-config" class="primary" type="submit" disabled>보정 설정 저장</button></div>
+</form><p id="message" class="status" role="status"></p><p class="notice">분석 결과는 공간 감지 미리보기이며 승인된 혼잡 관측/길찾기 비용으로 자동 등록하지 않습니다.</p>
+</section>
+</div></main><script type="module" src="/js/admin/local/admin-spatial-analysis.js"></script></body></html>

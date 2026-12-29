@@ -18,6 +18,7 @@ import { insertNormalizedNodeCandidates,stagePathOrigins,hydrateCandidateRows,sh
 import { listAccounts,changeAccount } from './local-admin-accounts.mjs';
 import { listIndoor,indoorCommand } from './local-indoor.mjs';
 import { operationsOverview,operationsCommand } from './local-operations.mjs';
+import {visionProxy} from './local-vision-proxy.mjs';
 import { analyzeFloorPlan,resolveFloorRedrawGap,reviewFloorRedraw,reviewRoomLabel,floorRedrawSvg } from './floorplan-reconstruction.mjs';
 import { createServer } from 'node:http';
 import path from 'node:path';
@@ -1218,6 +1219,18 @@ async function runIntegrationValidation() {
 }
 
 async function handleApi(request, response, pathname) {
+  if(pathname.startsWith('/api/local/vision/')){
+    if(!request.localReviewerId){sendJson(response,403,{error:'실제 로컬 관리자 인증 필요'});return true;}
+    try{
+      let body;
+      if(request.method==='POST'){requireLocalConfirmation(request);body=await readJsonBody(request,4096);}
+      const result=await visionProxy(request.method,pathname,body);
+      if(result.kind==='jpeg'){applySecurityHeaders(response);response.writeHead(200,{'Content-Type':'image/jpeg','Content-Length':result.data.length});response.end(result.data);}
+      else sendJson(response,200,result.data);
+    }catch(error){sendJson(response,error.statusCode||503,{error:error.statusCode?error.message:'공간분석 서비스 미연결'});}
+    return true;
+  }
+
   if(pathname==='/api/local/static-export'&&request.method==='GET'){
     if(!request.localReviewerId){sendJson(response,403,{error:'실제 관리자 인증 필요'});return true;}
     try{requireLocalConfirmation(request);}catch(e){sendJson(response,e.statusCode,{error:e.message});return true;}
@@ -1437,7 +1450,7 @@ async function serveStatic(response, pathname) {
     ['/html/admin/indoor/admin_indoor.html','/html/admin/local/local_indoor.html'],
     ['/html/admin/indoor/admin_indoor_reconstruction.html','/html/admin/local/local_indoor.html'],
     ['/html/admin/indoor/transfer_edges.html','/html/admin/local/local_indoor.html'],
-    ['/html/admin/admin_spatial_analysis.html','/html/admin/local/local_indoor.html'],
+    ['/html/admin/admin_spatial_analysis.html','/html/admin/local/admin_spatial_analysis.html'],
     ['/html/admin/admin_hardware_mgmt.html','/html/admin/local/local_operations.html?view=hardware'],
     ['/html/admin/admin_camera_map.html','/html/admin/local/local_operations.html?view=camera'],
     ['/html/admin/admin_vision_control.html','/html/admin/local/local_operations.html?view=vision'],

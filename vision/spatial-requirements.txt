@@ -1,0 +1,5 @@
+# Install a compatible local CPU/GPU PyTorch + torchvision first if desired.
+# Separate venv from floorplan runtime avoids conflicting OpenCV distributions.
+ultralytics==8.4.265
+numpy==2.3.5
+Pillow==13.0.0

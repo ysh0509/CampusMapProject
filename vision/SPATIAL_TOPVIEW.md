@@ -1,93 +1,39 @@
-# Single-camera Spatial 2D
+# Local single-camera Spatial 2D analysis
 
-This service detects people in one camera feed and projects each person's
-floor-contact point into a calibrated bird's-eye-view plane.
-It uses Python's standard HTTP server, so no additional web framework is
-required beyond the existing OpenCV and Ultralytics environment.
+The original OpenCV + local YOLO engine detects people and projects their floor-contact points into a calibrated bird's-eye-view plane. The administrator page previews this real local analysis; it does not generate fake observations, send device commands, or apply camera results to routing costs automatically.
 
-## Run
+## Operator setup
 
-From the project root:
+Use a separate local Python 3.12 environment for vision. Install a compatible CPU/GPU PyTorch and torchvision distribution first (the disposable CPU checkpoint test used torch 2.16.0+cpu and torchvision 0.29.2+cpu), then `python -m pip install -r vision/spatial-requirements.txt`. Keep the existing local model file (`../yolov8n.pt` relative to this directory). The application sets YOLO offline mode and disables automatic package installation. `npm run test:vision:model` checks the local checkpoint against a synthetic blank frame without opening a camera. The service refuses a missing model rather than fetching a model implicitly. Do not expose the Python server to another network.
+
+Generate a unique random bearer token of 32–256 URL-safe characters and configure **both Node and Python processes** with the same `LOCAL_VISION_TOKEN` and `LOCAL_VISION_PORT` (for example 8765). Keep the token in local protected process configuration, never browser code, a committed file or user-facing URL. Use the existing local PostgreSQL administration setup; authentication and the local confirmation header are required.
+
+PowerShell example (set environment variables locally first, then launch from separate shells with matching settings):
 
 ```powershell
+npm start
 .\vision\.venv\Scripts\python.exe .\vision\spatial_topview.py
 ```
 
-Then serve the project's static files and open:
+Without an explicit `--enable-capture`, Python runs with capture disabled, no YOLO model initialized and no camera opened. Only when the local operator is ready and authorized to use a camera, start the service with a selected source:
 
-```text
-/html/admin/admin_spatial_analysis.html
+```powershell
+.\vision\.venv\Scripts\python.exe .\vision\spatial_topview.py --enable-capture --source 0
 ```
 
-The page expects the analysis API at `http://127.0.0.1:8765`.
+Sources are chosen at service startup by the operator (`--source` or `LOCAL_VISION_SOURCE`), **not** from the web page. The Python service binds only to `127.0.0.1` with token authentication and no CORS. Node uses four fixed same-origin administrator proxy endpoints. No arbitrary upstream or source URL is accepted from the web. Private source/model information is not returned to clients.
 
-## Calibration
+Sign into the administrator and open **운영 분석 → 카메라 공간 분석**, or `/html/admin/admin_spatial_analysis.html` (redirects to the dedicated same-origin page).
 
-Click four floor points on the source image in this order:
+## Preview and calibration
 
-1. Top-left
-2. Top-right
-3. Bottom-right
-4. Bottom-left
+- Health, source and top-view images come from the actual service. The page requests bounded JPEG snapshots roughly every 700 ms and separately reports the actual analysis FPS. No unbounded streaming connection retains an expired administrator session.
+- If the service is unreachable, the page reports “미연결”. With no current camera frame (older than three seconds), it suppresses counts/FPS and images. This is distinct from a currently observed zero.
+- On the source frame click four floor points in order: top-left, top-right, bottom-right, bottom-left. Only a clockwise convex quadrilateral within the current frame is accepted.
+- Enter the real width/height in metres, output size and confidence. Save to configure the analysis service. The homography assumes an approximately flat plane.
+- The local private runtime config (`vision/.local-spatial-config.json`, or operator-defined `LOCAL_VISION_CONFIG`) persists settings atomically without storing source URLs or model paths. Saved points are reused only for the same source fingerprint and frame size; reconfirm points when the camera is repositioned or physically replaced.
+- RealSense depth is active only if an aligned depth capture is actually available. No detection or draft is asserted from unavailable input.
 
-Enter the real floor width and height in metres, then save. Detection positions
-and trails are projected onto the 2D plane. This homography assumes people walk
-on one approximately flat floor plane.
+## Boundaries
 
-## Indoor multi-view obstacle draft
-
-Open:
-
-```text
-/html/admin/indoor/admin_indoor_reconstruction.html
-```
-
-Select an existing Indoor building and floor, then upload photos captured in
-order while turning around the room. The service assigns the photos evenly from
-0 to 360 degrees, detects non-person objects, and places obstacle candidates on
-the floor plan for review.
-
-Before saving obstacle maps, apply:
-
-```text
-sql/indoor_spatial_schema.sql
-```
-
-For scale calibration, select two points on the floor plan whose real distance
-is known and enter that one measured length. The resulting pixels-per-metre
-value is saved to `floors.scale` and is shared by Indoor nodes and edges.
-
-The generated obstacle coordinates are a draft, not a metric 3D
-reconstruction. Monocular photos do not contain reliable absolute depth, so
-candidates must be reviewed on the floor plan before confirmation.
-
-Each Indoor space is keyed by `navigation_elements.id`. This lets one identifier
-connect the original Indoor node or edge, `camera_node_map.node_status_id`,
-`node_status.node_id`, obstacle data, and the live monitoring page.
-
-Photo mode remains available when no camera is connected. Live mode is enabled
-only while the Python service has received a camera frame within the last three
-seconds.
-
-When an aligned RealSense color/depth stream is available, person foot points
-are deprojected into metric 3D coordinates automatically. A depth device that
-cannot be aligned with the selected RGB source, or a system without depth, is
-treated as monocular and requires an explicit confirmation.
-
-`HIGH` congestion from `node_status` is shown as a real-time monitoring alert.
-If the camera is online, the operator is directed to inspect the source and
-top-view streams. If it is offline, the alert asks for a camera or field check.
-
-## Floor-plan and room coordinates
-
-The existing Indoor editor stores Leaflet Simple CRS coordinates with the
-vertical origin at the bottom. The reconstruction page uses an SVG/image
-coordinate system with its origin at the top. It renders existing nodes and
-edges with `svgY = 1000 - indoorNode.y`; the original routing coordinates are
-not modified.
-
-The uploaded `floors.map_image_url` remains the floor-level 2D base. A doorway
-node is only a routing and entrance point. The actual room is stored separately
-in `indoor_room_spaces` as a polygon and linked to the doorway through
-`entrance_navigation_element_id`. Obstacle drafts can then be attached to that
-room using `indoor_obstacle_maps.room_space_id`.
+The legacy browser-direct image/obstacle/URL API is no longer the administrator workflow. The trusted Python-side obstacle draft remains token-authenticated, but is not exposed by this camera-preview proxy and not silently bound to the separately managed floor-plan review system. Monocular object drafts are not reliable metric 3D geometry. Device controls, manual congestion observations, route state approvals, and indoor floor-plan review remain separate local administrator workflows.

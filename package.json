@@ -19,7 +19,9 @@
     "local:setup:docker": "node scripts/launch-local.mjs docker",
     "local:setup:native": "node scripts/launch-local.mjs native",
     "test:startup": "node database/tests/local-reference-recovery-http-smoke.mjs",
-    "test:e2e:http": "node database/tests/run-disposable-e2e.mjs --create-disposable --http-only"
+    "test:e2e:http": "node database/tests/run-disposable-e2e.mjs --create-disposable --http-only",
+    "test:vision": "node --test database/tests/local-vision-proxy.test.mjs && python database/tests/spatial-engine-no-camera.test.py",
+    "test:vision:model": "python database/tests/spatial-model-offline-smoke.py"
   },
   "dependencies": {
     "pg": "8.23.0"

@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="/css/admin/local_admin_shell.css"></head>
 <body>
   <header class="admin-map-header">
-    <a class="admin-brand" href="/html/admin/local/local_db_validation.html"><span class="brand-mark">CF</span><strong>ADMIN LOCAL</strong></a>
+    <a class="admin-brand" href="/html/admin/local/admin_dashboard.html"><span class="brand-mark">CF</span><strong>실외 경로 후보 검토</strong></a>
     <nav aria-label="관리자 개발 메뉴">
       <a href="/html/admin/local/local_db_validation.html">DB 검증</a>
       <a class="active" href="/html/admin/local/outdoor_candidate_validation.html">실외 후보</a><a href="/html/admin/local/campus_outdoor_survey.html">교내 실외 조사</a>
@@ -32,7 +32,8 @@
       <div id="map-empty" class="map-empty"><strong>표시할 운영 후보가 없습니다.</strong><span>보행 경로 Geometry를 입력하면 교차점이 자동 후보화됩니다. 입력 경로 위를 더블클릭해 노드 후보를 추가할 수도 있습니다.</span></div>
     </div>
 
-    <aside class="map-control-panel">
+    <button id="mobile-control-toggle" type="button" aria-controls="map-control-panel" aria-expanded="false">검토 도구 펼치기</button>
+    <aside class="map-control-panel mobile-collapsed" id="map-control-panel">
       <div class="panel-title-row"><div><span class="eyebrow">OUTDOOR ROUTING GRAPH</span><h1>실외 경로 후보 편집기</h1></div><span class="live-dot" title="로컬 DB 연결됨"></span></div>
       <div class="phase-notice"><strong>현재 개발 단계 · Phase 4</strong><p>경로 교차점과 관리자 지정 지점을 노드 후보로 만듭니다. 승인 전에는 길찾기 그래프에 반영되지 않습니다.</p></div>
 

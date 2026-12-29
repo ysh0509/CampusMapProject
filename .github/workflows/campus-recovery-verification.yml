@@ -1,0 +1,71 @@
+name: Campus recovery verification
+# Dedicated recovery branch only; no production release or deployment.
+on:
+  push:
+    branches: [fix/admin-map-db-regressions-20261230]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: campus-recovery-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  linux-browser-and-local-db:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5-alpine@sha256:61cb994f576480f5736974e5c9aff965d039d965301bcaec9c7ea72f94b61908
+        env:
+          POSTGRES_USER: campus_flow
+          POSTGRES_PASSWORD: synthetic-ci-local-only-20261230
+          POSTGRES_DB: postgres
+        ports:
+          - 127.0.0.1:55432:5432
+        options: >-
+          --health-cmd "pg_isready -U campus_flow -d postgres"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      LOCAL_DB_PASSWORD: synthetic-ci-local-only-20261230
+      YOLO_OFFLINE: 'true'
+      YOLO_AUTOINSTALL: 'false'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Synthetic-only dependencies
+        run: |
+          npm ci --no-audit --no-fund
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client tesseract-ocr tesseract-ocr-kor poppler-utils
+          python -m pip install -r vision/floorplan-requirements.txt playwright==1.62.0
+          python -m playwright install --with-deps chromium
+      - name: Contract and startup checks
+        run: |
+          npm test
+          npm run test:startup
+          npm run test:vision
+          python database/tests/local-startup-browser-smoke.py
+      - name: Full browser and isolated PostgreSQL suite
+        run: npm run test:e2e
+  windows-download-startup:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - name: Downloaded source startup (no local DB)
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+          npm run test:startup

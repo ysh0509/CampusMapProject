@@ -4,6 +4,7 @@ import {spawn} from 'node:child_process';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {loadCampusSnapshot,loadPublicCampusSnapshot,referenceOnlySnapshot} from '../../js/campus/local-data.js';
 import {loadReferenceContextData} from '../../js/campus/runtime-mode.js';
@@ -16,7 +17,7 @@ const base=`http://127.0.0.1:${port}`;
 const env={...process.env,LOCAL_DB_HOST:'127.0.0.1',LOCAL_DB_PORT:'1',LOCAL_DB_NAME:'campus_no_db_fixture',LOCAL_DB_USER:'campus_flow',LOCAL_VALIDATION_HOST:'127.0.0.1',LOCAL_VALIDATION_PORT:String(port),LOCAL_ADMIN_AUTH:'required'};delete env.LOCAL_DB_PASSWORD;delete env.LOCAL_ADMIN_EMAIL;delete env.LOCAL_ADMIN_PASSWORD_HASH;
 const server=spawn(process.execPath,['server/local-validation-server.mjs'],{cwd:root,env,stdio:'ignore'});
 const done=new Promise(resolve=>server.once('exit',resolve));let staticHost;
-function adapter(origin,prefix='') {return (url,opts)=>{const s=String(url);if(s.startsWith('file:')){const relative=path.relative(root,new URL(s).pathname);return httpFetch(origin+prefix+'/'+relative.replaceAll(path.sep,'/'),opts);}return httpFetch(origin+s,opts);};}
+function adapter(origin,prefix='') {return (url,opts)=>{const s=String(url);if(s.startsWith('file:')){const relative=path.relative(root,fileURLToPath(s));return httpFetch(origin+prefix+'/'+relative.replaceAll(path.sep,'/'),opts);}return httpFetch(origin+s,opts);};}
 try{
  let ready=false;for(let i=0;i<80;i++){if(server.exitCode!==null)throw Error('fixture server exited');try{if((await httpFetch(base+'/')).ok){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,100));}assert.ok(ready);
  const runtime=await (await httpFetch(base+'/api/campus/runtime')).json();assert.equal(runtime.database,'SETUP_REQUIRED');assert.equal(runtime.administrator,'UNKNOWN');

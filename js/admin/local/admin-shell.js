@@ -3,7 +3,7 @@ const base='/html/admin/local/';
 export const localRoutes={
  dashboard:base+'admin_dashboard.html',indoor:base+'local_indoor.html',
  outdoor:base+'outdoor_candidate_validation.html',survey:base+'campus_outdoor_survey.html',
- firmware:base+'admin_firmware.html',hardware:base+'local_operations.html?view=hardware',
+ spatial:base+'admin_spatial_analysis.html',firmware:base+'admin_firmware.html',hardware:base+'local_operations.html?view=hardware',
  camera:base+'local_operations.html?view=camera',vision:base+'local_operations.html?view=vision',
  logs:base+'local_operations.html?view=logs',occupancy:base+'local_operations.html?view=occupancy',
  reviews:base+'local_operations.html?view=reviews',operations:base+'local_operations.html',
@@ -42,7 +42,7 @@ async function mount(){
  nav.append(link('대시보드',localRoutes.dashboard),
    group('지도 관리',[['실외 노드·경로',localRoutes.outdoor],['실외 조사·고도',localRoutes.survey],['실내 평면도·연결',localRoutes.indoor]]),
    group('장치 관리',[['하드웨어',localRoutes.hardware],['카메라 매핑',localRoutes.camera],['비전 설정',localRoutes.vision],['장치 로그',localRoutes.logs],['펌웨어',localRoutes.firmware]]),
-   group('운영 분석',[['혼잡 관측',localRoutes.occupancy],['경로 상태 검토',localRoutes.reviews],['전체 운영 설정',localRoutes.operations]]),
+   group('운영 분석',[['카메라 공간 분석',localRoutes.spatial],['혼잡 관측',localRoutes.occupancy],['경로 상태 검토',localRoutes.reviews],['전체 운영 설정',localRoutes.operations]]),
    link('DB 검증',localRoutes.validation),link('사용자 지도',localRoutes.map));
  const account=document.createElement('div');account.className='admin-account';
  el.append(brand,nav,account);document.body.prepend(el);

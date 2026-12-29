@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+assert.equal(process.env.CAMPUS_E2E_DISPOSABLE,'1');
+assert.match(process.env.LOCAL_DB_NAME,/^campus_e2e_/);
+const base='http://127.0.0.1:'+(process.env.LOCAL_VALIDATION_PORT||4174),api='/api/local/vision/';
+const call=(path,opts)=>fetch(base+path,opts);
+assert.equal((await call(api+'health')).status,401);
+assert.equal((await call(api+'source')).status,401);
+assert.equal((await call('/html/admin/admin_spatial_analysis.html',{redirect:'manual'})).headers.get('location'),'/html/admin/local/admin_spatial_analysis.html');
+const page=await call('/html/admin/local/admin_spatial_analysis.html');
+assert.equal(page.status,200);assert.match(page.headers.get('content-security-policy'),/script-src 'self';/);assert.doesNotMatch(page.headers.get('content-security-policy'),/unsafe-inline/);
+const login=await call('/api/campus/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'synthetic-admin@example.invalid',password:'synthetic-local-only-2026'})});
+assert.equal(login.status,200);const cookie=login.headers.get('set-cookie').split(';')[0],headers={Cookie:cookie};
+const health=await call(api+'health',{headers});assert.equal(health.status,200);const data=await health.json();assert.equal(data.camera_online,true);assert.equal(data.people_count,3);assert.equal(JSON.stringify(data).includes('never-exposed'),false);
+const config={...data.config,source_points:[[20,20],[620,20],[620,460],[20,460]]};
+assert.equal((await call(api+'calibration',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(config)})).status,403);
+assert.equal((await call(api+'calibration',{method:'POST',headers:{...headers,'Content-Type':'application/json','X-Local-Validation':'true'},body:JSON.stringify({...config,video_source:'http://invalid.example'})})).status,400);
+const updated=await call(api+'calibration',{method:'POST',headers:{...headers,'Content-Type':'application/json','X-Local-Validation':'true'},body:JSON.stringify(config)});assert.equal(updated.status,200);assert.equal((await updated.json()).calibrated,true);
+for(const view of ['source','topview']){const frame=await call(api+view,{headers});assert.equal(frame.status,200);assert.equal(frame.headers.get('content-type'),'image/jpeg');assert.equal(frame.headers.get('cache-control'),'no-store');assert.equal(new Uint8Array(await frame.arrayBuffer())[0],255);}
+assert.equal((await call(api+'health',{headers:{...headers,Origin:'https://invalid.example'}})).status,403);
+assert.equal((await call(api+'anything',{headers})).status,404);
+await call('/api/campus/auth/logout',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:'{}'});
+assert.equal((await call(api+'health',{headers})).status,401);
+console.log(JSON.stringify({fixture:'DISPOSABLE_SYNTHETIC_HANDLER_FRAMES',authentication:true,confirmationHeader:true,sameOrigin:true,proxyAllowlist:true,credentialsNotExposed:true,jpegs:true,calibration:true,logoutRevocation:true,route:true}));

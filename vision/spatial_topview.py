@@ -4,26 +4,39 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import json
 import math
+import os
+import tempfile
 import threading
 import time
 from collections import deque
 from datetime import datetime, timezone
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
 import cv2
 import numpy as np
-from ultralytics import YOLO
+from spatial_http import CONFIG_KEYS, serve, validate_calibration
 
 
 BASE_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = BASE_DIR / "spatial_topview_config.json"
+RUNTIME_CONFIG = Path(os.environ.get("LOCAL_VISION_CONFIG", str(BASE_DIR / ".local-spatial-config.json"))).resolve()
 
 
-def load_config() -> dict[str, Any]:
+def load_yolo(model_path):
+    # Health-only mode must not import or initialize an inference model.
+    # A local checkpoint is mandatory; never auto-install or download model assets.
+    os.environ["YOLO_OFFLINE"] = "true"
+    os.environ["YOLO_AUTOINSTALL"] = "false"
+    os.environ.setdefault("YOLO_CONFIG_DIR", str(BASE_DIR / ".local-yolo"))
+    from ultralytics import YOLO
+    return YOLO(model_path)
+
+
+def load_config(source=None) -> dict[str, Any]:
     defaults = {
         "video_source": "0",
         "model_path": "../yolov8n.pt",
@@ -36,13 +49,36 @@ def load_config() -> dict[str, Any]:
     }
     if CONFIG_PATH.exists():
         defaults.update(json.loads(CONFIG_PATH.read_text(encoding="utf-8")))
+    if source is not None:
+        defaults["video_source"] = source
+    # A calibration from a different camera/source or frame geometry is not reused.
+    defaults["source_points"] = []
+    defaults["calibration_frame_size"] = None
+    if RUNTIME_CONFIG.exists():
+        stored = json.loads(RUNTIME_CONFIG.read_text(encoding="utf-8"))
+        defaults.update({k: stored[k] for k in CONFIG_KEYS if k != "source_points" and k in stored})
+        fingerprint = hashlib.sha256(str(defaults["video_source"]).encode()).hexdigest()
+        if stored.get("source_binding") == fingerprint:
+            defaults["source_points"] = stored.get("source_points", [])
+            defaults["calibration_frame_size"] = stored.get("calibration_frame_size")
+    validate_calibration({k:defaults[k] for k in CONFIG_KEYS}, defaults["calibration_frame_size"])
     return defaults
 
 
 def save_config(config: dict[str, Any]) -> None:
-    CONFIG_PATH.write_text(
-        json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    # Do not persist operator-selected source URLs, model paths or credentials.
+    RUNTIME_CONFIG.parent.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix=".spatial-config-",dir=RUNTIME_CONFIG.parent)
+    try:
+        with os.fdopen(fd,"w",encoding="utf-8") as file:
+            data={k:config[k] for k in CONFIG_KEYS}
+            data["source_binding"]=hashlib.sha256(str(config["video_source"]).encode()).hexdigest()
+            data["calibration_frame_size"]=config.get("calibration_frame_size")
+            json.dump(data,file,ensure_ascii=False,indent=2)
+        os.replace(name,RUNTIME_CONFIG)
+    finally:
+        if os.path.exists(name):os.unlink(name)
+
 
 
 def parse_source(value: str) -> int | str:
@@ -89,12 +125,15 @@ def detect_depth_sensor() -> dict[str, Any]:
 
 
 class SpatialEngine:
-    def __init__(self) -> None:
-        self.config = load_config()
+    def __init__(self, source=None, enable_capture=False) -> None:
+        self.config = load_config(source)
         model_path = Path(self.config["model_path"])
         if not model_path.is_absolute():
             model_path = (BASE_DIR / model_path).resolve()
-        self.model = YOLO(str(model_path))
+        if not model_path.is_file():raise ValueError("Local YOLO model file is missing")
+        self.model_path = str(model_path)
+        self.model = load_yolo(self.model_path) if enable_capture else None
+        self.enable_capture = enable_capture
         self.lock = threading.Lock()
         self.stop_event = threading.Event()
         self.capture: cv2.VideoCapture | None = None
@@ -112,10 +151,12 @@ class SpatialEngine:
         self.last_error = ""
         self.last_frame_at = ""
         self.last_frame_monotonic = 0.0
-        self.depth_sensor = detect_depth_sensor()
+        self.depth_sensor = detect_depth_sensor() if enable_capture else {"available":False,"active":False,"mode":"disabled","devices":[],"confirmation_required":True}
         self.trails: dict[int, deque[tuple[int, int]]] = {}
+        self.config_revision=0
 
     def start(self) -> None:
+        if not self.enable_capture:return
         if self.worker and self.worker.is_alive():
             return
         self.stop_event.clear()
@@ -137,47 +178,27 @@ class SpatialEngine:
             self.depth_intrinsics = None
             self.depth_sensor["active"] = False
             self.capture = None
+            self.source_jpeg = self.topview_jpeg = None
+            self.last_frame_monotonic = 0.0
             self.trails.clear()
 
-    def update_config(self, incoming: dict[str, Any]) -> None:
-        required = {
-            "video_source",
-            "confidence",
-            "output_width",
-            "output_height",
-            "space_width_m",
-            "space_height_m",
-            "source_points",
-        }
-        if not required.issubset(incoming):
-            raise ValueError("Missing one or more required configuration fields")
-        points = incoming["source_points"]
-        if points and len(points) != 4:
-            raise ValueError("source_points must be empty or contain exactly four points")
-        if not 0.05 <= float(incoming["confidence"]) <= 1.0:
-            raise ValueError("confidence must be between 0.05 and 1.0")
-        if not 320 <= int(incoming["output_width"]) <= 1920:
-            raise ValueError("output_width must be between 320 and 1920")
-        if not 240 <= int(incoming["output_height"]) <= 1080:
-            raise ValueError("output_height must be between 240 and 1080")
-        if float(incoming["space_width_m"]) <= 0 or float(incoming["space_height_m"]) <= 0:
-            raise ValueError("space dimensions must be greater than zero")
-        validated = {
-            "video_source": str(incoming["video_source"]),
-            "confidence": float(incoming["confidence"]),
-            "output_width": int(incoming["output_width"]),
-            "output_height": int(incoming["output_height"]),
-            "space_width_m": float(incoming["space_width_m"]),
-            "space_height_m": float(incoming["space_height_m"]),
-            "source_points": [
-                [float(point[0]), float(point[1])] for point in points
-            ],
-        }
+    def update_calibration(self, incoming: dict[str, Any]) -> None:
         with self.lock:
-            model_path = self.config["model_path"]
-            self.config = {**validated, "model_path": model_path}
-            save_config(self.config)
-        self.restart_capture()
+            frame_age = time.monotonic() - self.last_frame_monotonic if self.last_frame_monotonic else None
+            live_size = self.frame_size if frame_age is not None and frame_age <= 3.0 else None
+            validated = validate_calibration(incoming, live_size)
+            new_config = {**self.config, **validated, "calibration_frame_size":list(live_size) if validated["source_points"] else None}
+            save_config(new_config)
+            self.config = new_config
+            self.config_revision += 1
+            self.last_frame_monotonic = 0.0
+            self.source_jpeg = self.topview_jpeg = None
+
+    def current_frame(self, view: str) -> bytes | None:
+        with self.lock:
+            if not self.last_frame_monotonic or time.monotonic() - self.last_frame_monotonic > 3.0:
+                return None
+            return self.source_jpeg if view == "source" else self.topview_jpeg
 
     def status(self) -> dict[str, Any]:
         with self.lock:
@@ -195,7 +216,7 @@ class SpatialEngine:
                 "people_count": self.people_count,
                 "fps": round(self.fps, 1),
                 "frame_size": self.frame_size,
-                "calibrated": len(self.config.get("source_points", [])) == 4,
+                "calibrated": len(self.config.get("source_points", [])) == 4 and self.config.get("calibration_frame_size")==self.frame_size,
                 "last_error": self.last_error,
                 "depth_sensor": self.depth_sensor,
                 "config": self.config,
@@ -210,6 +231,7 @@ class SpatialEngine:
         if len(images) > 12:
             raise ValueError("A maximum of 12 images can be processed at once")
 
+        if self.model is None:self.model = load_yolo(self.model_path)
         ignored_classes = {"person", "bird", "cat", "dog"}
         candidates: list[dict[str, Any]] = []
         total = len(images)
@@ -309,12 +331,12 @@ class SpatialEngine:
             return True, np.asanyarray(color_frame.get_data())
         return self.capture.read()
 
-    def _homography(self) -> np.ndarray | None:
-        points = self.config.get("source_points", [])
-        if len(points) != 4:
+    def _homography(self, config, frame_size) -> np.ndarray | None:
+        points = config.get("source_points", [])
+        if len(points) != 4 or config.get("calibration_frame_size") != frame_size:
             return None
-        width = int(self.config["output_width"])
-        height = int(self.config["output_height"])
+        width = int(config["output_width"])
+        height = int(config["output_height"])
         src = np.asarray(points, dtype=np.float32)
         dst = np.asarray(
             [[0, 0], [width - 1, 0], [width - 1, height - 1], [0, height - 1]],
@@ -340,6 +362,7 @@ class SpatialEngine:
     def _run(self) -> None:
         frame_counter = 0
         fps_started = time.perf_counter()
+        seen_revision = -1
         while not self.stop_event.is_set():
             try:
                 if self.capture is None:
@@ -352,17 +375,23 @@ class SpatialEngine:
                     time.sleep(1)
                     continue
 
+                with self.lock:
+                    config = self.config
+                    revision = self.config_revision
+                if revision != seen_revision:
+                    self.trails.clear()
+                    seen_revision = revision
                 frame_height, frame_width = frame.shape[:2]
                 result = self.model.track(
                     frame,
                     persist=True,
                     classes=[0],
-                    conf=float(self.config["confidence"]),
+                    conf=float(config["confidence"]),
                     verbose=False,
                 )[0]
-                homography = self._homography()
-                top_height = int(self.config["output_height"])
-                top_width = int(self.config["output_width"])
+                homography = self._homography(config,[frame_width,frame_height])
+                top_height = int(config["output_height"])
+                top_width = int(config["output_width"])
                 topview = np.full((top_height, top_width, 3), (18, 29, 43), np.uint8)
                 self._draw_grid(topview)
 
@@ -401,8 +430,8 @@ class SpatialEngine:
                                     [float(foot[0, 0, 0]), float(foot[0, 0, 1])],
                                     depth_m,
                                 )
-                                width_m = float(self.config["space_width_m"])
-                                height_m = float(self.config["space_height_m"])
+                                width_m = float(config["space_width_m"])
+                                height_m = float(config["space_height_m"])
                                 px = int(top_width / 2 + point_3d[0] / width_m * top_width)
                                 py = int(top_height - point_3d[2] / height_m * top_height)
                         elif homography is not None:
@@ -446,8 +475,8 @@ class SpatialEngine:
                         2,
                     )
                 else:
-                    width_m = float(self.config["space_width_m"])
-                    height_m = float(self.config["space_height_m"])
+                    width_m = float(config["space_width_m"])
+                    height_m = float(config["space_height_m"])
                     cv2.putText(
                         topview,
                         f"{width_m:.1f} m x {height_m:.1f} m",
@@ -458,7 +487,7 @@ class SpatialEngine:
                         2,
                     )
 
-                points = self.config.get("source_points", [])
+                points = config.get("source_points", []) if config.get("calibration_frame_size")==[frame_width,frame_height] else []
                 if points:
                     polygon = np.asarray(points, np.int32)
                     cv2.polylines(frame, [polygon], len(points) == 4, (46, 164, 255), 3)
@@ -486,6 +515,7 @@ class SpatialEngine:
                 source_jpeg = self._encode(frame)
                 topview_jpeg = self._encode(topview)
                 with self.lock:
+                    if revision != self.config_revision:continue
                     self.source_jpeg = source_jpeg
                     self.topview_jpeg = topview_jpeg
                     self.frame_size = [frame_width, frame_height]
@@ -499,112 +529,25 @@ class SpatialEngine:
                 self.restart_capture()
                 time.sleep(2)
 
-    def mjpeg(self, view: str):
-        while True:
-            with self.lock:
-                frame = self.source_jpeg if view == "source" else self.topview_jpeg
-            if frame:
-                yield b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + frame + b"\r\n"
-            time.sleep(0.04)
 
-
-engine = SpatialEngine()
-
-
-class SpatialRequestHandler(BaseHTTPRequestHandler):
-    protocol_version = "HTTP/1.1"
-
-    def log_message(self, message_format: str, *args: Any) -> None:
-        print(f"[HTTP] {self.address_string()} {message_format % args}")
-
-    def _cors_headers(self) -> None:
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
-
-    def _send_json(self, payload: dict[str, Any], status: int = 200) -> None:
-        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        self._cors_headers()
-        self.end_headers()
-        self.wfile.write(body)
-
-    def do_OPTIONS(self) -> None:
-        self.send_response(204)
-        self._cors_headers()
-        self.send_header("Content-Length", "0")
-        self.end_headers()
-
-    def do_GET(self) -> None:
-        path = self.path.split("?", 1)[0]
-        if path == "/api/health":
-            self._send_json(engine.status())
-            return
-        if path in {"/stream/source", "/stream/topview"}:
-            view = "source" if path.endswith("source") else "topview"
-            self.send_response(200)
-            self.send_header(
-                "Content-Type", "multipart/x-mixed-replace; boundary=frame"
-            )
-            self.send_header("Cache-Control", "no-store")
-            self._cors_headers()
-            self.end_headers()
-            try:
-                for frame in engine.mjpeg(view):
-                    self.wfile.write(frame)
-            except (BrokenPipeError, ConnectionResetError):
-                pass
-            return
-        self._send_json({"error": "Not found"}, 404)
-
-    def do_PUT(self) -> None:
-        path = self.path.split("?", 1)[0]
-        if path != "/api/config":
-            self._send_json({"error": "Not found"}, 404)
-            return
-        try:
-            content_length = int(self.headers.get("Content-Length", "0"))
-            payload = json.loads(self.rfile.read(content_length).decode("utf-8"))
-            engine.update_config(payload)
-            self._send_json(engine.status())
-        except (ValueError, TypeError, KeyError, IndexError, json.JSONDecodeError) as error:
-            self._send_json({"error": str(error)}, 400)
-
-    def do_POST(self) -> None:
-        path = self.path.split("?", 1)[0]
-        if path != "/api/indoor/obstacle-draft":
-            self._send_json({"error": "Not found"}, 404)
-            return
-        try:
-            content_length = int(self.headers.get("Content-Length", "0"))
-            payload = json.loads(self.rfile.read(content_length).decode("utf-8"))
-            result = engine.create_obstacle_draft(
-                payload.get("images", []),
-                int(payload.get("plan_width", 1000)),
-                int(payload.get("plan_height", 1000)),
-            )
-            self._send_json(result)
-        except (
-            ValueError,
-            TypeError,
-            KeyError,
-            IndexError,
-            json.JSONDecodeError,
-            base64.binascii.Error,
-        ) as error:
-            self._send_json({"error": str(error)}, 400)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--host", default="0.0.0.0")
-    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--host", default="127.0.0.1", choices=["127.0.0.1"])
+    parser.add_argument("--port", type=int, default=int(os.environ.get("LOCAL_VISION_PORT","8765")))
+    parser.add_argument("--enable-capture", action="store_true", help="Explicitly authorize opening the operator-specified camera")
+    parser.add_argument("--source", default=os.environ.get("LOCAL_VISION_SOURCE"), help="Operator-defined local video input")
     args = parser.parse_args()
+    token=os.environ.get("LOCAL_VISION_TOKEN","")
+    import re
+    if not re.fullmatch(r"[A-Za-z0-9_-]{32,256}",token):parser.error("LOCAL_VISION_TOKEN (32–256 safe characters) is required")
+    if args.enable_capture and (not args.source or not str(args.source).strip()):parser.error("--enable-capture requires explicit --source or LOCAL_VISION_SOURCE")
+    if RUNTIME_CONFIG == CONFIG_PATH.resolve():parser.error("Use a separate runtime configuration file")
+    engine=SpatialEngine(args.source,args.enable_capture)
+    server=serve(engine,token,args.host,args.port)
     engine.start()
-    server = ThreadingHTTPServer((args.host, args.port), SpatialRequestHandler)
-    print(f"Spatial 2D service listening on http://{args.host}:{args.port}")
+    print(f"Spatial 2D service listening on http://127.0.0.1:{args.port}; capture {'enabled' if args.enable_capture else 'disabled'}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

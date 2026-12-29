@@ -47,7 +47,9 @@ export function subscribeCampusSnapshot(onChange,onError=()=>{},{publicView=fals
   // expiry and changes made by independently managed DB clients.
   let source=null;if(typeof EventSource!=='undefined'&&!initial?.referenceOnly){source=new EventSource('/api/campus/events');source.addEventListener('changed',()=>{void poll();});}
   schedule();
-  const stop=()=>{stopped=true;clearTimeout(timer);source?.close();};
+  const visible=()=>{if(!document.hidden)void poll();};
+  if(typeof document!=='undefined')document.addEventListener('visibilitychange',visible);
+  const stop=()=>{stopped=true;clearTimeout(timer);source?.close();if(typeof document!=='undefined')document.removeEventListener('visibilitychange',visible);};
   if(typeof window!=='undefined')window.addEventListener('pagehide',stop,{once:true});
   return stop;
 }

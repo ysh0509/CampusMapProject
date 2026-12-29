@@ -1152,3 +1152,8 @@ elements.loadMoreCandidates.addEventListener('click', () => {
 });
 new ResizeObserver(scheduleMapRender).observe(elements.mapStage);
 refresh(true);
+
+// Preserve map visibility on narrow displays; review controls remain available.
+const mobileControlToggle=document.getElementById('mobile-control-toggle');
+const mobileControlPanel=document.getElementById('map-control-panel');
+mobileControlToggle?.addEventListener('click',()=>{const collapsed=mobileControlPanel.classList.toggle('mobile-collapsed');mobileControlToggle.setAttribute('aria-expanded',String(!collapsed));mobileControlToggle.textContent=collapsed?'검토 도구 펼치기':'검토 도구 접기';});

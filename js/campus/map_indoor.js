@@ -84,13 +84,14 @@ async function init() {
     fillSelect(buildingSel,buildings);
     fillSelect(buildingMini,buildings);
     fillFloorSelectByBuilding(buildingSel.value,floorSel);
-    bindEvents();showGuide();if(initial.referenceOnly){const el=document.getElementById('statusText');if(el)el.textContent=referenceOnlyMessage;runRouteBtn.disabled=true;}else await acceptIndoorHandoff();
+    bindEvents();showGuide();if(initial.referenceOnly){enterMap.disabled=true;runRouteBtn.disabled=true;const el=document.getElementById('statusText');if(el)el.textContent=referenceOnlyMessage;}else await acceptIndoorHandoff();
     subscribeCampusSnapshot(snapshot=>{
       const was=snapshotRevision;
       applyIndoorSnapshot(snapshot);
-      runRouteBtn.disabled=Boolean(snapshot.referenceOnly);
+      runRouteBtn.disabled=Boolean(snapshot.referenceOnly);enterMap.disabled=Boolean(snapshot.referenceOnly);
       if(snapshot.referenceOnly||was==='reference-only'){fillSelect(buildingSel,buildings);fillSelect(buildingMini,buildings);fillFloorSelectByBuilding(buildingSel.value,floorSel);}
-      if(snapshot.referenceOnly){clearRoute();floorRouteSteps=[];nextFloorBtn.classList.add('hidden');const el=document.getElementById('statusText');if(el)el.textContent=referenceOnlyMessage;return;}
+      if(snapshot.referenceOnly){++floorLoadEpoch;currentBuilding=null;currentFloorId=null;nodes=[];clearAllRouteData();loadImage(null);localStorage.removeItem('indoorRoute');showGuide();const el=document.getElementById('statusText');if(el)el.textContent=referenceOnlyMessage;return;}
+      if(was==='reference-only'){showGuide();const el=document.getElementById('statusText');if(el)el.textContent='로컬 DB 연결 복구 · 건물과 층을 선택하세요';}
       if(was!==snapshotRevision&&floorRouteSteps.length){
         clearRoute();floorRouteSteps=[];nextFloorBtn.classList.add('hidden');
         const el=document.getElementById('statusText');if(el)el.textContent='경로 상태 변경 · 다시 탐색하세요';

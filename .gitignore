@@ -20,6 +20,8 @@ venv/
 !vision/
 vision/*
 !vision/spatial_topview.py
+!vision/spatial_http.py
+!vision/spatial-requirements.txt
 !vision/spatial_topview_config.json
 !vision/SPATIAL_TOPVIEW.md
 !sql/
@@ -49,3 +51,7 @@ build/
 # Local Python test bytecode
 __pycache__/
 *.py[cod]
+
+vision/.local-spatial-config.json
+
+vision/.local-yolo/
