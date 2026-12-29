@@ -24,7 +24,7 @@ npm run local:setup:docker
 
 실행기가 Docker 엔진, 기존 캠퍼스맵 DB 컨테이너 및 루프백 포트를 확인한다. 처음 실행하면 12자 이상의 로컬 DB 비밀번호를 입력하고 기존 스키마 SQL로 새 데이터베이스를 구성한다. 기동 상태와 스키마를 실제 확인한 뒤 초기 관리자 계정이 없을 때만 등록 화면을 실행한다. 로그인 후 관리 대시보드에서 지도·분석·하드웨어·펌웨어 파일 준비·계정을 사용할 수 있다. 이미 실행 중인 DB는 종료하지 않으며 이 실행기가 시작한 DB만 서버 종료 시 중지한다. 기존 볼륨/DB를 삭제하거나 데이터를 초기화하지 않는다. 기존 컨테이너의 자동 재시작 정책은 임의 변경하지 않으므로 필요한 경우 명시적으로 중지한다.
 
-Docker 대신 이미 보유한 로컬 PostgreSQL 17/PostGIS 3.5를 사용할 수 있다. DB가 없는 경우 `database/schema/*.sql`을 이름 순서대로 적용한 **새 DB**를 별도로 준비한다. `LOCAL_DB_HOST` (loopback), `LOCAL_DB_PORT`, `LOCAL_DB_NAME`, `LOCAL_DB_USER`, `LOCAL_DB_PASSWORD`를 현재 쉘에 설정한 뒤 다음을 실행한다.
+Docker 대신 이미 보유한 로컬 PostgreSQL 17/PostGIS 3.5를 사용할 수 있다. DB가 없는 경우 `database/schema/*.sql`을 이름 순서대로 적용한 **새 DB**를 별도로 준비한다. 실행기에서 **3. Local administrator (existing PostgreSQL/PostGIS)** 을 선택하면 이미 준비한 로컬 DB의 포트·DB명·사용자·비밀번호를 입력할 수 있다. 환경변수 `LOCAL_DB_HOST` (loopback), `LOCAL_DB_PORT`, `LOCAL_DB_NAME`, `LOCAL_DB_USER`, `LOCAL_DB_PASSWORD`를 미리 설정하면 입력을 생략한다. 직접 다음 명령을 실행해도 된다.
 
 ```bash
 npm run local:setup:native

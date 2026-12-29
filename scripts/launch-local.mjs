@@ -17,10 +17,10 @@ function docker(args,{env=process.env,optional=false}={}){
  if(r.status!==0&&!optional)fail('Docker 실행 실패. Docker Desktop/엔진이 실행 중인지 확인하세요.');
  return r.status===0?r.stdout.trim():null;
 }
-async function secret(prompt){
+async function secret(prompt,minLength=12){
  if(!process.stdin.isTTY)fail('비밀번호 환경변수 CAMPUS_FLOW_DB_PASSWORD 또는 대화형 터미널이 필요합니다.');
  process.stdout.write(prompt);const muted=new Writable({write(_chunk,_encoding,cb){cb();}});const rl=createInterface({input:process.stdin,output:muted,terminal:true});
- try{const s=await rl.question('');process.stdout.write('\n');if(s.length<12||s.length>256)fail('로컬 DB 비밀번호는 12~256자로 입력하세요.');return s;}finally{rl.close();}
+ try{const s=await rl.question('');process.stdout.write('\n');if(s.length<minLength||s.length>256)fail('로컬 DB 비밀번호 길이를 확인하세요.');return s;}finally{rl.close();}
 }
 function portBinding(value){const matches=String(value??'').split(/\r?\n/).filter(Boolean);if(matches.length!==1||!/^127\.0\.0\.1:\d+$/.test(matches[0]))fail('DB 포트가 루프백 전용으로 설정되어 있지 않습니다. 보안상 시작하지 않습니다.');const port=Number(matches[0].split(':').at(-1));if(!Number.isInteger(port)||port<1||port>65535)fail('잘못된 PostgreSQL 포트');return String(port);}
 async function dockerEnv(){
@@ -47,7 +47,22 @@ async function dockerEnv(){
  return {env:{...process.env,LOCAL_DB_HOST:'127.0.0.1',LOCAL_DB_PORT:port,LOCAL_DB_NAME:'campus_flow',LOCAL_DB_USER:'campus_flow',LOCAL_DB_PASSWORD:password,LOCAL_ADMIN_AUTH:'required'},startedHere};
  }catch(error){if(startedHere)docker(['stop',container],{optional:true});throw error;}
 }
-function nativeEnv(){const env={...process.env,LOCAL_ADMIN_AUTH:'required'};if(!['127.0.0.1','localhost','::1'].includes(env.LOCAL_DB_HOST||'127.0.0.1'))fail('루프백 전용 PostgreSQL만 지원합니다.');return env;}
+async function nativeEnv(){
+ const env={...process.env,LOCAL_ADMIN_AUTH:'required'};
+ if(!['127.0.0.1','localhost','::1'].includes(env.LOCAL_DB_HOST||'127.0.0.1'))fail('루프백 전용 PostgreSQL만 지원합니다.');
+ // Existing local PostgreSQL commonly listens on 5432, unlike Compose 55432.
+ // Explicit environment variables win; an interactive Windows download can
+ // supply the remaining parameters without saving a password or editing files.
+ if(process.stdin.isTTY&&(!env.LOCAL_DB_PORT||!env.LOCAL_DB_NAME||!env.LOCAL_DB_USER)){
+  const rl=createInterface({input:process.stdin,output:process.stdout});
+  try{env.LOCAL_DB_PORT=env.LOCAL_DB_PORT||(await rl.question('기존 로컬 PostgreSQL 포트 [5432]: ')).trim()||'5432';
+   env.LOCAL_DB_NAME=env.LOCAL_DB_NAME||(await rl.question('이미 생성한 데이터베이스 이름 [campus_flow]: ')).trim()||'campus_flow';
+   env.LOCAL_DB_USER=env.LOCAL_DB_USER||(await rl.question('DB 사용자 [postgres]: ')).trim()||'postgres';}finally{rl.close();}
+ }
+ if(!env.LOCAL_DB_PASSWORD&&process.stdin.isTTY)env.LOCAL_DB_PASSWORD=await secret('기존 로컬 DB 비밀번호(화면에 표시되지 않음): ',1);
+ const port=Number(env.LOCAL_DB_PORT||55432);if(!Number.isInteger(port)||port<1||port>65535)fail('잘못된 PostgreSQL 포트');
+ return env;
+}
 async function waitDatabase(env){
  const pool=new Pool({host:env.LOCAL_DB_HOST||'127.0.0.1',port:Number(env.LOCAL_DB_PORT||55432),database:env.LOCAL_DB_NAME||'campus_flow',user:env.LOCAL_DB_USER||'campus_flow',password:env.LOCAL_DB_PASSWORD,connectionTimeoutMillis:1000,max:1});
  try{let last;for(let i=0;i<45;i++){last=await localRuntimeStatus(pool,{passwordConfigured:Boolean(env.LOCAL_DB_PASSWORD)});if(last.database==='READY')return last;if(last.database==='SCHEMA_REQUIRED'&&mode==='native')return last;await new Promise(r=>setTimeout(r,1000));}return last;}finally{await pool.end();}
@@ -60,7 +75,7 @@ async function program(file,env){return await new Promise((resolve,reject)=>{
 });}
 async function main(){
  if(!['docker','native'].includes(mode)){console.log('사용법: npm run local:setup:docker 또는 npm run local:setup:native (공개 참고 지도만은 npm start)');return mode==='--help'?0:2;}
- const setup=mode==='docker'?await dockerEnv():{env:nativeEnv(),startedHere:false};const env=setup.env;
+ const setup=mode==='docker'?await dockerEnv():{env:await nativeEnv(),startedHere:false};const env=setup.env;
  try{console.log('로컬 DB 및 캠퍼스맵 스키마 준비 상태 확인 중…');const status=await waitDatabase(env);if(status.database!=='READY')fail(status.message+' 기존 DB 삭제/재초기화는 수행하지 않았습니다.');
  if(status.administrator!=='READY'){
   if(!process.stdin.isTTY)fail('최초 관리자 계정이 필요합니다. 대화형 터미널에서 다시 실행하세요.');

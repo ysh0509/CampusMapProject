@@ -34,7 +34,7 @@ async def test():
                     await asyncio.sleep(.1)
                 await page.goto(base+'/')
                 await expect(page.locator('#database-state')).to_have_text('미연결')
-                assert await page.locator('body').evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(244, 247, 245)'
+                assert await page.locator('html').evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(244, 247, 245)'
                 assert await page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                 await page.get_by_role('link',name='캠퍼스 지도 열기').click()
                 await page.get_by_role('button',name='길찾기 시작').click()
