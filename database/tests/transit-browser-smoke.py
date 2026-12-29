@@ -43,7 +43,7 @@ async def main():
                         await expect(page.locator('#stationCount')).to_contain_text('14개 핵심역 · 7개 환승 연결역')
                         await expect(page.locator('#stationList')).to_contain_text('GTX-A · 범위 밖')
                         assert await page.locator('#transitMap circle').count()>=21
-                        assert await page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+                        assert await page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), await page.evaluate('({viewport:innerWidth,scroll:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll("body *")].filter(e=>e.getBoundingClientRect().right>innerWidth+1&&e.tagName!=="svg").slice(0,10).map(e=>[e.tagName,String(e.className),e.getBoundingClientRect().right])})')
                         await page.select_option('#fromStation','혜화');await page.select_option('#toStation','동대입구')
                         await page.click('#runTransit')
                         await expect(page.locator('.route-summary')).to_have_text('4정거장 · 환승 1회')
