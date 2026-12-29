@@ -11,7 +11,7 @@
  */
 
 import {staticRelease} from './runtime-mode.js';
-import { loadPublicCampusSnapshot, subscribeCampusSnapshot, referenceOnlyMessage } from './local-data.js';
+import { loadPublicCampusSnapshot, subscribeCampusSnapshot, referenceOnlyMessage, advisoryView, advisoryMessage } from './local-data.js';
 import { initMap, renderCampusBase } from '../campus/map_core.js';
 import { loadGraph, makeRoutingWorkerGraph } from '../campus/graph_manager.js';
 import {buildIndexedRoutingWorkerGraph,indexedTransferList} from './indexed-routing.js';
@@ -105,13 +105,33 @@ async function init() {
     }
 
     bindUI();
+    if(advisoryView)setupAdvisoryPlaces();
     fillBuildingSelect();
     subscribeRealtime();
 
-    runBtn.disabled=Boolean(snapshot.referenceOnly);setStatus(snapshot.referenceOnly?referenceOnlyMessage:'출발/도착 유형을 선택하세요');
+    runBtn.disabled=Boolean(snapshot.referenceOnly);setStatus(snapshot.referenceOnly?referenceOnlyMessage:advisoryView?advisoryMessage:'출발/도착 유형을 선택하세요');
   } catch (e) {
     console.error('Initialization Error:', e);
     setStatus(staticRelease?'정적 지도 초기화 실패 · 새로고침하거나 최신 배포를 확인하세요':'초기화 실패');
+  }
+}
+
+function setupAdvisoryPlaces(){
+  const intro=document.querySelector('.landing-content p');if(intro)intro.textContent='OSM 원본 기반 예상 실외 보행 경로입니다. 현장 미검증이며 실제 통행 제한을 우선하세요.';
+  document.querySelectorAll('.toggle[data-type=indoor]').forEach(b=>{b.disabled=true;b.title='실내 경로는 검토된 평면도 및 DB에서만 제공';});
+  document.querySelectorAll('.header-active').forEach(a=>a.href=location.href);
+  if(staticRelease){document.querySelectorAll('a[href*="map_indoor"],a[href*="navigate"],.landing-btns .btn-secondary').forEach(el=>el.style.display='none');}
+  for(const key of ['start','end']){
+    const select=document.getElementById(key+'OsmPlace');select.parentElement.hidden=false;
+    const pois=state.outdoorPois.filter(p=>p.routing_node_id).sort((a,b)=>a.label.localeCompare(b.label,'ko'));
+    for(const p of pois){const opt=document.createElement('option');opt.value='out_'+p.routing_node_id;opt.textContent=p.label;select.append(opt);}
+    select.addEventListener('change',()=>{
+      const id=select.value;
+      document.querySelector('#'+key+'Toggle [data-type=outdoor]').click();
+      state[key]={type:'outdoor',id:id||null,point:null};
+      refreshRequestGraph();renderOutdoor();setStatus(id?select.options[select.selectedIndex].textContent+' 선택 완료':advisoryMessage);
+      if(id){const n=state.graph.nodeMap.get(id);if(n)map.panTo([n.lat,n.lng]);}
+    });
   }
 }
 
@@ -347,7 +367,7 @@ async function runRoute() {
         : { type, disabled: true };
     });
     const selected=COST_ORDER.indexOf(state.routeMode);setActive(selected);
-    setStatus(!state.routes[selected]?.disabled?'경로 탐색 완료':state.routes.some(r=>!r.disabled)?label(state.routeMode)+' 이용 불가 · 다른 경로 유형 선택 가능':'이용 가능한 승인 경로 없음');
+    setStatus(!state.routes[selected]?.disabled?(advisoryView?'OSM 예상 경로 탐색 완료':'경로 탐색 완료'):state.routes.some(r=>!r.disabled)?label(state.routeMode)+' 이용 불가 · 다른 경로 유형 선택 가능':(advisoryView?'연결된 OSM 경로 없음':'이용 가능한 승인 경로 없음'));
   };
 
   routeWorker.onerror = () => { runBtn.disabled = false; setStatus('경로 계산 실패'); };
@@ -380,7 +400,7 @@ function setActive(i) {
     const summary=document.querySelector('.sheet-summary');if(summary)summary.textContent=label(r.type)+' · '+(r.estimatedSeconds<60?'1분 미만':r.time+'분')+' · 경로 상세 열기';
     setStatus(`${label(r.type)} (${r.estimatedSeconds<60?'1분 미만':r.time+'분'})`);
   }
-  if(r?.disabled){clearPath(map,state.lines);state.lines=[];localStorage.removeItem('indoorRoute');if(indoorBtn)indoorBtn.disabled=true;renderOutdoor(null);const summary=document.querySelector('.sheet-summary');if(summary)summary.textContent=label(r.type)+' · 이용 불가';setStatus(label(r.type)+' 이용 가능한 승인 경로 없음');}
+  if(r?.disabled){clearPath(map,state.lines);state.lines=[];localStorage.removeItem('indoorRoute');if(indoorBtn)indoorBtn.disabled=true;renderOutdoor(null);const summary=document.querySelector('.sheet-summary');if(summary)summary.textContent=label(r.type)+' · 이용 불가';setStatus(label(r.type)+(advisoryView?' 연결된 OSM 경로 없음':' 이용 가능한 승인 경로 없음'));}
   renderRoutes();
 }
 
@@ -413,6 +433,7 @@ function renderOutdoor(pathSet = null) {
 
     if (!marker) {
       marker = L.circleMarker([n.lat, n.lng],{bubblingMouseEvents:false});
+      if(advisoryView){const title=document.createElement('span');title.textContent=n.name||'OSM 보행 지점';marker.bindTooltip(title);}
       marker.on('click', () => {
         if (state.start.type === 'outdoor' && !state.start.id) {
           state.start.id = n.id;
@@ -491,6 +512,7 @@ function resetAll() {
   localStorage.removeItem('indoorRoute');
   state.start = { type: null, id: null };
   state.end = { type: null, id: null };
+  if(advisoryView)for(const key of ['start','end'])document.getElementById(key+'OsmPlace').value='';
   refreshRequestGraph();
   state.routes = [];
   state.activeRoute = 0;selectRouteMode('optimal');

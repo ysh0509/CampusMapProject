@@ -52,6 +52,7 @@ jobs:
           npm run test:startup
           npm run test:vision
           python database/tests/local-startup-browser-smoke.py
+          python database/tests/osm-advisory-browser-smoke.py
       - name: Full browser and isolated PostgreSQL suite
         run: npm run test:e2e
   windows-download-startup:

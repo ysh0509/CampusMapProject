@@ -1,6 +1,19 @@
 import {staticRelease,campusAsset,releaseJson} from './runtime-mode.js';
 // Same-origin read-only map snapshot; no hosted SDK or credentials.
-let snapshot=null, pending=null, etag=null, fetchedAt=0;
+let snapshot=null, pending=null, etag=null, fetchedAt=0,advisorySnapshot=null;
+// Source-based advisory routing is a distinct, explicitly selected public
+// view. It must NEVER populate the DB/approved snapshot or bypass a DB outage.
+export const advisoryView=Boolean(staticRelease?.sourceMode==='OSM_ADVISORY'||(!staticRelease&&globalThis.location&&new URLSearchParams(location.search).get('source')==='osm'));
+export const advisoryMessage='OSM 예상 보행 경로 · 현장 미검증 · 차량 혼용도로 및 통제 주의 · 계단 회피 ≠ 무장애';
+async function loadAdvisorySnapshot(){
+ if(advisorySnapshot)return advisorySnapshot;
+ let data;
+ if(staticRelease)data=await releaseJson('map-data/snapshot.json');
+ else {const r=await fetch(campusAsset('assets/reference/osm-routing.json'),{cache:'default'});if(!r.ok)throw Error('OSM 길찾기 데이터 조회 실패');data=await r.json();}
+ if(data.source!=='OSM_ADVISORY'||data.advisory!==true||!data.tables||data.tables.indoor_edges.length||data.tables.transfer_edges.length)throw Error('OSM 예상 경로 계약 불일치');
+ data.snapshotETag=staticRelease?.revision??'osm-advisory-'+data.asOf;
+ advisorySnapshot=data;return data;
+}
 // The fallback is intentionally empty of reviewed data. The separately
 // bundled reference context provides the picture, never a routing graph.
 export const referenceOnlySnapshot=Object.freeze({source:'REFERENCE_ONLY',dynamicState:'UNAVAILABLE',referenceOnly:true,snapshotETag:'reference-only',tables:Object.freeze(Object.fromEntries(['buildings','floors','indoor_nodes','outdoor_nodes','indoor_edges','outdoor_edges','transfer_edges','node_status','walkable_areas','outdoor_walkable_areas','outdoor_pois','construction_zones'].map(k=>[k,Object.freeze([])])))});
@@ -11,7 +24,7 @@ export async function loadCampusSnapshot({force=false}={}) {
   if(pending)return pending;
   const task=(async()=>{
     let data,response;
-    if(staticRelease)data=await releaseJson('map-data/snapshot.json');
+    if(staticRelease){if(staticRelease.sourceMode==='OSM_ADVISORY')throw Error('승인 DB 스냅샷 없음');data=await releaseJson('map-data/snapshot.json');}
     else {
       response=await fetch('/api/campus/snapshot',{cache:'no-store',headers:etag?{'If-None-Match':etag}:{}});
       if(response.status===304 && snapshot){fetchedAt=Date.now();return snapshot;}
@@ -27,6 +40,7 @@ export async function loadCampusSnapshot({force=false}={}) {
 // This is the public viewing path only. Admin code still uses the strict
 // loadCampusSnapshot contract and must never treat a fallback as DB data.
 export async function loadPublicCampusSnapshot(options={}) {
+ if(advisoryView)return loadAdvisorySnapshot();
  try{return await loadCampusSnapshot(options);}catch(error){
   if(staticRelease)throw error; // do not hide integrity failures of a release
   snapshot=null;etag=null;fetchedAt=0; // invalidate stale authorizations/routes
@@ -34,7 +48,7 @@ export async function loadPublicCampusSnapshot(options={}) {
  }
 }
 export function subscribeCampusSnapshot(onChange,onError=()=>{},{publicView=false,initial=null}={}) {
-  if(staticRelease)return ()=>{}; // no socket, polling, database or live-state claim
+  if(staticRelease||publicView&&advisoryView)return ()=>{}; // no socket, polling, database or live-state claim
   let stopped=false,timer,running=false,queued=false,previous=initial??snapshot;
   const schedule=()=>{if(!stopped)timer=setTimeout(poll,5000);};
   const poll=async()=>{

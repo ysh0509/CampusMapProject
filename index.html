@@ -19,8 +19,9 @@
       <div class="intro-copy">
         <p class="eyebrow">DONGGUK · SEOUL CAMPUS</p>
         <h1>캠퍼스를<br>더 쉽게 잇다.</h1>
-        <p class="lead">건물과 광장, 강의실을 한 지도에서 탐색하세요. 검토된 데이터가 있는 구간만 길찾기에 사용합니다.</p>
+        <p class="lead">건물과 광장, 강의실을 한 지도에서 탐색하세요. 관리자 검토 지도와 공개 OSM 기반 예상 보행 경로를 구분해 제공합니다.</p>
         <a class="primary" href="html/campus/map_outdoor.html" data-local-entry>캠퍼스 지도 열기 <span aria-hidden="true">→</span></a>
+        <p><a class="primary" href="html/campus/map_outdoor.html?source=osm" data-local-entry>DB 없이 실외 길찾기 <span aria-hidden="true">→</span></a></p><p>OSM 원본 기반 예상 경로 · 현장 미검증 · <a href="mobile/mobile.html?source=osm" data-local-entry>모바일 길찾기</a></p>
       </div>
       <div class="status-card" aria-labelledby="status-title">
         <p class="eyebrow">SYSTEM STATUS</p>
@@ -39,7 +40,7 @@
     </section>
     <section class="notice" id="setup-guide" aria-labelledby="setup-title">
       <div><p class="eyebrow">LOCAL START</p><h2 id="setup-title">다운로드 후 실행 방법</h2></div>
-      <div class="notice-copy"><p>Windows는 <code>start-campus.cmd</code>를 실행하세요. macOS/Linux는 <code>./start-campus.sh</code>를 실행합니다. Node.js 24가 필요합니다.</p><p><strong>지도 열람</strong>은 DB 없이 가능합니다. <strong>관리자 작업</strong>은 Docker 또는 기존 로컬 PostgreSQL/PostGIS를 필요한 때에만 시작합니다. 지도에 승인 경로가 없다면 길찾기는 제공되지 않습니다.</p></div>
+      <div class="notice-copy"><p>Windows는 <code>start-campus.cmd</code>를 실행하세요. macOS/Linux는 <code>./start-campus.sh</code>를 실행합니다. Node.js 24가 필요합니다.</p><p><strong>지도 열람</strong>은 DB 없이 가능합니다. <strong>관리자 작업</strong>은 Docker 또는 기존 로컬 PostgreSQL/PostGIS를 필요한 때에만 시작합니다. 관리자 승인 경로가 없으면 별도 OSM 예상 실외 길찾기를 이용할 수 있습니다. 실내 경로 및 공사 구역은 현장 검증 후 반영합니다.</p></div>
     </section>
   </main>
   <footer class="footer"><span>CampusMapProject · 동국대학교 서울캠퍼스</span><span>참고 지도 © OpenStreetMap contributors (ODbL)</span></footer>

@@ -94,3 +94,5 @@ label{display:block;margin-bottom:4px;color:var(--muted);font-size:10px;font-wei
 #routeModePicker button:focus-visible{outline:3px solid #9bc5b9;outline-offset:2px}
 
 @media(max-width:900px){.campus-local-map .campus-stations-control{top:calc(132px + env(safe-area-inset-top));left:88px}}
+
+.advisory-place{margin-top:9px}.advisory-place label{display:block;font-size:12px;font-weight:650;color:#41645d;margin-bottom:4px}.advisory-place select{width:100%;min-width:0}

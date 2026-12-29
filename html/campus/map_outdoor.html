@@ -48,7 +48,7 @@
         <button class="toggle" data-type="outdoor" type="button">야외</button>
         <button class="toggle" data-type="indoor" type="button">실내</button>
       </div>
-      <div class="accordion" id="startIndoorBox">
+      <div class="advisory-place" hidden><label for="startOsmPlace">출발지 주변 보행 지점</label><select id="startOsmPlace"><option value="">지도에서 직접 선택</option></select></div><div class="accordion" id="startIndoorBox">
         <div class="row">
           <div class="half"><label for="startBuilding">건물</label><select id="startBuilding"><option value="">건물 선택</option></select></div>
           <div class="half"><label for="startIndoorNode">실내 위치</label><select id="startIndoorNode"><option value="">위치 선택</option></select></div>
@@ -64,7 +64,7 @@
         <button class="toggle" data-type="outdoor" type="button">야외</button>
         <button class="toggle" data-type="indoor" type="button">실내</button>
       </div>
-      <div class="accordion" id="endIndoorBox">
+      <div class="advisory-place" hidden><label for="endOsmPlace">도착지 주변 보행 지점</label><select id="endOsmPlace"><option value="">지도에서 직접 선택</option></select></div><div class="accordion" id="endIndoorBox">
         <div class="row">
           <div class="half"><label for="endBuilding">건물</label><select id="endBuilding"><option value="">건물 선택</option></select></div>
           <div class="half"><label for="endIndoorNode">실내 위치</label><select id="endIndoorNode"><option value="">위치 선택</option></select></div>

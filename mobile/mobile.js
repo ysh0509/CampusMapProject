@@ -1,4 +1,4 @@
-import { loadPublicCampusSnapshot, subscribeCampusSnapshot, floorDisplayLabel, referenceOnlyMessage } from '../js/campus/local-data.js';
+import { loadPublicCampusSnapshot, subscribeCampusSnapshot, floorDisplayLabel, referenceOnlyMessage, advisoryView, advisoryMessage } from '../js/campus/local-data.js';
 import { initMap, renderCampusBase } from '../js/campus/map_core.js';
 import { loadGraph } from '../js/campus/graph_manager.js';
 import {materializeOutdoorRequest,tryOutdoorPoint} from '../js/campus/outdoor-request-selection.js';
@@ -57,6 +57,7 @@ async function init() {
         
         renderCampusBase(map,snapshot.tables,{passivePois:true,referenceOnly:Boolean(snapshot.referenceOnly)});
         setReferenceMode(snapshot.referenceOnly);
+        if(advisoryView){searchInput.placeholder='건물 주변 보행 지점, 역 검색';currentModeText.href='../html/campus/map_outdoor.html?source=osm';}
         bindEvents();
         subscribeCampusSnapshot(async snapshot=>{
           const wasReference=Boolean(state.snapshot?.referenceOnly);state.snapshot=snapshot;state.indoorNodes=snapshot.tables.indoor_nodes;state.buildings=snapshot.tables.buildings;state.floors=snapshot.tables.floors;state.outdoorNodes=snapshot.tables.outdoor_nodes;buildUnifiedNodeMap();renderCampusBase(map,snapshot.tables,{passivePois:true,referenceOnly:Boolean(snapshot.referenceOnly)});
@@ -178,8 +179,8 @@ function renderSuggestions(list) {
 // 전역 함수로 노출 (HTML 인라인 onclick 대응)
 function setReferenceMode(value){
     const offline=Boolean(value);searchInput.disabled=offline;document.getElementById('btn-map-select').disabled=offline;document.getElementById('btn-run-route').disabled=offline;
-    statusBadge.innerText=offline?'DB 미연결 · 참고 지도':'준비 완료';
-    statusBadge.title=offline?referenceOnlyMessage:'승인된 지도 데이터';setSheet(!offline);
+    statusBadge.innerText=offline?'DB 미연결 · 참고 지도':advisoryView?'OSM 예상 경로':'준비 완료';
+    statusBadge.title=offline?referenceOnlyMessage:advisoryView?advisoryMessage:'승인된 지도 데이터';setSheet(!offline);
     if(offline){state.markerLayer.clearLayers();state.isMapSelectMode=false;}
 }
 function renderSelectionMarkers(){
@@ -245,7 +246,7 @@ async function runRoute() {
         if (result.found && result.path.length > 0) {
             // 결과 그리기 (기존 renderer.js 활용)
             clearPath(map,state.lines);state.lines=drawPath(map,result,state.graph);
-            statusBadge.innerText = '경로 탐색 완료';
+            statusBadge.innerText = advisoryView?'OSM 예상 경로 탐색 완료':'경로 탐색 완료';
         } else {
             statusBadge.innerText = '경로를 찾을 수 없음';
         }

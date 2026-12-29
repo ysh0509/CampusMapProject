@@ -1,4 +1,5 @@
 import {staticRelease,loadReferenceContextData} from './runtime-mode.js';
+import {advisoryView,advisoryMessage} from './local-data.js';
 /** Local, reviewed campus map. External background tiles are opt-in only. */
 export function initMap(containerId) {
   const map=L.map(containerId,{zoomControl:false,zoomSnap:.25,zoomDelta:.75}).setView([37.5585,126.9980],18);
@@ -24,7 +25,7 @@ export function initMap(containerId) {
   L.control.scale({imperial:false,position:'bottomleft'}).addTo(map);
   const status=L.control({position:'bottomright'});
   status.onAdd=()=>{const el=L.DomUtil.create('div','campus-map-data-status');el.setAttribute('role','status');el.textContent=staticRelease?'정적 지도 · 실시간 상태 미연동':'교내 검토 지도 불러오는 중';return el;};status.addTo(map);
-  map.attributionControl.addAttribution('교내 검토 데이터 · 일부 경로 미등록 가능 · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL)');
+  map.attributionControl.addAttribution((advisoryView?'OSM 예상 경로 · 현장 미검증 · ©':'교내 검토 데이터 · 일부 경로 미등록 가능 · ©')+ ' <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL)');
   return map;
 }
 let contextRequest=null;
@@ -130,7 +131,7 @@ export function renderCampusBase(map,tables,{passivePois=false,referenceOnly=fal
     const p=e.path_points;if(!Array.isArray(p)||p.length<2||!p.every(finitePoint))continue;
     approvedPaths[e.type==='stairs'?'stairs':'walk'].push(p);paths++;
   }
-  for(const [kind,lines] of Object.entries(approvedPaths))if(lines.length)entry.base.addLayer(L.polyline(lines,{pane:'campus-base',className:'campus-base-route',interactive:false,color:kind==='stairs'?'#aa8453':'#627e86',weight:kind==='stairs'?3:4,opacity:.9,dashArray:kind==='stairs'?'3 4':null,lineJoin:'round',lineCap:'round'}));
+  for(const [kind,lines] of Object.entries(approvedPaths))if(lines.length)entry.base.addLayer(L.polyline(lines,{pane:'campus-base',className:'campus-base-route',interactive:false,color:kind==='stairs'?'#aa8453':advisoryView?'#278b7c':'#627e86',weight:kind==='stairs'?3:4,opacity:.9,dashArray:kind==='stairs'?'3 4':advisoryView?'8 3':null,lineJoin:'round',lineCap:'round'}));
   for(const a of tables.outdoor_walkable_areas||[]){
     if(!a.polygon||a.polygon.type!=='Polygon')continue;
     const layer=L.geoJSON(a.polygon,{pane:'campus-base',interactive:false,style:{className:'campus-walkable-area',color:'#278a68',weight:1.5,fillColor:'#a4dcc1',fillOpacity:.30,dashArray:'4 3'}});entry.base.addLayer(layer);areas++;
@@ -148,7 +149,7 @@ export function renderCampusBase(map,tables,{passivePois=false,referenceOnly=fal
   const show=map.getZoom()>=18;
   if(show!==entry.labelsVisible){entry.labelsVisible=show;if(show)entry.labels.addTo(map);else entry.labels.removeFrom(map);}
   const host=map.getContainer(),status=host.querySelector('.campus-map-data-status');
-  if(status)status.textContent=referenceOnly?'DB 미연결 · 참고 지도만 표시 · 경로 안내 불가':(staticRelease?'정적 지도 · 실시간 미연동 · ':'')+(paths?'등록된 보행 구간 '+paths+'개 · 개방 영역 '+areas+'개 · 회색 점선은 참고용':'승인된 실외 보행 구간 없음 · 개방 영역 '+areas+'개 · 회색 점선은 참고용');
-  host.dataset.campusDataMode=referenceOnly?'REFERENCE_ONLY':staticRelease?'STATIC_APPROVED_EXPORT':'LOCAL_POSTGRESQL';host.dataset.campusBasePaths=String(paths);host.dataset.campusBaseBuildings=String(buildings);host.dataset.campusBaseZones=String(zones);host.dataset.campusBasePois=String(pois);host.dataset.campusBaseAreas=String(areas);
+  if(status)status.textContent=advisoryView?advisoryMessage+' · '+paths+'개 구간':referenceOnly?'DB 미연결 · 참고 지도만 표시 · 경로 안내 불가':(staticRelease?'정적 지도 · 실시간 미연동 · ':'')+(paths?'등록된 보행 구간 '+paths+'개 · 개방 영역 '+areas+'개 · 회색 점선은 참고용':'승인된 실외 보행 구간 없음 · 개방 영역 '+areas+'개 · 회색 점선은 참고용');
+  host.dataset.campusDataMode=advisoryView?'OSM_ADVISORY':referenceOnly?'REFERENCE_ONLY':staticRelease?'STATIC_APPROVED_EXPORT':'LOCAL_POSTGRESQL';host.dataset.campusBasePaths=String(paths);host.dataset.campusBaseBuildings=String(buildings);host.dataset.campusBaseZones=String(zones);host.dataset.campusBasePois=String(pois);host.dataset.campusBaseAreas=String(areas);
   return {paths,buildings,zones,pois,areas};
 }
