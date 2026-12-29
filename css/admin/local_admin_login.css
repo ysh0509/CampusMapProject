@@ -1,0 +1,9 @@
+body{min-height:100vh;display:grid;place-items:center}
+main.admin-workspace.login-workspace{max-width:470px;width:100%;margin:0;padding:16px}
+.login-card{padding:24px!important}
+.login-card form{margin:16px 0}
+.login-card p{font-size:13px}
+.login-card #runtime-retry{font-size:12px}
+.login-card>a{display:inline-block;margin-top:10px}
+.login-card [hidden]{display:none}
+.login-card #login-error{color:var(--red)}

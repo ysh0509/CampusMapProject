@@ -1,93 +1,15 @@
-/* index.js 
-* Smart Campus Landing Page
-* v3.0.7
-* 2026.06.15
-* Developed by SeongHyun Yoon
-*/
-
-document.addEventListener('DOMContentLoaded', () => {
-    // 1. Hero Text Fade-in Effect
-    const heroTitle = document.getElementById('hero-title');
-    const heroDesc = document.getElementById('hero-desc');
-    const ctaBtn = document.querySelector('.cta-button');
-
-    // 초기 상태 설정
-    [heroTitle, heroDesc, ctaBtn].forEach(el => {
-        if (el) el.style.opacity = '0';
-        if (el) el.style.transform = 'translateY(20px)';
-        if (el) el.style.transition = 'all 1s ease-out';
-    });
-
-    // 순차적 페이드인
-    setTimeout(() => {
-        if (heroTitle) {
-            heroTitle.style.opacity = '1';
-            heroTitle.style.transform = 'translateY(0)';
-        }
-    }, 200);
-
-    setTimeout(() => {
-        if (heroDesc) {
-            heroDesc.style.opacity = '1';
-            heroDesc.style.transform = 'translateY(0)';
-        }
-    }, 500);
-
-    setTimeout(() => {
-        if (ctaBtn) {
-            ctaBtn.style.opacity = '1';
-            ctaBtn.style.transform = 'translateY(0)';
-        }
-    }, 800);
-
-    // 2. Intersection Observer for Feature Cards
-    const observerOptions = {
-        threshold: 0.1,
-        rootMargin: '0px 0px -50px 0px'
-    };
-
-    const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                entry.target.style.opacity = '1';
-                entry.target.style.transform = 'translateY(0)';
-                observer.unobserve(entry.target);
-            }
-        });
-    }, observerOptions);
-
-    const featureCards = document.querySelectorAll('.feature-card');
-    featureCards.forEach((card, index) => {
-        card.style.opacity = '0';
-        card.style.transform = 'translateY(30px)';
-        card.style.transition = `all 0.6s ease-out ${index * 0.15}s`; 
-        observer.observe(card);
-    });
-
-    // 3. Mouse Move Parallax Effect (Subtle)
-    document.addEventListener('mousemove', (e) => {
-        const moveX = (e.clientX - window.innerWidth / 2) * 0.01;
-        const moveY = (e.clientY - window.innerHeight / 2) * 0.01;
-        
-        const glows = document.querySelectorAll('.glow-circle');
-        glows.forEach(glow => {
-            glow.style.transform = `translate(${moveX}px, ${moveY}px)`;
-        });
-    });
-
-    // 4. Smooth Scrolling for Scroll Indicator
-    const scrollIndicator = document.querySelector('.scroll-indicator');
-    if (scrollIndicator) {
-        scrollIndicator.addEventListener('click', function(e) {
-            e.preventDefault();
-            const targetId = this.getAttribute('href');
-            const targetElement = document.querySelector(targetId);
-            
-            if (targetElement) {
-                targetElement.scrollIntoView({
-                    behavior: 'smooth'
-                });
-            }
-        });
-    }
-});
+// Landing works even on a downloaded file: explain the required HTTP launch
+// instead of presenting a blank broken map or making a false DB-ready claim.
+const get=id=>document.getElementById(id);
+const chip=(id,value,kind='neutral')=>{const el=get(id);el.textContent=value;el.className='chip '+kind;};
+function directFile(){return location.protocol==='file:';}
+async function status(){
+ if(directFile()){
+  chip('map-state','실행 필요','warning');chip('database-state','미연결','warning');chip('administrator-state','미확인');get('runtime-message').textContent='파일을 직접 열면 브라우저가 지도 모듈과 데이터 로드를 제한합니다. 프로젝트 폴더의 start-campus.cmd 또는 start-campus.sh를 실행하세요.';
+  document.querySelectorAll('[data-local-entry]').forEach(a=>a.setAttribute('aria-disabled','true'));return;
+ }
+ chip('map-state','참고 지도');
+ try{const response=await fetch('/api/campus/runtime',{cache:'no-store'});if(!response.ok)throw Error('local API unavailable');const d=await response.json();if(d.mode!=='LOCAL_NODE')throw Error('runtime contract');const ready=d.database==='READY';chip('database-state',ready?'연결됨':d.database==='SCHEMA_REQUIRED'?'스키마 확인 필요':'미연결',ready?'':'warning');chip('administrator-state',d.administrator==='READY'?'준비 완료':d.administrator==='BOOTSTRAP_REQUIRED'?'초기 등록 필요':'미확인',d.administrator==='READY'?'':'warning');get('runtime-message').textContent=d.message;}
+ catch{chip('database-state','미연결','warning');chip('administrator-state','미연동');get('runtime-message').textContent='공개 참고 지도 모드입니다. 관리자 기능은 로컬 서버와 DB를 시작해야 합니다.';}
+}
+get('refresh-status').addEventListener('click',status);document.querySelectorAll('[data-local-entry]').forEach(a=>a.addEventListener('click',e=>{if(directFile()){e.preventDefault();get('setup-guide').scrollIntoView({block:'center'});}}));void status();

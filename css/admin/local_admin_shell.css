@@ -1,0 +1,26 @@
+/* Separate global navigation from each existing tool's page-specific controls. */
+#local-admin-nav{position:relative;z-index:1000;box-sizing:border-box;background:#fff;color:#163e3a;border-bottom:1px solid #d9e5df;font:14px system-ui,"Malgun Gothic",sans-serif;display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:10px clamp(14px,3vw,34px);line-height:1.5}
+#local-admin-nav *{box-sizing:border-box}
+#local-admin-nav a,#local-admin-nav button,#local-admin-nav summary{display:inline-flex;align-items:center;color:#234b46;background:transparent;text-decoration:none;font:inherit;font-weight:600;border:0;border-radius:6px;padding:7px 10px;cursor:pointer;height:auto;min-height:0;white-space:nowrap}
+#local-admin-nav a:hover,#local-admin-nav button:hover,#local-admin-nav summary:hover{background:#eaf4ee}
+#local-admin-nav a[aria-current=page]{background:#d7ece4;color:#0b524b;font-weight:750}
+#local-admin-nav a:focus-visible,#local-admin-nav button:focus-visible,#local-admin-nav summary:focus-visible{outline:2px solid #176b63;outline-offset:3px}
+#local-admin-nav .admin-brand-link{font-weight:850;font-size:16px;letter-spacing:-.04em;padding-left:0}
+#local-admin-nav .admin-brand-link small{display:none}
+#local-admin-nav .admin-navigation{display:flex;align-items:center;flex-wrap:wrap;gap:1px}
+#local-admin-nav .admin-navigation details{position:relative}
+#local-admin-nav .admin-navigation summary{list-style:none}
+#local-admin-nav .admin-navigation summary::-webkit-details-marker{display:none}
+#local-admin-nav .admin-navigation summary::after{content:"▾";margin-left:5px;font-size:11px}
+#local-admin-nav .admin-navigation details[open]>summary{background:#eaf4ee}
+#local-admin-nav .admin-navigation .admin-menu{position:absolute;top:100%;left:0;display:grid;min-width:192px;background:white;box-shadow:0 8px 24px #244c3c1a;border:1px solid #d9e5df;border-radius:8px;padding:6px}
+#local-admin-nav .admin-account{display:flex;align-items:center;gap:6px;margin-left:auto}
+#local-admin-nav .admin-account .admin-role{color:#71857d;font-size:12px;white-space:nowrap}
+#local-admin-nav .admin-account button,#local-admin-nav .admin-account a{background:#edf4ef}
+@media(max-width:760px){#local-admin-nav{gap:4px 12px;padding:8px 12px}#local-admin-nav .admin-navigation{order:3;flex-basis:100%;padding-top:2px}#local-admin-nav a,#local-admin-nav summary,#local-admin-nav button{font-size:12px;padding:6px 8px}#local-admin-nav .admin-menu{max-width:calc(100vw - 20px)}}
+
+/* The outdoor editor is a full-height fixed map. Account for both headers
+   without shrinking or clipping the lower zoom and attribution controls. */
+body:has(> #local-admin-nav):has(> .map-workspace){display:flex;flex-direction:column;height:100dvh}
+body:has(> .map-workspace)>#local-admin-nav,body:has(> .map-workspace)>.admin-map-header{flex:0 0 auto}
+body:has(> #local-admin-nav)>.map-workspace{flex:1 1 0;min-height:0;height:auto}

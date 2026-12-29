@@ -11,7 +11,7 @@
  */
 
 import {staticRelease} from './runtime-mode.js';
-import { loadCampusSnapshot, subscribeCampusSnapshot } from './local-data.js';
+import { loadPublicCampusSnapshot, subscribeCampusSnapshot, referenceOnlyMessage } from './local-data.js';
 import { initMap, renderCampusBase } from '../campus/map_core.js';
 import { loadGraph, makeRoutingWorkerGraph } from '../campus/graph_manager.js';
 import {buildIndexedRoutingWorkerGraph,indexedTransferList} from './indexed-routing.js';
@@ -79,7 +79,7 @@ init();
 
 async function init() {
   try {
-    const snapshot = await loadCampusSnapshot();
+    const snapshot = await loadPublicCampusSnapshot();
     state.snapshot=snapshot;const graph = await loadGraph(snapshot);
     const buildingRes = {data:snapshot.tables.buildings};
     const statusRes = {data:snapshot.tables.node_status};
@@ -93,7 +93,7 @@ async function init() {
         building_id: node.building_id,
         floor_id: node.floor_id
       }));
-    state.buildings = buildingRes.data || [];state.outdoorPois=snapshot.tables.outdoor_pois||[];state.constructionZones=snapshot.tables.construction_zones||[];renderCampusBase(map,snapshot.tables);renderLandmarks();
+    state.buildings = buildingRes.data || [];state.outdoorPois=snapshot.tables.outdoor_pois||[];state.constructionZones=snapshot.tables.construction_zones||[];renderCampusBase(map,snapshot.tables,{referenceOnly:Boolean(snapshot.referenceOnly)});renderLandmarks();
     initializeRouteWorker(graph);
     
     // 초기 혼잡도 데이터 로드
@@ -108,7 +108,7 @@ async function init() {
     fillBuildingSelect();
     subscribeRealtime();
 
-    setStatus('출발/도착 유형을 선택하세요');
+    runBtn.disabled=Boolean(snapshot.referenceOnly);setStatus(snapshot.referenceOnly?referenceOnlyMessage:'출발/도착 유형을 선택하세요');
   } catch (e) {
     console.error('Initialization Error:', e);
     setStatus(staticRelease?'정적 지도 초기화 실패 · 새로고침하거나 최신 배포를 확인하세요':'초기화 실패');
@@ -116,7 +116,7 @@ async function init() {
 }
 
 function applyRequestGraph(result){
-  routeRequestId++;runBtn.disabled=false;clearPath(map,state.lines);state.lines=[];state.routes=[];localStorage.removeItem('indoorRoute');if(indoorBtn)indoorBtn.disabled=true;
+  routeRequestId++;runBtn.disabled=Boolean(state.snapshot?.referenceOnly);clearPath(map,state.lines);state.lines=[];state.routes=[];localStorage.removeItem('indoorRoute');if(indoorBtn)indoorBtn.disabled=true;
   state.graph=result.graph;for(const key of ['start','end']){state[key].id=result.ids[key];if(result.invalid.includes(key))state[key].point=null;}
   invalidateMarkers();initializeRouteWorker(state.graph);
   if(stepsBody)stepsBody.innerHTML='<div class="guide-empty">경로를 검색하면 추천 경로가 표시됩니다.</div>';
@@ -312,6 +312,7 @@ function renderRoutes() {
 }
 
 async function runRoute() {
+  if(state.snapshot?.referenceOnly){setStatus(referenceOnlyMessage);return;}
   if (!state.start.type || !state.end.type || !state.start.id || !state.end.id) {
     setStatus('출발지와 도착지를 모두 설정해주세요.');
     return;
@@ -486,7 +487,7 @@ function toggleIndoorUI() {
 
 function resetAll() {
   routeRequestId++;
-  runBtn.disabled=false;
+  runBtn.disabled=Boolean(state.snapshot?.referenceOnly);
   localStorage.removeItem('indoorRoute');
   state.start = { type: null, id: null };
   state.end = { type: null, id: null };
@@ -503,7 +504,7 @@ function resetAll() {
   endToggle.querySelectorAll('.toggle').forEach(x => x.classList.remove('active'));
   if (indoorBtn) indoorBtn.disabled = true;
   toggleIndoorUI();
-  const summary=document.querySelector('.sheet-summary');if(summary)summary.textContent='길찾기 설정';updateSelectionLabels();setStatus('초기화 완료');
+  const summary=document.querySelector('.sheet-summary');if(summary)summary.textContent='길찾기 설정';updateSelectionLabels();setStatus(state.snapshot?.referenceOnly?referenceOnlyMessage:'초기화 완료');
 }
 
 /**
@@ -511,14 +512,16 @@ function resetAll() {
  */
 function subscribeRealtime() {
   subscribeCampusSnapshot(async snapshot => {
-    state.snapshot=snapshot;const request=materializeOutdoorRequest(snapshot,{start:state.start,end:state.end});applyRequestGraph(request);
-    state.buildings = snapshot.tables.buildings;state.outdoorPois=snapshot.tables.outdoor_pois||[];state.constructionZones=snapshot.tables.construction_zones||[];renderCampusBase(map,snapshot.tables);renderLandmarks();
+    const wasReference=Boolean(state.snapshot?.referenceOnly);state.snapshot=snapshot;const request=materializeOutdoorRequest(snapshot,{start:state.start,end:state.end});applyRequestGraph(request);
+    state.buildings = snapshot.tables.buildings;state.outdoorPois=snapshot.tables.outdoor_pois||[];state.constructionZones=snapshot.tables.construction_zones||[];renderCampusBase(map,snapshot.tables,{referenceOnly:Boolean(snapshot.referenceOnly)});renderLandmarks();
     state.indoorNodes = snapshot.tables.indoor_nodes;
     state.nodeStatus = new Map(snapshot.tables.node_status.map(s=>[`${s.node_scope}_${s.node_id}`,s.last_congestion_level]));
+    if(snapshot.referenceOnly){resetAll();fillBuildingSelect();fillIndoorNodes('',startIndoorSel);fillIndoorNodes('',endIndoorSel);runBtn.disabled=true;setStatus(referenceOnlyMessage);return;}
+    if(wasReference){runBtn.disabled=false;fillBuildingSelect();setStatus('로컬 DB 연결 복구 · 출발/도착 유형을 선택하세요');}
     if(request.invalid.length)setStatus('지도 변경으로 기존 선택 위치가 더 이상 통행 가능하지 않습니다.');
     if (state.start.type === 'outdoor' || state.end.type === 'outdoor') renderOutdoor();
     if (state.start.id && state.end.id) runRoute();
-  }, () => setStatus('로컬 데이터 업데이트 실패 · 재시도 중'));
+  }, () => setStatus('로컬 데이터 업데이트 실패 · 재시도 중'),{publicView:true,initial:state.snapshot});
 }
 
 document.addEventListener('keydown', e => { if (e.key === 'Escape') resetAll(); });

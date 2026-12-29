@@ -54,7 +54,7 @@ async def main():
   await expect(page.locator('#routeDetailCard')).to_be_visible()
   assert int(await page.locator('#map').get_attribute('data-campus-base-paths'))>=1
   assert not remote,remote
-  await page.goto(ORIGIN+'/html/admin/admin_login.html');await page.locator('#email').fill('synthetic-admin@example.invalid');await page.locator('#password').fill('synthetic-local-only-2026');await page.locator('#login-btn').click();await page.wait_for_url('**/html/admin/local/local_db_validation.html')
+  await page.goto(ORIGIN+'/html/admin/admin_login.html');await page.locator('#email').fill('synthetic-admin@example.invalid');await page.locator('#password').fill('synthetic-local-only-2026');await page.locator('#login-btn').click();await page.wait_for_url('**/html/admin/local/admin_dashboard.html');await page.goto(ORIGIN+'/html/admin/local/local_db_validation.html')
   await page.goto(ORIGIN+'/html/admin/local/local_accounts.html');await expect(page.locator('#status')).to_contain_text('2개 계정')
   await page.goto(ORIGIN+'/html/admin/local/local_indoor.html');await expect(page.locator('#status')).to_contain_text('현재 평면도 1')
   await page.locator('#plan').select_option(index=1)

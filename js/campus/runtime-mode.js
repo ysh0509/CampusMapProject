@@ -3,6 +3,15 @@
 export const staticRelease=null;
 export function campusAsset(path){return new URL('../../'+path.replace(/^\/+/,''),import.meta.url).href;}
 export function campusContextUrl(){return staticRelease?campusAsset('map-data/context.json'):'/api/campus/context';}
+// Checked-in context comes solely from non-routable public reference evidence.
+// A failed local API must not make the background map blank or enable routes.
+export async function loadReferenceContextData(){
+ if(staticRelease)return releaseJson('map-data/context.json');
+ for(const url of [campusContextUrl(),campusAsset('assets/reference/context.json')]){
+  try{const response=await fetch(url,{cache:'default'});if(!response.ok)continue;const data=await response.json();if(data.schema==='DGU_LOCAL_REFERENCE_MAP_V1'&&data.routingEligible===false)return data;}catch{}
+ }
+ throw Error('참고 지도 데이터를 불러올 수 없습니다.');
+}
 // Static files are content-addressed by the release manifest; fail closed on
 // a stale/mixed host deployment rather than combining revisions.
 export async function releaseBytes(file){

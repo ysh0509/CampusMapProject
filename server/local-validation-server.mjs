@@ -1,3 +1,4 @@
+import {localRuntimeStatus} from './local-runtime-status.mjs';
 import {makeStaticArchive} from './static-release-archive.mjs';
 import {prepareMapContextResponse,acceptsGzip,matchesMapContextEtag} from './map-context-response.mjs';
 import {getFloorMigrationPreview} from './floorplan-migration.mjs';
@@ -1428,7 +1429,7 @@ async function handleApi(request, response, pathname) {
 
 async function serveStatic(response, pathname) {
   const legacyRedirects = new Map([
-    ['/html/admin/admin_dashboard.html','/html/admin/local/local_db_validation.html'],
+    ['/html/admin/admin_dashboard.html','/html/admin/local/admin_dashboard.html'],
     ['/html/admin/admin_nodes.html','/html/admin/local/outdoor_candidate_validation.html'],
     ['/html/admin/admin_edges.html','/html/admin/local/outdoor_candidate_validation.html'],
     ['/html/admin/outdoor/admin_outdoor_map.html','/html/admin/local/outdoor_candidate_validation.html'],
@@ -1437,12 +1438,12 @@ async function serveStatic(response, pathname) {
     ['/html/admin/indoor/admin_indoor_reconstruction.html','/html/admin/local/local_indoor.html'],
     ['/html/admin/indoor/transfer_edges.html','/html/admin/local/local_indoor.html'],
     ['/html/admin/admin_spatial_analysis.html','/html/admin/local/local_indoor.html'],
-    ['/html/admin/admin_hardware_mgmt.html','/html/admin/local/local_operations.html'],
-    ['/html/admin/admin_camera_map.html','/html/admin/local/local_operations.html'],
-    ['/html/admin/admin_vision_control.html','/html/admin/local/local_operations.html'],
-    ['/html/admin/admin_device_log.html','/html/admin/local/local_operations.html'],
-    ['/html/admin/admin_firmwareupdate.html','/html/admin/local/local_operations.html'],
-    ['/html/admin/admin_occupancy.html','/html/admin/local/local_operations.html'],
+    ['/html/admin/admin_hardware_mgmt.html','/html/admin/local/local_operations.html?view=hardware'],
+    ['/html/admin/admin_camera_map.html','/html/admin/local/local_operations.html?view=camera'],
+    ['/html/admin/admin_vision_control.html','/html/admin/local/local_operations.html?view=vision'],
+    ['/html/admin/admin_device_log.html','/html/admin/local/local_operations.html?view=logs'],
+    ['/html/admin/admin_firmwareupdate.html','/html/admin/local/admin_firmware.html'],
+    ['/html/admin/admin_occupancy.html','/html/admin/local/local_operations.html?view=occupancy'],
     ['/html/admin/sadmin.html','/html/admin/local/local_accounts.html'],
     ['/html/admin/admin_signup.html','/html/admin/local/local_accounts.html']
   ]);
@@ -1480,6 +1481,7 @@ async function serveStatic(response, pathname) {
 
 async function handleCampusApi(request, response, pathname) {
   try {
+    if(request.method==='GET' && pathname==='/api/campus/runtime'){sendJson(response,200,await localRuntimeStatus(pool,{passwordConfigured:Boolean(process.env.LOCAL_DB_PASSWORD)}));return;}
     if(request.method==='GET' && pathname==='/api/campus/events') {
       if(snapshotListeners.size>=64){sendJson(response,503,{error:'Local event listener limit'});return;}
       applySecurityHeaders(response);response.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Connection':'keep-alive'});response.write(': ready\n\n');

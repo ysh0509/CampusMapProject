@@ -3,7 +3,7 @@
 The local database binds only to `127.0.0.1` and initializes a fresh volume
 from the ordered files in `database/schema`. It never connects to Supabase.
 
-Set a local-only password in the current shell, then start the database:
+Recommended on-demand launch from the project root: `npm run local:setup:docker`. It checks an existing DB and prompts for a local-only password only for a new container, never deletes a volume, and stops only the DB started by this launcher when the web process ends. For a manually managed DB, set a local-only password in the current shell, then start the database:
 
 ```powershell
 $env:CAMPUS_FLOW_DB_PASSWORD = Read-Host 'Local-only DB password'

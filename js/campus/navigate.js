@@ -11,7 +11,7 @@
  */
 
 
-import { loadCampusSnapshot, subscribeCampusSnapshot, floorDisplayLabel, compareFloorLabels } from './local-data.js';
+import { loadPublicCampusSnapshot, subscribeCampusSnapshot, referenceOnlyMessage, floorDisplayLabel, compareFloorLabels } from './local-data.js';
 import { initMap, renderCampusBase } from './map_core.js';
 import { loadGraph, makeRoutingWorkerGraph } from './graph_manager.js';
 import {buildIndexedRoutingWorkerGraph,indexedTransferList} from './indexed-routing.js';
@@ -71,17 +71,18 @@ async function init() {
 }
 
 async function loadAllData() {
-    const snapshot = await loadCampusSnapshot();
+    const snapshot = await loadPublicCampusSnapshot();
     state.snapshot=snapshot;state.graph = await loadGraph(snapshot);
     state.indoorNodes = snapshot.tables.indoor_nodes;
     state.buildings = snapshot.tables.buildings;
     state.floors = snapshot.tables.floors;
-    renderCampusBase(state.map,snapshot.tables,{passivePois:true});
+    renderCampusBase(state.map,snapshot.tables,{passivePois:true,referenceOnly:Boolean(snapshot.referenceOnly)});
     initializeWorker();
-    subscribeCampusSnapshot(async next=>{state.snapshot=next;const request=materializeOutdoorRequest(next,{start:state.start,end:state.end});applyOutdoorRequest(request);state.indoorNodes=next.tables.indoor_nodes;state.buildings=next.tables.buildings;state.floors=next.tables.floors;renderCampusBase(state.map,next.tables,{passivePois:true});if(request.invalid.length)setStatus('지도 변경으로 기존 위치 선택이 해제되었습니다.');if(state.start.id&&state.end.id)await runIntegratedRoute();});
+    subscribeCampusSnapshot(async next=>{const wasReference=Boolean(state.snapshot?.referenceOnly);state.snapshot=next;const request=materializeOutdoorRequest(next,{start:state.start,end:state.end});applyOutdoorRequest(request);state.indoorNodes=next.tables.indoor_nodes;state.buildings=next.tables.buildings;state.floors=next.tables.floors;renderCampusBase(state.map,next.tables,{passivePois:true,referenceOnly:Boolean(next.referenceOnly)});document.getElementById('runRoute').disabled=Boolean(next.referenceOnly);if(next.referenceOnly){resetAll();populateInitialUI();setStatus(referenceOnlyMessage);return;}if(wasReference){populateInitialUI();setStatus('로컬 DB 연결 복구');}if(request.invalid.length)setStatus('지도 변경으로 기존 위치 선택이 해제되었습니다.');if(state.start.id&&state.end.id)await runIntegratedRoute();},()=>{},{publicView:true,initial:snapshot});
 
     // 초기 데이터 채우기
     populateInitialUI();
+    if(snapshot.referenceOnly){document.getElementById('runRoute').disabled=true;setStatus(referenceOnlyMessage);}
 }
 
 /* =========================================================
@@ -332,6 +333,7 @@ function refreshOutdoorRequest(){if(state.snapshot)applyOutdoorRequest(materiali
 
 function initializeWorker(){if(!routeWorker){routeWorker=new Worker(new URL('./pathWorker.js',import.meta.url),{type:'module'});routeWorker.onerror=()=>setStatus('경로 계산 오류');}try{const packed=buildIndexedRoutingWorkerGraph(state.graph);routeWorker.postMessage({type:'init',graphObj:packed},indexedTransferList(packed));}catch{routeWorker.postMessage({type:'init',graphObj:makeRoutingWorkerGraph(state.graph)});}}
 async function runIntegratedRoute() {
+    if(state.snapshot?.referenceOnly){setStatus(referenceOnlyMessage);return;}
     if (!state.graph || !state.start.id || !state.end.id) {setStatus('출발지와 도착지를 모두 설정해주세요.');return;}
     setStatus('🧭 경로 계산 중...');clearAllVisuals();if(!routeWorker)initializeWorker();const rid=++requestId;
     routeWorker.onmessage=e=>{if(e.data.type!=='route-batch-result'||e.data.requestId!==rid||rid!==requestId)return;const result=e.data.results?.[0];if(e.data.error||!result?.found||!result.path?.length){setStatus('경로를 찾을 수 없습니다.');return;}renderResult(result);setStatus('✅ 경로 탐색 완료');};
@@ -378,7 +380,7 @@ function resetAll() {
     
     clearMarkers();
     clearAllVisuals();
-    setStatus('🔄 초기화 완료');
+    setStatus(state.snapshot?.referenceOnly?referenceOnlyMessage:'🔄 초기화 완료');
 }
 
 function clearAllVisuals() {

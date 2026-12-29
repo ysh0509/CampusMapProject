@@ -9,7 +9,8 @@ import path from 'node:path';
 import {createServer} from 'node:net';
 import assert from 'node:assert/strict';
 const root=path.resolve(import.meta.dirname,'../..');
-if(process.argv[2]!=='--create-disposable'||process.argv.length!==3)throw Error('Usage: node database/tests/run-disposable-e2e.mjs --create-disposable');
+const httpOnly=process.argv[3]==='--http-only';
+if(process.argv[2]!=='--create-disposable'||process.argv.length!==(httpOnly?4:3))throw Error('Usage: node database/tests/run-disposable-e2e.mjs --create-disposable [--http-only]');
 if(process.env.LOCAL_DB_NAME||process.env.LOCAL_DB_HOST&&!['127.0.0.1','localhost'].includes(process.env.LOCAL_DB_HOST)||process.env.LOCAL_DB_PORT&&process.env.LOCAL_DB_PORT!=='55432'||process.env.LOCAL_DB_USER&&process.env.LOCAL_DB_USER!=='campus_flow')throw Error('Runner only accepts a separate loopback fixture server and creates an unused database name. Unset LOCAL_DB_NAME.');
 for(const port of [4174,4175]){const check=createServer();await new Promise((resolve,reject)=>{check.once('error',reject);check.listen(port,'127.0.0.1',()=>check.close(resolve));});}
 const database='campus_e2e_'+randomBytes(6).toString('hex'),media=await mkdtemp(path.join(tmpdir(),'campus-e2e-'));
@@ -24,7 +25,8 @@ function wait(child){return new Promise((resolve,reject)=>{child.once('error',re
 const run=(cmd,args,extra)=>wait(launch(cmd,args,extra));
 const sql=(db,args)=>run(psql,['-h','127.0.0.1','-p','55432','-U','campus_flow','-d',db,'-v','ON_ERROR_STOP=1',...args]);
 const node=script=>run(process.execPath,['database/tests/'+script]);
-const browser=script=>run(python,['database/tests/'+script]);
+const skippedBrowsers=[];
+const browser=script=>{if(httpOnly){skippedBrowsers.push(script);console.log('SKIP browser (explicit --http-only):',script);return Promise.resolve();}return run(python,['database/tests/'+script]);};
 const staticRoot=path.join(media,'static-host');
 let server=null;
 async function start(mode){server=launch(process.execPath,['server/local-validation-server.mjs'],{LOCAL_ADMIN_AUTH:mode});let exited=false;server.once('exit',()=>{exited=true;});server.once('error',()=>{exited=true;});for(let i=0;i<100;i++){if(exited)throw Error('Local server exited');try{if((await fetch('http://127.0.0.1:4174/api/campus/snapshot')).ok)return;}catch{}await new Promise(r=>setTimeout(r,100));}throw Error('Local server not ready');}
@@ -37,7 +39,7 @@ try{
  await run(process.execPath,['scripts/export-static-map.mjs',path.join(staticRoot,'review')]);
  await start('validation');await node('local-campus-live-smoke.mjs');await stop();
  await start('required');assert.equal((await fetch('http://127.0.0.1:4174/api/local/indoor')).status,401);
- await node('local-indoor-live-smoke.mjs');await node('local-operations-live-smoke.mjs');await browser('local-campus-browser-smoke.py');
+ await node('local-indoor-live-smoke.mjs');await node('local-operations-live-smoke.mjs');await node('local-admin-recovery-http-smoke.mjs');await browser('local-campus-browser-smoke.py');await browser('local-admin-recovery-browser-smoke.py');
  for(const script of ['local-vertical-dynamic-live-smoke.mjs','local-floor-reconstruction-live-smoke.mjs','floor-replacement-live-smoke.mjs','floor-mapped-migration-live-smoke.mjs','floor-atomic-migration-browser-smoke.py','outdoor-walkable-area-live-smoke.mjs','outdoor-walkable-browser-smoke.py','hybrid-area-browser-smoke.py','campus-space-floor-preview-browser-smoke.py','station-approach-live-smoke.mjs','station-approach-extension-live-smoke.mjs','floor-connector-migration-live-smoke.mjs','floor-connector-migration-browser-smoke.py','floor-feature-migration-live-smoke.mjs','floor-feature-migration-browser-smoke.py','floor-area-migration-live-smoke.mjs','floor-area-migration-browser-smoke.py','floor-operations-migration-live-smoke.mjs','floor-concurrent-migration-live-smoke.mjs','floor-operations-migration-browser-smoke.py'])await (script.endsWith('.py')?browser:node)(script);
  await browser('static-map-admin-browser-smoke.py');await stop();
  await run(process.execPath,['scripts/export-static-map.mjs',path.join(staticRoot,'fixture')]);
@@ -45,5 +47,5 @@ try{
  try{let ready=false;for(let i=0;i<100;i++){try{if((await fetch('http://127.0.0.1:4175/fixture/')).ok){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,100));}assert.ok(ready,'Static host not ready');await browser('static-map-browser-smoke.py');}
  finally{const done=new Promise(r=>http.once('exit',r));if(http.exitCode===null){http.kill();await done;}}
  await node('static-map-release-live-smoke.mjs');
- console.log('PASS disposable end-to-end suite; database retained for inspection:',database);
+ console.log(httpOnly?'PASS disposable HTTP/database suite (browser checks explicitly not run)':'PASS disposable end-to-end suite','database retained for inspection:',database,'skippedBrowsers',JSON.stringify(skippedBrowsers));
 }finally{await stop();}

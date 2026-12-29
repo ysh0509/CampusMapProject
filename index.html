@@ -1,119 +1,47 @@
-<!--
-index.html
-    Smart Campus Landing Page
-    v3.0.7
-    2026.06.15
-    Developed by SeongHyun Yoon
--->
-
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" type="image/png" href="/assets/images/favicon.png">
-    <title>Smart Campus | AI 기반 공간 지능 플랫폼</title>
-    <link rel="stylesheet" href="index.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
-
-
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f7f5">
+  <title>동국대 캠퍼스맵 | 서울캠퍼스</title>
+  <link rel="icon" type="image/png" href="assets/images/favicon.png">
+  <link rel="stylesheet" href="index.css">
+  <script src="index.js" defer></script>
 </head>
 <body>
-    <a href="html/admin/local/local_db_validation.html" class="admin-fab">
-        <i class="fas fa-user-shield"></i> Admin
-    </a>
-
-    <div class="bg-glow">
-        <div class="glow-circle" style="background: var(--primary); top: -10%; left: -10%;"></div>
-        <div class="glow-circle" style="background: var(--accent); bottom: -10%; right: -10%; animation-delay: -5s;"></div>
-    </div>
-
-    <main>
-        <!-- Hero Section -->
-        <section class="hero container">
-            <h1 id="hero-title">Smart Campus</h1>
-            <p id="hero-desc">단순한 지도를 넘어, 공간의 상태를 읽고<br>최적의 흐름을 설계하는 AI 공간 지능 솔루션</p>
-            <a href="html/campus/map_outdoor.html" class="cta-button">서비스 시작하기</a>
-            <a href="#features-section" class="scroll-indicator">
-                <span>Explore Technology</span>
-                <i class="fas fa-chevron-down"></i>
-            </a>
-        </section>
-
-        <!-- Problem & Solution Section -->
-        <section class="problem-solution container">
-            <div class="ps-grid">
-                <div class="ps-card problem">
-                    <h2>The Challenge</h2>
-                    <ul>
-                        <li><i class="fas fa-times-circle"></i> <b>정보 불균형:</b> 신입생 및 방문자의 캠퍼스 내 복잡한 구조로 인한 길찾기 어려움</li>
-                        <li><i class="fas fa-times-circle"></i> <b>관리 사각지대:</b> 실시간 혼잡도를 파악하기 어려운 불투명한 공간 관리 체계</li>
-                        <li><i class="fas fa-times-circle"></i> <b>연결성 한계:</b> 네트워크 장애 시 정보 단절 및 현장 데이터 피드백 부재</li>
-                    </ul>
-                </div>
-                <div class="ps-card solution">
-                    <h2>Our Solution</h2>
-                    <ul>
-                        <li><i class="fas fa-check-circle"></i> <b>지능형 내비게이션:</b> 건물 내외부(Node-to-Node)를 아우르는 Seamless 경로 안내</li>
-                        <li><i class="fas fa-check-circle"></i> <b>혼잡도 기반 최적화:</b> 실시간 공간 점유 데이터를 반영한 동적 경로 재설정</li>
-                        <li><i class="fas fa-check-circle"></i> <b>Edge-Resilience:</b> 통신 장애 시에도 현장 디바이스(LED/LCD)를 통한 정보 제공</li>
-                    </ul>
-                </div>
-            </div>
-        </section>
-
-        <!-- Core Technology Section (보고서 내용 반영 보완) -->
-        <section class="features container" id="features-section">
-            <h2 class="section-title">Core Technology</h2>
-            <div class="feature-grid">
-                <div class="feature-card">
-                    <span class="feature-icon">👁️</span>
-                    <h3>Vision Intelligence</h3>
-                    <p><b>YOLOv8 & ROI Analysis:</b> 관심영역(ROI) 기반의 실시간 객체 검출을 통해 공간 점유율을 정밀 분석하며, Temporal Smoothing으로 데이터 안정성을 확보합니다.</p>
-                </div>
-
-                <div class="feature-card">
-                    <span class="feature-icon">🧠</span>
-                    <h3>Advanced Pathfinding</h3>
-                    <p><b>Multi-Criteria A*:</b> A* 알고리즘에 경사도, 계단, 엘리베이터 및 실시간 혼잡도 가중치를 적용하여 사용자 맞춤형 최적 경로를 산출합니다.</p>
-                </div>
-
-                <div class="feature-card">
-                    <span class="feature-icon">🌐</span>
-                    <h3>Hybrid Navigation</h3>
-                    <p><b>Indoor-Outdoor Integration:</b> 실외 GPS와 실내 픽셀 좌표계를 통합하여 건물 내외부를 끊김 없이 연결하며, 자유로운 노드 탐색을 지원합니다.</p>
-                </div>
-
-                <div class="feature-card">
-                    <span class="feature-icon">📡</span>
-                    <h3>Edge-to-Cloud Sync</h3>
-                    <p><b>로컬 PostgreSQL:</b> 승인된 지도 데이터를 로컬 API로 제공합니다. 장치 연동은 데이터 전환 및 검증 이후 활성화됩니다.</p>
-                </div>
-
-                <div class="feature-card">
-                    <span class="feature-icon">📊</span>
-                    <h3>Real-time Monitoring</h3>
-                    <p><b>Integrated Dashboard:</b> 분석된 모든 공간 데이터는 관리자 대시보드에 즉시 동기화되어 카메라 및 노드 상태를 실시간 모니터링합니다.</p>
-                </div>
-
-                <div class="feature-card">
-                    <span class="feature-icon">🛡️</span>
-                    <h3>Resilience System</h3>
-                    <p><b>Physical Feedback:</b> 네트워크 단절 시에도 현장 임베디드 기기(LED/LCD/Buzzer)를 통해 중단 없는 위치 및 혼잡도 정보를 제공합니다.</p>
-                </div>
-            </div>
-        </section>
-    </main>
-
-    <footer>
-        <div class="container">
-            <p>&copy; AI 기반 실시간 캠퍼스 공간 혼잡도 분석 및 스마트 관제 시스템<br>
-            Developed by SeongHyun Yoon | 2026. All rights reserved.</p>
-        </div>
-    </footer>
-
-    <script src="index.js"></script>
+  <header class="topbar">
+    <a class="brand" href="index.html"><span class="brand-mark">D</span><span>동국대 캠퍼스맵<small>서울캠퍼스</small></span></a>
+    <a class="admin-fab" href="html/admin/local/admin_dashboard.html" data-local-entry>관리자 콘솔 <span aria-hidden="true">↗</span></a>
+  </header>
+  <main class="container">
+    <section class="intro">
+      <div class="intro-copy">
+        <p class="eyebrow">DONGGUK · SEOUL CAMPUS</p>
+        <h1>캠퍼스를<br>더 쉽게 잇다.</h1>
+        <p class="lead">건물과 광장, 강의실을 한 지도에서 탐색하세요. 검토된 데이터가 있는 구간만 길찾기에 사용합니다.</p>
+        <a class="primary" href="html/campus/map_outdoor.html" data-local-entry>캠퍼스 지도 열기 <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="status-card" aria-labelledby="status-title">
+        <p class="eyebrow">SYSTEM STATUS</p>
+        <h2 id="status-title">현재 연결 상태</h2>
+        <div class="status-line"><span>공개 참고 지도</span><strong id="map-state" class="chip neutral">확인 중</strong></div>
+        <div class="status-line"><span>로컬 DB</span><strong id="database-state" class="chip neutral">확인 중</strong></div>
+        <div class="status-line"><span>관리자 계정</span><strong id="administrator-state" class="chip neutral">확인 중</strong></div>
+        <p class="status-message" id="runtime-message" role="status">로컬 실행 상태를 확인합니다.</p>
+        <button id="refresh-status" class="text-button" type="button">상태 다시 확인</button>
+      </div>
+    </section>
+    <section class="destinations" aria-label="지도 유형">
+      <a class="destination" href="html/campus/map_outdoor.html" data-local-entry><span class="destination-index">01</span><h2>캠퍼스 지도</h2><p>건물·계단·광장과 충무로역 주변 탐색</p><span class="arrow" aria-hidden="true">→</span></a>
+      <a class="destination" href="html/campus/map_indoor.html" data-local-entry><span class="destination-index">02</span><h2>실내 지도</h2><p>승인된 층별 평면도와 강의실 위치</p><span class="arrow" aria-hidden="true">→</span></a>
+      <a class="destination" href="html/campus/navigate.html" data-local-entry><span class="destination-index">03</span><h2>통합 길찾기</h2><p>건물 내·외부 연결 및 경로 유형 선택</p><span class="arrow" aria-hidden="true">→</span></a>
+    </section>
+    <section class="notice" id="setup-guide" aria-labelledby="setup-title">
+      <div><p class="eyebrow">LOCAL START</p><h2 id="setup-title">다운로드 후 실행 방법</h2></div>
+      <div class="notice-copy"><p>Windows는 <code>start-campus.cmd</code>를 실행하세요. macOS/Linux는 <code>./start-campus.sh</code>를 실행합니다. Node.js 24가 필요합니다.</p><p><strong>지도 열람</strong>은 DB 없이 가능합니다. <strong>관리자 작업</strong>은 Docker 또는 기존 로컬 PostgreSQL/PostGIS를 필요한 때에만 시작합니다. 지도에 승인 경로가 없다면 길찾기는 제공되지 않습니다.</p></div>
+    </section>
+  </main>
+  <footer class="footer"><span>CampusMapProject · 동국대학교 서울캠퍼스</span><span>참고 지도 © OpenStreetMap contributors (ODbL)</span></footer>
 </body>
 </html>

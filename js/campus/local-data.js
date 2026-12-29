@@ -1,6 +1,10 @@
 import {staticRelease,campusAsset,releaseJson} from './runtime-mode.js';
 // Same-origin read-only map snapshot; no hosted SDK or credentials.
 let snapshot=null, pending=null, etag=null, fetchedAt=0;
+// The fallback is intentionally empty of reviewed data. The separately
+// bundled reference context provides the picture, never a routing graph.
+export const referenceOnlySnapshot=Object.freeze({source:'REFERENCE_ONLY',dynamicState:'UNAVAILABLE',referenceOnly:true,snapshotETag:'reference-only',tables:Object.freeze(Object.fromEntries(['buildings','floors','indoor_nodes','outdoor_nodes','indoor_edges','outdoor_edges','transfer_edges','node_status','walkable_areas','outdoor_walkable_areas','outdoor_pois','construction_zones'].map(k=>[k,Object.freeze([])])))});
+export const referenceOnlyMessage='DB 미연결 · 참고 지도만 표시됩니다. 경로 탐색 및 실내 데이터는 로컬 DB에 연결하세요.';
 export async function loadCampusSnapshot({force=false}={}) {
   if(snapshot&&staticRelease)return snapshot;
   if(!force && snapshot && Date.now()-fetchedAt<1000)return snapshot;
@@ -20,19 +24,28 @@ export async function loadCampusSnapshot({force=false}={}) {
   })();pending=task;
   try{return await task;}finally{if(pending===task)pending=null;}
 }
-export function subscribeCampusSnapshot(onChange,onError=()=>{}) {
+// This is the public viewing path only. Admin code still uses the strict
+// loadCampusSnapshot contract and must never treat a fallback as DB data.
+export async function loadPublicCampusSnapshot(options={}) {
+ try{return await loadCampusSnapshot(options);}catch(error){
+  if(staticRelease)throw error; // do not hide integrity failures of a release
+  snapshot=null;etag=null;fetchedAt=0; // invalidate stale authorizations/routes
+  return referenceOnlySnapshot;
+ }
+}
+export function subscribeCampusSnapshot(onChange,onError=()=>{},{publicView=false,initial=null}={}) {
   if(staticRelease)return ()=>{}; // no socket, polling, database or live-state claim
-  let stopped=false,timer,running=false,queued=false,previous=snapshot;
+  let stopped=false,timer,running=false,queued=false,previous=initial??snapshot;
   const schedule=()=>{if(!stopped)timer=setTimeout(poll,5000);};
   const poll=async()=>{
     if(stopped)return;clearTimeout(timer);
     if(running){queued=true;return;}running=true;
-    try{if(typeof document==='undefined'||!document.hidden){const next=await loadCampusSnapshot({force:true});if(previous&&previous!==next)await onChange(next);previous=next;}}
+    try{if(typeof document==='undefined'||!document.hidden){const next=await (publicView?loadPublicCampusSnapshot:loadCampusSnapshot)({force:true});if(previous&&previous!==next)await onChange(next);previous=next;}}
     catch(e){onError(e);}finally{running=false;if(queued){queued=false;void poll();}else schedule();}
   };
   // Committed local writes invalidate immediately; bounded polling catches
   // expiry and changes made by independently managed DB clients.
-  let source=null;if(typeof EventSource!=='undefined'){source=new EventSource('/api/campus/events');source.addEventListener('changed',()=>{void poll();});}
+  let source=null;if(typeof EventSource!=='undefined'&&!initial?.referenceOnly){source=new EventSource('/api/campus/events');source.addEventListener('changed',()=>{void poll();});}
   schedule();
   const stop=()=>{stopped=true;clearTimeout(timer);source?.close();};
   if(typeof window!=='undefined')window.addEventListener('pagehide',stop,{once:true});

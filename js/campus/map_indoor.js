@@ -13,7 +13,7 @@ import {attachTemporaryAreaPoint} from './walkable-areas.js';
 import { findRoute } from './pathfinder.js';
 import { buildRoutingGraph } from './graph_manager.js';
 import { routeArcAt } from './route_metrics.js';
-import { loadCampusSnapshot, subscribeCampusSnapshot, floorDisplayLabel, compareFloorLabels } from './local-data.js';
+import { loadPublicCampusSnapshot, subscribeCampusSnapshot, referenceOnlyMessage, floorDisplayLabel, compareFloorLabels } from './local-data.js';
 
 /* =========================================================
    MAP
@@ -80,19 +80,22 @@ init();
 
 async function init() {
   try {
-    applyIndoorSnapshot(await loadCampusSnapshot());
+    const initial=await loadPublicCampusSnapshot();applyIndoorSnapshot(initial);
     fillSelect(buildingSel,buildings);
     fillSelect(buildingMini,buildings);
     fillFloorSelectByBuilding(buildingSel.value,floorSel);
-    bindEvents();showGuide();await acceptIndoorHandoff();
+    bindEvents();showGuide();if(initial.referenceOnly){const el=document.getElementById('statusText');if(el)el.textContent=referenceOnlyMessage;runRouteBtn.disabled=true;}else await acceptIndoorHandoff();
     subscribeCampusSnapshot(snapshot=>{
       const was=snapshotRevision;
       applyIndoorSnapshot(snapshot);
+      runRouteBtn.disabled=Boolean(snapshot.referenceOnly);
+      if(snapshot.referenceOnly||was==='reference-only'){fillSelect(buildingSel,buildings);fillSelect(buildingMini,buildings);fillFloorSelectByBuilding(buildingSel.value,floorSel);}
+      if(snapshot.referenceOnly){clearRoute();floorRouteSteps=[];nextFloorBtn.classList.add('hidden');const el=document.getElementById('statusText');if(el)el.textContent=referenceOnlyMessage;return;}
       if(was!==snapshotRevision&&floorRouteSteps.length){
         clearRoute();floorRouteSteps=[];nextFloorBtn.classList.add('hidden');
         const el=document.getElementById('statusText');if(el)el.textContent='경로 상태 변경 · 다시 탐색하세요';
       }
-    });
+    },()=>{},{publicView:true,initial});
   }
   catch(e){const el=document.getElementById('statusText');if(el)el.textContent='로컬 데이터 조회 실패';console.error(e);}
 }

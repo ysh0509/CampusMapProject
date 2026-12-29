@@ -1,4 +1,4 @@
-import {campusContextUrl,staticRelease,releaseJson} from './runtime-mode.js';
+import {staticRelease,loadReferenceContextData} from './runtime-mode.js';
 /** Local, reviewed campus map. External background tiles are opt-in only. */
 export function initMap(containerId) {
   const map=L.map(containerId,{zoomControl:false,zoomSnap:.25,zoomDelta:.75}).setView([37.5585,126.9980],18);
@@ -30,7 +30,7 @@ export function initMap(containerId) {
 let contextRequest=null;
 async function loadReferenceContext(map,layer){
  try{
-  if(!contextRequest)contextRequest=(staticRelease?releaseJson('map-data/context.json'):fetch(campusContextUrl(),{cache:'default'}).then(r=>{if(!r.ok)throw Error('reference map unavailable');return r.json();})).catch(e=>{contextRequest=null;throw e;});
+  if(!contextRequest)contextRequest=loadReferenceContextData().catch(e=>{contextRequest=null;throw e;});
   const data=await contextRequest;
   if(data.schema!=='DGU_LOCAL_REFERENCE_MAP_V1'||data.routingEligible!==false)throw Error('invalid reference contract');
   if(data.boundary)layer.addLayer(L.geoJSON(data.boundary,{pane:'campus-reference',interactive:false,style:{className:'campus-reference-boundary',color:'#7f9890',weight:1.2,fillColor:'#dce8da',fillOpacity:.24,dashArray:'6 6'}}));
@@ -106,7 +106,7 @@ function displayText(value){const s=document.createElement('span');s.textContent
  * Render reviewed snapshot geometry only. Never derive a straight path from
  * endpoints, use survey candidates, or turn an unlinked POI into a route.
  */
-export function renderCampusBase(map,tables,{passivePois=false}={}){
+export function renderCampusBase(map,tables,{passivePois=false,referenceOnly=false}={}){
   let entry=byMap.get(map);
   if(!entry){entry={base:L.layerGroup().addTo(map),labels:L.layerGroup(),labelsVisible:false};byMap.set(map,entry);
     map.on('zoomend',()=>{const show=map.getZoom()>=18;if(show!==entry.labelsVisible){entry.labelsVisible=show;if(show)entry.labels.addTo(map);else entry.labels.removeFrom(map);}});
@@ -148,7 +148,7 @@ export function renderCampusBase(map,tables,{passivePois=false}={}){
   const show=map.getZoom()>=18;
   if(show!==entry.labelsVisible){entry.labelsVisible=show;if(show)entry.labels.addTo(map);else entry.labels.removeFrom(map);}
   const host=map.getContainer(),status=host.querySelector('.campus-map-data-status');
-  if(status)status.textContent=(staticRelease?'정적 지도 · 실시간 미연동 · ':'')+(paths?'등록된 보행 구간 '+paths+'개 · 개방 영역 '+areas+'개 · 회색 점선은 참고용':'승인된 실외 보행 구간 없음 · 개방 영역 '+areas+'개 · 회색 점선은 참고용');
-  host.dataset.campusBasePaths=String(paths);host.dataset.campusBaseBuildings=String(buildings);host.dataset.campusBaseZones=String(zones);host.dataset.campusBasePois=String(pois);host.dataset.campusBaseAreas=String(areas);
+  if(status)status.textContent=referenceOnly?'DB 미연결 · 참고 지도만 표시 · 경로 안내 불가':(staticRelease?'정적 지도 · 실시간 미연동 · ':'')+(paths?'등록된 보행 구간 '+paths+'개 · 개방 영역 '+areas+'개 · 회색 점선은 참고용':'승인된 실외 보행 구간 없음 · 개방 영역 '+areas+'개 · 회색 점선은 참고용');
+  host.dataset.campusDataMode=referenceOnly?'REFERENCE_ONLY':staticRelease?'STATIC_APPROVED_EXPORT':'LOCAL_POSTGRESQL';host.dataset.campusBasePaths=String(paths);host.dataset.campusBaseBuildings=String(buildings);host.dataset.campusBaseZones=String(zones);host.dataset.campusBasePois=String(pois);host.dataset.campusBaseAreas=String(areas);
   return {paths,buildings,zones,pois,areas};
 }

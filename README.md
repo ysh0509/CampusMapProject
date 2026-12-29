@@ -2,15 +2,37 @@
 
 동국대학교 서울캠퍼스의 실내·실외 보행 길찾기 시스템이다. 지도 원천, 자동 후보, 검토 이력, 공개 그래프를 분리하여 확인되지 않은 경로가 공개 길찾기에 섞이지 않도록 한다. 이 작업 브랜치의 실행 환경은 **로컬 PostgreSQL/PostGIS + Node.js + Python 영상 분석**이며, 기존 호스팅 DB 또는 외부 인증 SDK가 필요하지 않다.
 
-## 빠른 시작 (로컬 검증·운영자용)
+## 다운로드 후 실행
 
-요구 환경: Node.js 24, PostgreSQL 17/PostGIS 3.5 또는 Docker Compose, Python 3 및 Tesseract OCR(PDF 입력에는 Poppler), 영상 의존성 목록은 `vision/floorplan-requirements.txt` 참조. 기본 실행은 루프백 전용이다.
+**HTML 파일을 직접 더블클릭하는 방식은 지원하지 않는다.** 브라우저의 `file://` 보안 정책으로 ES 모듈/지도 데이터가 로드되지 않는다. 프로젝트 폴더에서 아래 실행기를 시작한다.
 
-1. `npm ci` 및 `python -m pip install -r vision/floorplan-requirements.txt`를 실행한다. Python 실행 파일이 기본 경로에 없다면 `LOCAL_FLOORPLAN_PYTHON` 설정을 확인한다.
-2. 기존 DB가 없는 경우에만 `database/local/compose.yaml`의 로컬 DB를 시작한다. `CAMPUS_FLOW_DB_PASSWORD`를 현재 쉘에 비공개로 설정한 뒤 `docker compose -f database/local/compose.yaml up -d` 실행. 기본 호스트 포트 55432. 기존 데이터베이스는 삭제하거나 초기화하지 않는다.
-3. DB 연결 환경변수 `LOCAL_DB_HOST=127.0.0.1`, `LOCAL_DB_PORT=55432`, `LOCAL_DB_NAME=campus_flow`, `LOCAL_DB_USER=campus_flow`, `LOCAL_DB_PASSWORD`를 설정한다. 새 DB라면 `npm run local:admin:bootstrap`으로 초기 관리자 계정을 대화형 생성한다. 기존 계정은 초기화하지 않는다.
-4. `npm start`로 실행한다. 기본 관리 모드는 DB 계정 인증 필수이다. 지도 화면은 `http://127.0.0.1:4174/`, 관리 화면은 아래 문서의 링크를 참조한다. 별도 TLS·서비스 배포 설정 없이 외부 공개하지 않는다.
-5. 기존 로컬 DB는 일관된 DB 덤프와 원본 미디어를 백업한 뒤 `npm run local:upgrade -- --apply-additive`를 실행한다. 복원 환경에서 먼저 검증한다.
+- Windows: `start-campus.cmd`
+- macOS/Linux: `./start-campus.sh`
+- 또는 Node.js 24 설치 후 `npm ci`, `npm start`, 브라우저에서 `http://127.0.0.1:4174/`.
+
+### 지도 열람 모드 (DB 없이 실행)
+
+실행기에서 **1. Public reference map**을 선택한다. PostgreSQL·Supabase·Docker 없이 캠퍼스 건물, 광장, 주변 보행로 및 역을 **참고 지도**로 표시한다. DB가 연결되지 않으면 승인 그래프를 재사용하거나 추정 경로를 안내하지 않는다. 공개 참고 자료에 대한 데이터 출처·미연결 상태를 화면에 표시한다.
+
+### 관리자 및 DB 연결 (필요한 때만 실행)
+
+Node.js 24와 Docker Desktop/Engine이 준비되어 있으면 실행기에서 **2. Local administrator and database**를 선택하거나 실행한다.
+
+```bash
+npm run local:setup:docker
+```
+
+실행기가 Docker 엔진, 기존 캠퍼스맵 DB 컨테이너 및 루프백 포트를 확인한다. 처음 실행하면 12자 이상의 로컬 DB 비밀번호를 입력하고 기존 스키마 SQL로 새 데이터베이스를 구성한다. 기동 상태와 스키마를 실제 확인한 뒤 초기 관리자 계정이 없을 때만 등록 화면을 실행한다. 로그인 후 관리 대시보드에서 지도·분석·하드웨어·펌웨어 파일 준비·계정을 사용할 수 있다. 이미 실행 중인 DB는 종료하지 않으며 이 실행기가 시작한 DB만 서버 종료 시 중지한다. 기존 볼륨/DB를 삭제하거나 데이터를 초기화하지 않는다. 기존 컨테이너의 자동 재시작 정책은 임의 변경하지 않으므로 필요한 경우 명시적으로 중지한다.
+
+Docker 대신 이미 보유한 로컬 PostgreSQL 17/PostGIS 3.5를 사용할 수 있다. DB가 없는 경우 `database/schema/*.sql`을 이름 순서대로 적용한 **새 DB**를 별도로 준비한다. `LOCAL_DB_HOST` (loopback), `LOCAL_DB_PORT`, `LOCAL_DB_NAME`, `LOCAL_DB_USER`, `LOCAL_DB_PASSWORD`를 현재 쉘에 설정한 뒤 다음을 실행한다.
+
+```bash
+npm run local:setup:native
+```
+
+최초 관리자는 필요 시 `npm run local:admin:bootstrap`으로 등록한다. 기존 DB의 스키마가 부족한 경우 일관된 DB 덤프와 원본 미디어를 백업한 다음 복원 환경에서 `npm run local:upgrade -- --apply-additive`를 검증하고 적용한다. 기존 원격 Supabase 데이터는 현재 코드만으로 복원되지 않으므로 실제 원본 덤프/미디어가 없는 경로·평면도·장치 정보는 승인되었다고 표시하지 않는다.
+
+로컬 실행 기준 상태는 시작 화면과 로그인 화면에서 확인할 수 있다. `/api/campus/runtime`은 연결/스키마/초기 관리자 준비 상태만 제공하며 자격증명·계정 식별자·원시 DB 오류를 노출하지 않는다. 외부 공개용 서버가 아니며 DB와 관리자 서버 모두 루프백 전용이다. 평면도 분석을 사용하려면 `python -m pip install -r vision/floorplan-requirements.txt`, 필요시 Tesseract/Poppler 및 `LOCAL_FLOORPLAN_PYTHON`을 준비한다.
 
 ### 기능
 - 실외 지도 및 실내·실외 통합 경로: 균형 경로, 최소 예상 시간, 계단 회피 3가지 선택지와 검토된 지도 자료.
@@ -21,6 +43,8 @@
 
 ## 검증 및 자료
 - `npm test`: 계약·단위·회귀 테스트.
+- `npm run test:startup`: DB 미연결 실제 로컬 HTTP, 관리자 인증 차단, 프로젝트 하위 경로 정적 참고 지도 자료 검증.
+- `npm run test:e2e:http`: 별도의 합성 DB를 생성하여 HTTP/DB 경로만 검증한다. 검사하지 않은 브라우저 항목을 명시하며 전체 E2E를 대체하지 않는다.
 - `npm run test:floorplan`: 영상 분석 테스트.
 - `npm run test:e2e`: 전용 로컬 PostgreSQL/PostGIS 테스트 서버(127.0.0.1:55432, campus_flow 역할에 DB 생성 및 확장 권한), psql 클라이언트와 Python Playwright/Chromium을 준비한 상태에서 새 난수 이름 DB를 자동 생성한다. 기존 DB 이름을 받지 않고 분석용 합성 도면만 사용한다. 결과 DB는 검사할 수 있도록 남긴다. 관리자 ZIP 다운로드와 API 종료 후 정적 호스트 브라우저 테스트도 수행한다.
 - `database/tests/phase1-integration.sql`: PostgreSQL/PostGIS의 기존 통합 계약.

@@ -1,0 +1,44 @@
+:root{color-scheme:light;--paper:#fff;--bg:#f3f7f4;--text:#193c37;--muted:#58746b;--accent:#176b63;--accent-dark:#0a554b;--line:#d8e6dd;--soft:#eaf3ee;--warn:#835b16;--red:#9e3838}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,"Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+main.admin-workspace{max-width:1430px;margin:0 auto;padding:28px clamp(14px,4vw,45px) 48px}
+.admin-workspace .page-intro{display:flex;justify-content:space-between;align-items:flex-end;gap:15px;flex-wrap:wrap;margin-bottom:22px}
+.admin-workspace .eyebrow{color:var(--accent);font-size:11px;font-weight:800;letter-spacing:.12em}
+.admin-workspace h1{margin:4px 0 5px;font-size:clamp(23px,3vw,33px);letter-spacing:-.05em}
+.admin-workspace h2{margin:0 0 10px;font-size:17px;letter-spacing:-.025em}
+.admin-workspace p{margin:6px 0;color:var(--muted)}
+.admin-workspace .card{padding:18px;background:var(--paper);border:1px solid var(--line);border-radius:12px;min-width:0}
+.admin-workspace .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(126px,1fr));gap:10px;margin-bottom:16px}
+.admin-workspace .metric{padding:14px 16px}
+.admin-workspace .metric span,.admin-workspace .metric small{display:block;color:var(--muted);font-size:12px}
+.admin-workspace .metric strong{display:block;color:var(--accent-dark);font-size:27px;font-weight:750;letter-spacing:-.05em}
+.admin-workspace .content-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px;align-items:start}
+.admin-workspace .firmware-grid{grid-template-columns:minmax(280px,380px) minmax(0,1fr)}
+.admin-workspace .wide{grid-column:1/-1}
+.admin-workspace .actions{display:flex;gap:6px;flex-wrap:wrap}
+.admin-workspace a,.admin-workspace button{font:inherit;font-weight:650;border:1px solid var(--line);border-radius:7px;color:var(--accent-dark);background:var(--paper);padding:8px 12px;text-decoration:none;cursor:pointer}
+.admin-workspace button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.admin-workspace button:disabled{opacity:.5;cursor:not-allowed}
+.admin-workspace a:hover,.admin-workspace button:hover:not(:disabled){filter:brightness(.96)}
+.admin-workspace a:focus-visible,.admin-workspace button:focus-visible,.admin-workspace input:focus-visible,.admin-workspace textarea:focus-visible{outline:3px solid #99cbb9;outline-offset:2px}
+.admin-workspace .notice{background:var(--soft);padding:10px 13px;border-radius:8px;color:var(--accent-dark);font-size:13px;margin:12px 0}
+.admin-workspace .status{display:block;min-height:25px;color:var(--muted)}
+.admin-workspace .status[data-state=error]{color:var(--red);font-weight:700}
+.admin-workspace .status[data-state=success]{color:var(--accent-dark);font-weight:700}
+.admin-workspace .table-wrap{overflow:auto;max-height:400px}
+.admin-workspace table{border-collapse:collapse;width:100%;font-size:13px;text-align:left}
+.admin-workspace td,.admin-workspace th{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.admin-workspace th{background:var(--soft);color:var(--muted);white-space:nowrap;position:sticky;top:0}
+.admin-workspace td{overflow-wrap:anywhere}
+.admin-workspace .hash{font:11px ui-monospace,monospace;overflow-wrap:anywhere;max-width:22em}
+.admin-workspace .list{display:grid;gap:8px;max-height:300px;overflow:auto}
+.admin-workspace .issue{display:flex;align-items:center;justify-content:space-between;gap:15px;background:var(--soft);padding:8px 12px;border-radius:6px;font-size:13px}
+.admin-workspace .issue[data-kind=warning]{background:#fbf4e5;color:var(--warn)}
+.admin-workspace .issue[data-kind=error]{background:#faeeee;color:var(--red)}
+.admin-workspace form{display:grid;gap:13px}
+.admin-workspace form label{display:grid;gap:5px;font-weight:650;color:var(--text)}
+.admin-workspace form input,.admin-workspace form textarea{padding:9px 11px;border-radius:7px;border:1px solid var(--line);background:#fbfdfb;color:var(--text);font:inherit;width:100%;min-width:0}
+.admin-workspace form textarea{resize:vertical;min-height:90px}
+.admin-workspace .meta-grid{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:13px}
+.admin-workspace .tag{font-size:12px;background:var(--soft);color:var(--accent-dark);padding:5px 8px;border-radius:6px}
+@media(max-width:900px){.admin-workspace .content-grid,.admin-workspace .firmware-grid{grid-template-columns:1fr}.admin-workspace .wide{grid-column:auto}}

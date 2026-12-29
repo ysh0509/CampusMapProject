@@ -13,7 +13,7 @@ async def main():
    else:remote.append(route.request.url);await route.abort()
   await page.route('**/*',gate)
   assert (await page.request.get(BASE+'/api/local/static-export',headers={'X-Local-Validation':'true'})).status==401
-  await page.goto(BASE+'/html/admin/admin_login.html');await page.locator('#email').fill('synthetic-admin@example.invalid');await page.locator('#password').fill('synthetic-local-only-2026');await page.locator('#login-btn').click();await page.wait_for_url('**/html/admin/local/local_db_validation.html')
+  await page.goto(BASE+'/html/admin/admin_login.html');await page.locator('#email').fill('synthetic-admin@example.invalid');await page.locator('#password').fill('synthetic-local-only-2026');await page.locator('#login-btn').click();await page.wait_for_url('**/html/admin/local/admin_dashboard.html');await page.goto(BASE+'/html/admin/local/local_db_validation.html')
   assert (await page.request.get(BASE+'/api/local/static-export')).status==403
   await expect(page.locator('#static-export-btn')).to_be_enabled()
   page.on('dialog',lambda d:d.accept())

@@ -2,7 +2,7 @@ services:
   postgres:
     image: postgis/postgis:17-3.5-alpine@sha256:61cb994f576480f5736974e5c9aff965d039d965301bcaec9c7ea72f94b61908
     container_name: campus-flow-local-db
-    restart: unless-stopped
+    restart: "no"
     command: ["postgres", "-c", "timezone=UTC"]
     ports:
       - "127.0.0.1:${CAMPUS_FLOW_DB_PORT:-55432}:5432"

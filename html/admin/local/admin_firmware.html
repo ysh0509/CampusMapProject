@@ -1,0 +1,14 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>펌웨어 관리 | Campus Flow</title><link rel="stylesheet" href="/css/admin/local_admin_shell.css"><link rel="stylesheet" href="/css/admin/local_admin_workspace.css"></head>
+<body><main class="admin-workspace">
+<div class="page-intro"><div><span class="eyebrow">CAMPUS FLOW · FIRMWARE</span><h1>펌웨어 파일 관리</h1><p>ESP32-S3 펌웨어 파일을 로컬 DB 이력 및 무결성 검증과 함께 보관합니다.</p></div><div class="actions"><button id="refresh" type="button">이력 새로고침</button><a href="/html/admin/local/local_operations.html?view=hardware">하드웨어 관리</a></div></div>
+<div class="notice">실장치 전송·OTA 활성화·배포는 연결되지 않았습니다. 파일 등록은 로컬 보관(STAGED)만 수행하고 공개 파일 URL을 생성하지 않습니다.</div>
+<p id="firmware-status" class="status" role="status" aria-live="polite">관리자 세션 및 이력 확인 중…</p>
+<div class="content-grid firmware-grid">
+<section class="card"><h2>새 펌웨어 등록</h2><form id="firmware-form">
+<label>펌웨어 파일 (.bin, 최대 16 MiB)<input id="firmware-file" name="file" type="file" accept=".bin,application/octet-stream" required></label>
+<label>버전<input id="version-input" name="version" type="text" maxlength="80" required placeholder="예: v1.2.0"></label>
+<label>변경 내용<textarea id="desc-input" name="description" maxlength="1000" placeholder="버전 변경 사항"></textarea></label>
+<button id="upload" class="primary" type="submit" disabled>SHA-256 검증 후 로컬 보관</button>
+</form></section>
+<section class="card"><h2>등록 이력</h2><p>최신 최대 100개, 서버에서 검증된 메타데이터입니다.</p><div class="table-wrap"><table><thead><tr><th>버전</th><th>설명</th><th>크기</th><th>SHA-256</th><th>등록 일시</th><th>상태</th></tr></thead><tbody id="history-list"><tr><td colspan="6">조회 중…</td></tr></tbody></table></div></section>
+</div></main><script type="module" src="/js/admin/local/admin-firmware.js"></script></body></html>

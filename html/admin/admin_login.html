@@ -1,40 +1,14 @@
-<!DOCTYPE html>
-<html lang="ko">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Admin Login</title>
-  <link rel="stylesheet" href="auth.css">
-  <link rel="stylesheet" href="admin_premium.css">
-</head>
-<body>
-  <div class="bg-glow">
-    <div class="glow-circle" style="background: #3b82f6; top: -10%; left: -10%;"></div>
-    <div class="glow-circle" style="background: #8b5cf6; bottom: -10%; right: -10%;"></div>
-  </div>
-
-  <div class="auth-card">
-    <h2>관리자 로그인</h2>
-    <p class="desc">계정 정보를 입력하여 접속하세요.</p>
-
-    <div class="field">
-      <label class="label">이메일</label>
-      <input id="email" type="email" placeholder="admin@example.com" />
-    </div>
-
-    <div class="field">
-      <label class="label">비밀번호</label>
-      <input id="password" type="password" placeholder="••••••••" />
-    </div>
-
-    <button id="login-btn" class="btn-primary">로그인</button>
-    <p id="login-error" class="error-msg">이메일 또는 비밀번호가 일치하지 않습니다.</p>
-
-    <a href="#" id="forgot-password-btn" class="btn-link">비밀번호를 잊으셨나요?</a>
-    <a href="/html/admin/admin_signup.html" class="btn-link">계정이 없으신가요? 회원가입</a>
-  </div>
-
-
-  <script type="module" src="../../js/admin/admin_login.js"></script>
-</body>
-</html>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>관리자 로그인 | Campus Flow</title><link rel="stylesheet" href="/css/admin/local_admin_workspace.css"><link rel="stylesheet" href="/css/admin/local_admin_login.css"></head>
+<body><main class="admin-workspace login-workspace"><article class="card login-card">
+<span class="eyebrow">CAMPUS FLOW · LOCAL ADMIN</span><h1>관리자 로그인</h1><p>등록된 로컬 관리자 계정으로 접속하세요.</p>
+<div id="runtime-status" class="notice" role="status">로컬 실행 상태 확인 중…</div>
+<button id="runtime-retry" type="button">실행 상태 다시 확인</button>
+<form id="login-form" autocomplete="on">
+<label for="email">이메일<input id="email" type="email" placeholder="admin@example.com" autocomplete="username" required></label>
+<label for="password">비밀번호<input id="password" type="password" autocomplete="current-password" required></label>
+<button id="login-btn" type="submit" class="primary">로그인</button>
+<p id="login-error" class="status" role="alert" hidden></p>
+</form>
+<p>계정이 없다면 로컬 운영자가 <code>npm run local:admin:bootstrap</code>으로 등록해야 합니다. 비밀번호 재설정은 로컬 계정 관리자에게 문의하세요.</p>
+<a href="/index.html">사용자 지도</a>
+</article></main><script type="module" src="/js/admin/admin_login.js"></script></body></html>
