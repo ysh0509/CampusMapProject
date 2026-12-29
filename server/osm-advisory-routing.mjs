@@ -1,5 +1,7 @@
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
+import {readTransitData} from './transit-public-data.mjs';
+import {readExpandedOsmAdvisory} from './osm-radius-extension.mjs';
 import {loadCampusMapContext} from './campus-outdoor-survey.mjs';
 const seed=name=>readFile(new URL('../database/seed/'+name+'.json',import.meta.url),'utf8').then(JSON.parse);
 const coord=n=>[n.lon,n.lat];
@@ -86,12 +88,13 @@ export function buildOsmAdvisorySnapshot(survey,approaches,topography,verificati
  for(const n of tables.outdoor_nodes)if(n.searchAliases&&n.name.startsWith('보행 지점 '))n.name=n.searchAliases.join(' / ');
  return {source:'OSM_ADVISORY',dynamicState:'NOT_CONNECTED',advisory:true,asOf:survey.asOf,license:survey.license,limitations:['현장 미검증 OSM 기반 예상 경로','혼용도로는 차량 주의','로터스관 영향 구간 및 연결 미확인 출입구 제외','계단 회피는 무장애 인증이 아님','실시간 통제 미연동'],sourceEvidence:{campus:survey.osmQuery,rawVerifiedAt:verification.retrievedAtKST,heldWayIds:[...heldWayIds],componentSizes:componentSizes.sort((a,b)=>b-a),mixedTrafficEdges:tables.outdoor_edges.filter(e=>e.source.mixedTraffic).length},tables};
 }
-export async function readOsmAdvisory(){
+export async function readBaseOsmAdvisory(){
  const [survey,station,extension,topo,raw,footprints,spaces]=await Promise.all(['dgu-seoul-campus-outdoor-osm-evidence','dgu-seoul-station-approach-evidence','dgu-seoul-station-approach-extension-evidence','dgu-seoul-topographic-elevation-evidence','dgu-osm-routing-source-verification','dgu-seoul-campus-building-footprints-osm-evidence','dgu-seoul-campus-public-space-evidence'].map(seed));
  return buildOsmAdvisorySnapshot(survey,[...station.routes,...extension.routes],topo,raw,footprints,spaces);
 }
+export async function readOsmAdvisory(){return readExpandedOsmAdvisory(await readBaseOsmAdvisory());}
 export async function readOsmStaticRelease(){
- const snapshot=await readOsmAdvisory(),context=await loadCampusMapContext(),svgs={};
- const files={'map-data/snapshot.json':digest(snapshot),'map-data/context.json':digest(context)};
- return {snapshot,context,svgs,release:{revision:digest(files),sourceRevision:snapshot.asOf,generatedAt:new Date().toISOString(),dynamicState:'NOT_CONNECTED',sourceMode:'OSM_ADVISORY',files}};
+ const snapshot=await readOsmAdvisory(),context=await loadCampusMapContext(),transit=await readTransitData(),svgs={};
+ const files={'map-data/snapshot.json':digest(snapshot),'map-data/context.json':digest(context),'map-data/transit-network.json':digest(transit)};
+ return {snapshot,context,svgs,transit,release:{revision:digest(files),sourceRevision:snapshot.asOf,generatedAt:new Date().toISOString(),dynamicState:'NOT_CONNECTED',sourceMode:'OSM_ADVISORY',files}};
 }

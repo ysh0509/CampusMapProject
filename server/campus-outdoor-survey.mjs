@@ -90,12 +90,13 @@ function projectPublicSpaces(spaces){
 function projectSurroundingContext(v){
  if(!v)return null;if(v.schemaVersion!=='DGU-SURROUNDING-OSM-REFERENCE-V1'||v.routingEligible!==false)throw Error('Invalid surrounding map evidence');
  const p=x=>Array.isArray(x)&&x.length===2&&x.every(finite)&&Math.abs(x[0])<=180&&Math.abs(x[1])<=90;
- if(v.roads.length>2000||v.buildings.length>2000||v.stations.length>30||v.entrances.length>100)throw Error('Surrounding map size');
+ if(v.roads.length>2000||v.buildings.length>2000||v.stations.length>30||v.entrances.length>100||(v.landmarks?.length??0)>30)throw Error('Surrounding map size');
  const roads={MAJOR:[],LOCAL:[],WALK:[]};
  for(const r of v.roads){if(!Object.hasOwn(roads,r.kind)||!r.lines.every(l=>l.length>=2&&l.every(p)))throw Error('Invalid surrounding road geometry');roads[r.kind].push(...r.lines);}
  const rings=v.buildings.map(b=>b.ring);if(!rings.every(r=>r.length>=4&&r.every(p)&&r[0].every((c,i)=>c===r.at(-1)[i])))throw Error('Invalid surrounding building ring');
  const point=r=>{if(!p(r.coordinate)||typeof r.name!=='string')throw Error('Invalid surrounding point');return {name:r.name.slice(0,100),coordinate:r.coordinate};};
- return {routingEligible:false,bounds:v.bounds,roads,buildingPolygons:rings,stations:v.stations.map(point),entrances:v.entrances.map(point)};
+ if(v.coverage&&(!p(v.coverage.center)||!finite(v.coverage.radiusM)||v.coverage.radiusM<=0||v.coverage.radiusM>2000))throw Error('Invalid coverage radius');
+ return {routingEligible:false,bounds:v.bounds,roads,buildingPolygons:rings,stations:v.stations.map(point),entrances:v.entrances.map(point),coverage:v.coverage??null,landmarks:(v.landmarks||[]).map(point)};
 }
 let contextCache=null;
 export async function loadCampusMapContext(){

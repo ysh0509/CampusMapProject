@@ -117,10 +117,11 @@ async function init() {
 }
 
 function setupAdvisoryPlaces(){
+  map.on('moveend',()=>{if(state.start.type==='outdoor'||state.end.type==='outdoor')renderOutdoor(state.outdoorPathSet);});
   const intro=document.querySelector('.landing-content p');if(intro)intro.textContent='OSM 원본 기반 예상 실외 보행 경로입니다. 현장 미검증이며 실제 통행 제한을 우선하세요.';
   document.querySelectorAll('.toggle[data-type=indoor]').forEach(b=>{b.disabled=true;b.title='실내 경로는 검토된 평면도 및 DB에서만 제공';});
   document.querySelectorAll('.header-active').forEach(a=>a.href=location.href);
-  if(staticRelease){document.querySelectorAll('a[href*="map_indoor"],a[href*="navigate"],.landing-btns .btn-secondary').forEach(el=>el.style.display='none');}
+  if(staticRelease){document.querySelectorAll('a[href*="map_indoor"],a[href*="navigate"],.landing-btns .btn-secondary:not(.transit-entry)').forEach(el=>el.style.display='none');}
   for(const key of ['start','end']){
     const select=document.getElementById(key+'OsmPlace');select.parentElement.hidden=false;
     const pois=state.outdoorPois.filter(p=>p.routing_node_id).sort((a,b)=>a.label.localeCompare(b.label,'ko'));
@@ -132,6 +133,12 @@ function setupAdvisoryPlaces(){
       refreshRequestGraph();renderOutdoor();setStatus(id?select.options[select.selectedIndex].textContent+' 선택 완료':advisoryMessage);
       if(id){const n=state.graph.nodeMap.get(id);if(n)map.panTo([n.lat,n.lng]);}
     });
+  }
+  // Subway handoff is a selection of the already verified outdoor source node,
+  // never a synthetic station/entrance link. Invalid parameters do nothing.
+  if(new URLSearchParams(location.search).get('start')==='osm-3403067521'){
+    const select=document.getElementById('startOsmPlace');
+    if([...select.options].some(o=>o.value==='out_osm-3403067521')){select.value='out_osm-3403067521';select.dispatchEvent(new Event('change'));}
   }
 }
 
@@ -423,14 +430,16 @@ function updateSelectionLabels(){for(const key of ['start','end']){const el=docu
 function renderOutdoor(pathSet = null) {
   if (!state.graph) return;
   updateSelectionLabels();state.outdoorPathSet = pathSet;
+  const visibleBounds=advisoryView?map.getBounds().pad(.2):null;
   state.graph.nodeMap.forEach(n => {
     if (n.type !== 'outdoor') return;
     const isStart = state.start.id === n.id;
     const isEnd = state.end.id === n.id;
     if(n.virtual&&!isStart&&!isEnd)return;
-    const shouldShow = !pathSet || pathSet.has(n.id) || isStart || isEnd;
+    const shouldShow = (isStart||isEnd||(!visibleBounds||visibleBounds.contains([n.lat,n.lng]))&&(!pathSet||pathSet.has(n.id)));
     let marker = state.markerByNodeId.get(n.id);
 
+    if (!marker&&!shouldShow)return;
     if (!marker) {
       marker = L.circleMarker([n.lat, n.lng],{bubblingMouseEvents:false});
       if(advisoryView){const title=document.createElement('span');title.textContent=n.name||'OSM 보행 지점';marker.bindTooltip(title);}

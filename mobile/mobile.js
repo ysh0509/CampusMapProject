@@ -59,6 +59,7 @@ async function init() {
         setReferenceMode(snapshot.referenceOnly);
         if(advisoryView){searchInput.placeholder='건물 주변 보행 지점, 역 검색';currentModeText.href='../html/campus/map_outdoor.html?source=osm';}
         bindEvents();
+        if(advisoryView)map.on('moveend',()=>{if(state.isMapSelectMode)renderSelectionMarkers();});
         subscribeCampusSnapshot(async snapshot=>{
           const wasReference=Boolean(state.snapshot?.referenceOnly);state.snapshot=snapshot;state.indoorNodes=snapshot.tables.indoor_nodes;state.buildings=snapshot.tables.buildings;state.floors=snapshot.tables.floors;state.outdoorNodes=snapshot.tables.outdoor_nodes;buildUnifiedNodeMap();renderCampusBase(map,snapshot.tables,{passivePois:true,referenceOnly:Boolean(snapshot.referenceOnly)});
           const request=materializeOutdoorRequest(snapshot,state);state.graph=request.graph;
@@ -185,7 +186,8 @@ function setReferenceMode(value){
 }
 function renderSelectionMarkers(){
     state.markerLayer.clearLayers();if(state.snapshot?.referenceOnly)return;
-    for(const node of state.outdoorNodes){const lat=Number(node.lat),lng=Number(node.lng);if(!Number.isFinite(lat)||!Number.isFinite(lng))continue;
+    const bounds=advisoryView?map.getBounds().pad(.2):null;
+    for(const node of state.outdoorNodes){const lat=Number(node.lat),lng=Number(node.lng);if(!Number.isFinite(lat)||!Number.isFinite(lng)||bounds&&!bounds.contains([lat,lng]))continue;
       const id='out_'+node.id,marker=L.circleMarker([lat,lng],{radius:5,weight:1.5,color:'#fff',fillColor:'#176b63',fillOpacity:1,bubblingMouseEvents:false});
       const title=document.createElement('span');title.textContent=node.name||'승인 노드';marker.bindTooltip(title);marker.on('click',()=>window.selectNode(id,title.textContent));state.markerLayer.addLayer(marker);
     }

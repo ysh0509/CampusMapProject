@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import {readFile,mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
-import {readOsmAdvisory,readOsmStaticRelease,heldWayIds} from '../../server/osm-advisory-routing.mjs';
+import {readBaseOsmAdvisory,readOsmAdvisory,readOsmStaticRelease,heldWayIds} from '../../server/osm-advisory-routing.mjs';
 import {writeStaticRelease} from '../../server/static-map-release.mjs';
 import {buildRoutingGraph} from '../../js/campus/graph_manager.js';
 import {findRoutes} from '../../js/campus/pathfinder.js';
 const json=async name=>JSON.parse(await readFile(new URL('../../'+name,import.meta.url)));
 test('exact OSM dataset, separated advisory routes and source binding',async()=>{
- const s=await readOsmAdvisory(),raw=await json('database/seed/dgu-osm-routing-source-verification.json');
+ const s=await readBaseOsmAdvisory(),raw=await json('database/seed/dgu-osm-routing-source-verification.json');
  assert.deepEqual(s,await json('assets/reference/osm-routing.json'));
  assert.equal(s.source,'OSM_ADVISORY');assert.equal(s.advisory,true);
  assert.equal(s.tables.outdoor_nodes.length,238);assert.equal(s.tables.outdoor_edges.length,252);
@@ -41,6 +41,19 @@ test('actual source route from exit 8; explicit stairs avoidance and disconnecte
 });
 test('static advisory release is explicit, content-addressed, no DB/admin data',async()=>{
  const dir=await mkdtemp(path.join(tmpdir(),'osm-advisory-test-'));
- try{const dest=path.join(dir,'public'),d=await readOsmStaticRelease();await writeStaticRelease(dest,d);assert.equal(d.release.sourceMode,'OSM_ADVISORY');assert.match(await readFile(path.join(dest,'index.html'),'utf8'),/OSM 실외 예상 경로 252개/);await assert.rejects(readFile(path.join(dest,'html/admin/local/admin_dashboard.html')));assert.match(await readFile(path.join(dest,'js/campus/runtime-mode.js'),'utf8'),/"sourceMode":"OSM_ADVISORY"/);}
+ try{const dest=path.join(dir,'public'),d=await readOsmStaticRelease();await writeStaticRelease(dest,d);assert.equal(d.release.sourceMode,'OSM_ADVISORY');assert.ok(d.release.files['map-data/transit-network.json']);assert.equal(JSON.parse(await readFile(path.join(dest,'map-data/transit-network.json'),'utf8')).stations.length,21);assert.match(await readFile(path.join(dest,'index.html'),'utf8'),/OSM 실외 예상 경로 1897개/);await assert.rejects(readFile(path.join(dest,'html/admin/local/admin_dashboard.html')));assert.match(await readFile(path.join(dest,'js/campus/runtime-mode.js'),'utf8'),/"sourceMode":"OSM_ADVISORY"/);}
  finally{await rm(dir,{recursive:true,force:true});}
+});
+
+test('800m radius expansion binds every new edge to raw OSM and both stores to explicitly labeled nearby points',async()=>{
+ const {readRadiusExtension}=await import('../../server/osm-radius-extension.mjs'),{extendOsmAdvisory}=await import('../../js/campus/osm-radius-graph.js');
+ const base=await readBaseOsmAdvisory(),ext=await readRadiusExtension(base),s=await readOsmAdvisory(),proof=await json('database/seed/dgu-starbucks-radius-extension-evidence.json');
+ assert.deepEqual(ext,await json('assets/reference/osm-radius-graph.json'));assert.deepEqual(extendOsmAdvisory(base,ext),s);
+ assert.equal(s.tables.outdoor_nodes.length,1758);assert.equal(s.tables.outdoor_edges.length,1897);assert.deepEqual(s.sourceEvidence.componentSizes,[1754,2,2]);
+ assert.equal(ext.scope.radiusM,800);assert.equal(ext.edges.length,1645);
+ const graph=buildRoutingGraph(s.tables);
+ for(const e of ext.edges){const [id,version,a,b]=e;assert.equal(proof.ways[id].version,version);assert.ok(proof.ways[id].nodeIds.some((v,i)=>v===a&&proof.ways[id].nodeIds[i+1]===b));}
+ for(const store of ext.stores){const point=s.tables.outdoor_pois.find(p=>p.source_id==='store-'+store.id),near=s.tables.outdoor_pois.find(p=>p.source_id==='store-near-'+store.id);assert.equal(point.routing_node_id,null);assert.equal(near.notEntrance,true);assert.ok(findRoutes(graph,'out_'+near.routing_node_id,'out_osm-2771834434',['optimal'])[0].found);}
+ assert.ok(!s.tables.outdoor_nodes.some(n=>n.id==='osm-2772185607'));
+ const ctx=await json('assets/reference/context.json');assert.equal(ctx.surrounding.coverage.radiusM,800);assert.equal(ctx.surrounding.landmarks.length,2);assert.ok(Object.values(ctx.surrounding.roads).flat().length>900);
 });

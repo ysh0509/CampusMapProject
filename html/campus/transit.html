@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f4f7f5">
+<title>캠퍼스맵 · 지하철 환승 길찾기</title>
+<link rel="icon" type="image/png" href="../../assets/images/favicon.png">
+<link rel="stylesheet" href="../../css/campus/transit.css">
+<script type="module" src="../../js/campus/transit.js"></script>
+</head>
+<body>
+<header class="topbar"><a class="brand" href="../../index.html"><b>D</b><span>동국대 캠퍼스맵<small>서울캠퍼스</small></span></a><a id="campusLink" class="text-link" href="map_outdoor.html?source=osm">캠퍼스 보행 지도 ↗</a></header>
+<main>
+<section class="intro"><p class="eyebrow">DONGGUK · SUBWAY</p><h1>지하철 환승 길찾기</h1><p class="lead">충무로·동대입구를 중심으로 앞뒤 3개 역, 실제 환승을 위한 인접 노선 연결을 제공합니다.</p>
+<div class="chips"><span>3호선 안국~옥수</span><span>4호선 혜화~서울역</span><span>DB 없이 동작</span></div></section>
+<aside class="notice" role="note"><strong>실시간 안내와 구분</strong><span>역 순서와 환승 가능 노선은 원천 자료를 바탕으로 표시합니다. 실제 열차 운행·대기·환승 소요시간, 역사 내부 통로와 무장애 접근은 제공하지 않습니다.</span></aside>
+<div id="transitStatus" role="status" aria-live="polite" class="status">노선 데이터를 불러오는 중…</div>
+<div class="workspace">
+<section class="panel planner" aria-labelledby="planTitle">
+<h2 id="planTitle">경로 탐색</h2>
+<form id="plannerForm">
+<div class="form-grid"><label>출발역<select id="fromStation" required disabled></select></label><label>이용 중인 노선<select id="fromLine" disabled><option value="">자동 선택</option></select></label>
+<label>도착역<select id="toStation" required disabled></select></label><label>도착할 노선<select id="toLine" disabled><option value="">자동 선택</option></select></label></div>
+<fieldset><legend>탐색 기준</legend><label><input type="radio" name="priority" value="transfers" checked> 최소 환승</label><label><input type="radio" name="priority" value="stops"> 최소 이동 정거장</label></fieldset>
+<button id="runTransit" type="submit" disabled>환승 경로 계산</button>
+</form>
+<div id="routeResult" class="route-result" aria-live="polite"></div>
+</section>
+<section class="panel map-panel" aria-labelledby="mapTitle">
+<h2 id="mapTitle">역 위치 및 연결</h2><p class="muted">OSM 정차 위치 기반 개략도 · 선은 역 사이의 연결 관계이며 실제 선로 형상이 아닙니다.</p>
+<div class="map-scroll"><svg id="transitMap" viewBox="0 0 900 650" role="img" aria-label="안국 옥수 혜화 서울역 사이의 지하철 노선 및 환승 연결 개략도"></svg></div>
+<div id="lineLegend" class="legend"></div><p class="muted">굵은 선: 요청한 3·4호선 / 가는 점선: 환승 연결 구간 / 원: 역 대표 정차 위치</p>
+</section>
+</div>
+<section class="panel" aria-labelledby="stationTitle"><div class="section-head"><h2 id="stationTitle">역별 환승 목록</h2><p id="stationCount" class="muted"></p></div><p class="muted">목록의 나머지 환승 노선은 표시만 하며 탐색 범위 밖 이동을 임의로 연결하지 않습니다.</p><div id="stationList" class="station-grid"></div></section>
+<section class="panel handoff" aria-labelledby="handoffTitle"><h2 id="handoffTitle">캠퍼스로 이동</h2><h3>충무로역</h3><p>역 내부 안내 표지에 따라 8번 출구로 이동한 뒤, 아래 링크를 열면 별도 실외 길찾기에서 ‘충무로역 8번 출구’가 출발점으로 선택됩니다. 지하철 정차 위치에서 출구까지의 연결은 계산하지 않습니다.</p><a id="handoffLink" href="map_outdoor.html?source=osm&amp;start=osm-3403067521" class="text-link">OSM 실외 보행 길찾기 ↗</a><h3>동대입구역</h3><p>6번 출구 방향은 로터스관 공사 영향으로 캠퍼스 보행 연결을 보류합니다. 현장 통제와 공식 안내를 확인하세요.</p></section>
+<footer>데이터: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors (ODbL)</a> · 참고 <a href="https://data.seoul.go.kr/dataList/OA-22521/S/1/datasetView.do">서울교통공사 환승정보</a> · <span id="dataAsOf"></span></footer>
+</main>
+</body>
+</html>

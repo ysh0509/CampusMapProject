@@ -1,0 +1,1533 @@
+{
+  "schema": "DGU_TRANSIT_NETWORK_V1",
+  "asOf": "2026-12-30",
+  "license": "ODbL 1.0",
+  "attribution": "© OpenStreetMap contributors",
+  "source": {
+    "osmApi": "https://api.openstreetmap.org/api/0.6/",
+    "osmWikiRouteIndex": "https://wiki.openstreetmap.org/wiki/Seoul_Subway",
+    "officialTransferReference": "https://data.seoul.go.kr/dataList/OA-22521/S/1/datasetView.do",
+    "officialMetroStationReference": "https://www.data.go.kr/data/15058404/openapi.do",
+    "officialOksuTransfer": "https://mediahub.seoul.go.kr/archives/2019793",
+    "officialSeoulStationTransfer": "https://mediahub.seoul.go.kr/archives/2019512",
+    "coordinateMeaning": "OSM railway=stop 정차 좌표, 출입구·환승통로가 아님",
+    "trackGeometry": "NOT_PROVIDED; schematic station adjacency only",
+    "time": "NOT_PROVIDED; no live timetable, fare, actual transfer duration"
+  },
+  "scope": {
+    "radiusStations": 3,
+    "centers": [
+      "충무로",
+      "동대입구"
+    ],
+    "coreLineStationIds": {
+      "3": [
+        "안국",
+        "종로3가",
+        "을지로3가",
+        "충무로",
+        "동대입구",
+        "약수",
+        "금호",
+        "옥수"
+      ],
+      "4": [
+        "혜화",
+        "동대문",
+        "동대문역사문화공원",
+        "충무로",
+        "명동",
+        "회현",
+        "서울역"
+      ]
+    },
+    "coreStationCount": 14,
+    "connectorPolicy": "1·2·5·6호선의 실제 연속 환승 연결만 제한적으로 포함; 외부 환승노선은 표기만",
+    "pedestrianIntegration": "역 내부 통로·개찰구 및 출입구 연결 미검증. 충무로역 도착 후 별도 8번 출구 OSM 실외 길찾기. 동대입구 6번 출구 방향 공사로 보행 연결 보류."
+  },
+  "stations": [
+    {
+      "id": "안국",
+      "name": "안국",
+      "kind": "core",
+      "coordinate": [
+        126.9862272,
+        37.5768286
+      ],
+      "representativeOsmNodeId": "414685965",
+      "lines": [
+        "3"
+      ],
+      "externalTransfers": []
+    },
+    {
+      "id": "종로3가",
+      "name": "종로3가",
+      "kind": "core",
+      "coordinate": [
+        126.9916922,
+        37.5720185
+      ],
+      "representativeOsmNodeId": "3833429767",
+      "lines": [
+        "1",
+        "3",
+        "5"
+      ],
+      "externalTransfers": []
+    },
+    {
+      "id": "을지로3가",
+      "name": "을지로3가",
+      "kind": "core",
+      "coordinate": [
+        126.9925882,
+        37.5663629
+      ],
+      "representativeOsmNodeId": "5930698986",
+      "lines": [
+        "2",
+        "3"
+      ],
+      "externalTransfers": []
+    },
+    {
+      "id": "충무로",
+      "name": "충무로",
+      "kind": "core",
+      "coordinate": [
+        126.9948063,
+        37.5606488
+      ],
+      "representativeOsmNodeId": "3833429777",
+      "lines": [
+        "3",
+        "4"
+      ],
+      "externalTransfers": []
+    },
+    {
+      "id": "동대입구",
+      "name": "동대입구",
+      "kind": "core",
+      "coordinate": [
+        127.0057659,
+        37.5590197
+      ],
+      "representativeOsmNodeId": "355173044",
+      "lines": [
+        "3"
+      ],
+      "externalTransfers": []
+    },
+    {
+      "id": "약수",
+      "name": "약수",
+      "kind": "core",
+      "coordinate": [
+        127.0105499,
+        37.5548296
+      ],
+      "representativeOsmNodeId": "5933896999",
+      "lines": [
+        "3",
+        "6"
+      ],
+      "externalTransfers": []
+    },
+    {
+      "id": "금호",
+      "name": "금호",
+      "kind": "core",
+      "coordinate": [
+        127.0158595,
+        37.5480153
+      ],
+      "representativeOsmNodeId": "355173067",
+      "lines": [
+        "3"
+      ],
+      "externalTransfers": []
+    },
+    {
+      "id": "옥수",
+      "name": "옥수",
+      "kind": "core",
+      "coordinate": [
+        127.0178475,
+        37.5408763
+      ],
+      "representativeOsmNodeId": "660843668",
+      "lines": [
+        "3"
+      ],
+      "externalTransfers": [
+        {
+          "line": "경의중앙선",
+          "routeMasterId": "8667957",
+          "evidence": [
+            {
+              "osmRelationId": "5993211",
+              "version": 107,
+              "stop": {
+                "osmNodeId": "5893030190",
+                "version": 5,
+                "name": "옥수",
+                "coordinate": [
+                  127.0178962,
+                  37.5399339
+                ],
+                "stopIndex": 23,
+                "role": "stop"
+              }
+            },
+            {
+              "osmRelationId": "5993212",
+              "version": 108,
+              "stop": {
+                "osmNodeId": "5893030191",
+                "version": 5,
+                "name": "옥수",
+                "coordinate": [
+                  127.019613,
+                  37.5410818
+                ],
+                "stopIndex": 28,
+                "role": "stop"
+              }
+            }
+          ],
+          "routingEligible": false
+        }
+      ]
+    },
+    {
+      "id": "혜화",
+      "name": "혜화",
+      "kind": "core",
+      "coordinate": [
+        127.0019312,
+        37.5821434
+      ],
+      "representativeOsmNodeId": "355173201",
+      "lines": [
+        "4"
+      ],
+      "externalTransfers": []
+    },
+    {
+      "id": "동대문",
+      "name": "동대문",
+      "kind": "core",
+      "coordinate": [
+        127.0093746,
+        37.5707564
+      ],
+      "representativeOsmNodeId": "3833429765",
+      "lines": [
+        "1",
+        "4"
+      ],
+      "externalTransfers": []
+    },
+    {
+      "id": "동대문역사문화공원",
+      "name": "동대문역사문화공원",
+      "kind": "core",
+      "coordinate": [
+        127.0080476,
+        37.5652027
+      ],
+      "representativeOsmNodeId": "355173208",
+      "lines": [
+        "2",
+        "4",
+        "5"
+      ],
+      "externalTransfers": []
+    },
+    {
+      "id": "명동",
+      "name": "명동",
+      "kind": "core",
+      "coordinate": [
+        126.9862899,
+        37.5609174
+      ],
+      "representativeOsmNodeId": "355173195",
+      "lines": [
+        "4"
+      ],
+      "externalTransfers": []
+    },
+    {
+      "id": "회현",
+      "name": "회현",
+      "kind": "core",
+      "coordinate": [
+        126.978436,
+        37.5587614
+      ],
+      "representativeOsmNodeId": "3832931179",
+      "lines": [
+        "4"
+      ],
+      "externalTransfers": []
+    },
+    {
+      "id": "서울역",
+      "name": "서울역",
+      "kind": "core",
+      "coordinate": [
+        126.9724492,
+        37.552576
+      ],
+      "representativeOsmNodeId": "7366159452",
+      "lines": [
+        "1",
+        "4"
+      ],
+      "externalTransfers": [
+        {
+          "line": "경의중앙선",
+          "routeMasterId": "8667957",
+          "evidence": [
+            {
+              "osmRelationId": "8667955",
+              "version": 43,
+              "stop": {
+                "osmNodeId": "5893288219",
+                "version": 15,
+                "name": "서울역",
+                "coordinate": [
+                  126.9712392,
+                  37.5572572
+                ],
+                "stopIndex": 21,
+                "role": "stop"
+              }
+            },
+            {
+              "osmRelationId": "8667956",
+              "version": 40,
+              "stop": {
+                "osmNodeId": "5893288219",
+                "version": 15,
+                "name": "서울역",
+                "coordinate": [
+                  126.9712392,
+                  37.5572572
+                ],
+                "stopIndex": 0,
+                "role": "stop"
+              }
+            }
+          ],
+          "routingEligible": false
+        },
+        {
+          "line": "공항철도",
+          "routeMasterId": "7919001",
+          "evidence": [
+            {
+              "osmRelationId": "2911378",
+              "version": 78,
+              "stop": {
+                "osmNodeId": "5641915706",
+                "version": 17,
+                "name": "서울역",
+                "coordinate": [
+                  126.9698126,
+                  37.5541059
+                ],
+                "stopIndex": 13,
+                "role": "stop"
+              }
+            },
+            {
+              "osmRelationId": "7919000",
+              "version": 47,
+              "stop": {
+                "osmNodeId": "5641915798",
+                "version": 16,
+                "name": "서울역",
+                "coordinate": [
+                  126.9699195,
+                  37.5540952
+                ],
+                "stopIndex": 0,
+                "role": "stop"
+              }
+            }
+          ],
+          "routingEligible": false
+        },
+        {
+          "line": "GTX-A",
+          "routeMasterId": "17443066",
+          "evidence": [
+            {
+              "osmRelationId": "18828088",
+              "version": 5,
+              "stop": {
+                "osmNodeId": "12455789594",
+                "version": 5,
+                "name": "서울역",
+                "coordinate": [
+                  126.9725012,
+                  37.5553864
+                ],
+                "stopIndex": 0,
+                "role": "stop_entry_only"
+              }
+            },
+            {
+              "osmRelationId": "18828089",
+              "version": 5,
+              "stop": {
+                "osmNodeId": "12455789593",
+                "version": 5,
+                "name": "서울역",
+                "coordinate": [
+                  126.9726267,
+                  37.5553613
+                ],
+                "stopIndex": 4,
+                "role": "stop_exit_only"
+              }
+            }
+          ],
+          "routingEligible": false
+        }
+      ]
+    },
+    {
+      "id": "시청",
+      "name": "시청",
+      "kind": "transfer-connector",
+      "coordinate": [
+        126.977135,
+        37.5663105
+      ],
+      "representativeOsmNodeId": "3833430101",
+      "lines": [
+        "1",
+        "2"
+      ],
+      "externalTransfers": []
+    },
+    {
+      "id": "종각",
+      "name": "종각",
+      "kind": "transfer-connector",
+      "coordinate": [
+        126.9842395,
+        37.5702032
+      ],
+      "representativeOsmNodeId": "3833429822",
+      "lines": [
+        "1"
+      ],
+      "externalTransfers": []
+    },
+    {
+      "id": "종로5가",
+      "name": "종로5가",
+      "kind": "transfer-connector",
+      "coordinate": [
+        127.0030709,
+        37.5710332
+      ],
+      "representativeOsmNodeId": "3833430104",
+      "lines": [
+        "1"
+      ],
+      "externalTransfers": []
+    },
+    {
+      "id": "을지로입구",
+      "name": "을지로입구",
+      "kind": "transfer-connector",
+      "coordinate": [
+        126.9826037,
+        37.5659239
+      ],
+      "representativeOsmNodeId": "5935738081",
+      "lines": [
+        "2"
+      ],
+      "externalTransfers": []
+    },
+    {
+      "id": "을지로4가",
+      "name": "을지로4가",
+      "kind": "transfer-connector",
+      "coordinate": [
+        126.9980036,
+        37.5665958
+      ],
+      "representativeOsmNodeId": "5935738066",
+      "lines": [
+        "2",
+        "5"
+      ],
+      "externalTransfers": []
+    },
+    {
+      "id": "신당",
+      "name": "신당",
+      "kind": "transfer-connector",
+      "coordinate": [
+        127.0198113,
+        37.5656114
+      ],
+      "representativeOsmNodeId": "5935738300",
+      "lines": [
+        "2",
+        "6"
+      ],
+      "externalTransfers": []
+    },
+    {
+      "id": "청구",
+      "name": "청구",
+      "kind": "transfer-connector",
+      "coordinate": [
+        127.0136945,
+        37.5602418
+      ],
+      "representativeOsmNodeId": "6039314320",
+      "lines": [
+        "5",
+        "6"
+      ],
+      "externalTransfers": []
+    }
+  ],
+  "lines": [
+    {
+      "id": "3",
+      "name": "3호선",
+      "color": "#EF7C1C",
+      "kind": "core",
+      "routeMasterId": "7879839",
+      "stationIds": [
+        "안국",
+        "종로3가",
+        "을지로3가",
+        "충무로",
+        "동대입구",
+        "약수",
+        "금호",
+        "옥수"
+      ],
+      "directions": [
+        {
+          "osmRelationId": "443803",
+          "version": 80,
+          "name": "수도권 전철 3호선: 대화 → 오금",
+          "directionStationIds": [
+            "안국",
+            "종로3가",
+            "을지로3가",
+            "충무로",
+            "동대입구",
+            "약수",
+            "금호",
+            "옥수"
+          ],
+          "orderedStops": [
+            {
+              "osmNodeId": "414685965",
+              "version": 15,
+              "name": "안국",
+              "coordinate": [
+                126.9862272,
+                37.5768286
+              ],
+              "stopIndex": 19,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "3833429767",
+              "version": 8,
+              "name": "종로3가",
+              "coordinate": [
+                126.9916922,
+                37.5720185
+              ],
+              "stopIndex": 20,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "5930698986",
+              "version": 7,
+              "name": "을지로3가",
+              "coordinate": [
+                126.9925882,
+                37.5663629
+              ],
+              "stopIndex": 21,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "3833429777",
+              "version": 3,
+              "name": "충무로",
+              "coordinate": [
+                126.9948063,
+                37.5606488
+              ],
+              "stopIndex": 22,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "355173044",
+              "version": 15,
+              "name": "동대입구",
+              "coordinate": [
+                127.0057659,
+                37.5590197
+              ],
+              "stopIndex": 23,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "5933896999",
+              "version": 3,
+              "name": "약수",
+              "coordinate": [
+                127.0105499,
+                37.5548296
+              ],
+              "stopIndex": 24,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "355173067",
+              "version": 15,
+              "name": "금호",
+              "coordinate": [
+                127.0158595,
+                37.5480153
+              ],
+              "stopIndex": 25,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "660843668",
+              "version": 12,
+              "name": "옥수",
+              "coordinate": [
+                127.0178475,
+                37.5408763
+              ],
+              "stopIndex": 26,
+              "role": "stop"
+            }
+          ]
+        },
+        {
+          "osmRelationId": "4729445",
+          "version": 76,
+          "name": "수도권 전철 3호선: 오금 → 대화",
+          "directionStationIds": [
+            "옥수",
+            "금호",
+            "약수",
+            "동대입구",
+            "충무로",
+            "을지로3가",
+            "종로3가",
+            "안국"
+          ],
+          "orderedStops": [
+            {
+              "osmNodeId": "6033544408",
+              "version": 3,
+              "name": "옥수",
+              "coordinate": [
+                127.0170475,
+                37.5425021
+              ],
+              "stopIndex": 17,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "6033544411",
+              "version": 1,
+              "name": "금호",
+              "coordinate": [
+                127.01593,
+                37.5480416
+              ],
+              "stopIndex": 18,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "6033544415",
+              "version": 1,
+              "name": "약수",
+              "coordinate": [
+                127.0106059,
+                37.5548888
+              ],
+              "stopIndex": 19,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "6033544418",
+              "version": 1,
+              "name": "동대입구",
+              "coordinate": [
+                127.0057565,
+                37.5590786
+              ],
+              "stopIndex": 20,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "7171445626",
+              "version": 3,
+              "name": "충무로",
+              "coordinate": [
+                126.9935474,
+                37.561972
+              ],
+              "stopIndex": 21,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "6033544618",
+              "version": 4,
+              "name": "을지로3가",
+              "coordinate": [
+                126.9926834,
+                37.5663661
+              ],
+              "stopIndex": 22,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "6033544620",
+              "version": 2,
+              "name": "종로3가",
+              "coordinate": [
+                126.9918063,
+                37.572018
+              ],
+              "stopIndex": 23,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "6033544425",
+              "version": 1,
+              "name": "안국",
+              "coordinate": [
+                126.986195,
+                37.5768752
+              ],
+              "stopIndex": 24,
+              "role": "stop"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "4",
+      "name": "4호선",
+      "color": "#00A4E3",
+      "kind": "core",
+      "routeMasterId": "7625893",
+      "stationIds": [
+        "혜화",
+        "동대문",
+        "동대문역사문화공원",
+        "충무로",
+        "명동",
+        "회현",
+        "서울역"
+      ],
+      "directions": [
+        {
+          "osmRelationId": "2718884",
+          "version": 103,
+          "name": "수도권 전철 4호선: 불암산 → 오이도",
+          "directionStationIds": [
+            "혜화",
+            "동대문",
+            "동대문역사문화공원",
+            "충무로",
+            "명동",
+            "회현",
+            "서울역"
+          ],
+          "orderedStops": [
+            {
+              "osmNodeId": "355173201",
+              "version": 21,
+              "name": "혜화(서울대학교병원)",
+              "coordinate": [
+                127.0019312,
+                37.5821434
+              ],
+              "stopIndex": 11,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "3833429765",
+              "version": 11,
+              "name": "동대문",
+              "coordinate": [
+                127.0093746,
+                37.5707564
+              ],
+              "stopIndex": 12,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "355173208",
+              "version": 26,
+              "name": "동대문역사문화공원",
+              "coordinate": [
+                127.0080476,
+                37.5652027
+              ],
+              "stopIndex": 13,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "3833429779",
+              "version": 3,
+              "name": "충무로",
+              "coordinate": [
+                126.9926025,
+                37.5610655
+              ],
+              "stopIndex": 14,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "355173195",
+              "version": 17,
+              "name": "명동",
+              "coordinate": [
+                126.9862899,
+                37.5609174
+              ],
+              "stopIndex": 15,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "3832931179",
+              "version": 5,
+              "name": "회현(남대문시장)",
+              "coordinate": [
+                126.978436,
+                37.5587614
+              ],
+              "stopIndex": 16,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "7366159452",
+              "version": 5,
+              "name": "서울역",
+              "coordinate": [
+                126.9724492,
+                37.552576
+              ],
+              "stopIndex": 17,
+              "role": "stop"
+            }
+          ]
+        },
+        {
+          "osmRelationId": "4744311",
+          "version": 98,
+          "name": "수도권 전철 4호선: 오이도 → 불암산",
+          "directionStationIds": [
+            "서울역",
+            "회현",
+            "명동",
+            "충무로",
+            "동대문역사문화공원",
+            "동대문",
+            "혜화"
+          ],
+          "orderedStops": [
+            {
+              "osmNodeId": "6036161326",
+              "version": 9,
+              "name": "서울역",
+              "coordinate": [
+                126.9728194,
+                37.5538898
+              ],
+              "stopIndex": 30,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "6036161314",
+              "version": 4,
+              "name": "회현",
+              "coordinate": [
+                126.9784798,
+                37.5587396
+              ],
+              "stopIndex": 31,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "6036160340",
+              "version": 4,
+              "name": "명동",
+              "coordinate": [
+                126.9862943,
+                37.5608738
+              ],
+              "stopIndex": 32,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "6036160335",
+              "version": 5,
+              "name": "충무로",
+              "coordinate": [
+                126.9958089,
+                37.561605
+              ],
+              "stopIndex": 33,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "6036160332",
+              "version": 6,
+              "name": "동대문역사문화공원",
+              "coordinate": [
+                127.0080864,
+                37.5651755
+              ],
+              "stopIndex": 34,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "6036160329",
+              "version": 5,
+              "name": "동대문",
+              "coordinate": [
+                127.0094174,
+                37.5707737
+              ],
+              "stopIndex": 35,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "6036160873",
+              "version": 3,
+              "name": "혜화",
+              "coordinate": [
+                127.0019799,
+                37.5821461
+              ],
+              "stopIndex": 36,
+              "role": "stop"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "1",
+      "name": "1호선",
+      "color": "#004A85",
+      "kind": "transfer-connector",
+      "routeMasterId": "8691899",
+      "stationIds": [
+        "서울역",
+        "시청",
+        "종각",
+        "종로3가",
+        "종로5가",
+        "동대문"
+      ],
+      "directions": [
+        {
+          "osmRelationId": "8691898",
+          "version": 104,
+          "name": "수도권 전철 1호선: 인천 → 소요산",
+          "directionStationIds": [
+            "서울역",
+            "시청",
+            "종각",
+            "종로3가",
+            "종로5가",
+            "동대문"
+          ],
+          "orderedStops": [
+            {
+              "osmNodeId": "8675959918",
+              "version": 9,
+              "name": "서울역",
+              "coordinate": [
+                126.9726683,
+                37.5572483
+              ],
+              "stopIndex": 28,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "3833430101",
+              "version": 14,
+              "name": "시청",
+              "coordinate": [
+                126.977135,
+                37.5663105
+              ],
+              "stopIndex": 29,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "3833429822",
+              "version": 2,
+              "name": "종각",
+              "coordinate": [
+                126.9842395,
+                37.5702032
+              ],
+              "stopIndex": 30,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "3833430103",
+              "version": 11,
+              "name": "종로3가",
+              "coordinate": [
+                126.9933319,
+                37.5704988
+              ],
+              "stopIndex": 31,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "3833430104",
+              "version": 10,
+              "name": "종로5가",
+              "coordinate": [
+                127.0030709,
+                37.5710332
+              ],
+              "stopIndex": 32,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "3833430063",
+              "version": 6,
+              "name": "동대문",
+              "coordinate": [
+                127.0121562,
+                37.5720439
+              ],
+              "stopIndex": 33,
+              "role": "stop"
+            }
+          ]
+        },
+        {
+          "osmRelationId": "8691809",
+          "version": 105,
+          "name": "수도권 전철 1호선: 소요산 → 인천",
+          "directionStationIds": [
+            "동대문",
+            "종로5가",
+            "종로3가",
+            "종각",
+            "시청",
+            "서울역"
+          ],
+          "orderedStops": [
+            {
+              "osmNodeId": "3833430060",
+              "version": 7,
+              "name": "동대문",
+              "coordinate": [
+                127.0099593,
+                37.5715049
+              ],
+              "stopIndex": 28,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "355172742",
+              "version": 19,
+              "name": "종로5가",
+              "coordinate": [
+                127.0011763,
+                37.5709298
+              ],
+              "stopIndex": 29,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "3426724597",
+              "version": 13,
+              "name": "종로3가",
+              "coordinate": [
+                126.9908321,
+                37.5703357
+              ],
+              "stopIndex": 30,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "660871450",
+              "version": 18,
+              "name": "종각",
+              "coordinate": [
+                126.9821118,
+                37.5701195
+              ],
+              "stopIndex": 31,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "8414031473",
+              "version": 9,
+              "name": "시청",
+              "coordinate": [
+                126.9771453,
+                37.5647767
+              ],
+              "stopIndex": 32,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "8414031491",
+              "version": 11,
+              "name": "서울역",
+              "coordinate": [
+                126.9722165,
+                37.5548238
+              ],
+              "stopIndex": 33,
+              "role": "stop"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2",
+      "name": "2호선",
+      "color": "#00A84D",
+      "kind": "transfer-connector",
+      "routeMasterId": "7625892",
+      "stationIds": [
+        "시청",
+        "을지로입구",
+        "을지로3가",
+        "을지로4가",
+        "동대문역사문화공원",
+        "신당"
+      ],
+      "directions": [
+        {
+          "osmRelationId": "4729409",
+          "version": 99,
+          "name": "서울 지하철 2호선: 내선순환",
+          "directionStationIds": [
+            "시청",
+            "을지로입구",
+            "을지로3가",
+            "을지로4가",
+            "동대문역사문화공원",
+            "신당"
+          ],
+          "orderedStops": [
+            {
+              "osmNodeId": "5935738062",
+              "version": 6,
+              "name": "시청",
+              "coordinate": [
+                126.9762818,
+                37.5638828
+              ],
+              "stopIndex": 0,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "5935738081",
+              "version": 3,
+              "name": "을지로입구",
+              "coordinate": [
+                126.9826037,
+                37.5659239
+              ],
+              "stopIndex": 1,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "5935738082",
+              "version": 3,
+              "name": "을지로3가",
+              "coordinate": [
+                126.9911975,
+                37.5662577
+              ],
+              "stopIndex": 2,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "5935738066",
+              "version": 6,
+              "name": "을지로4가",
+              "coordinate": [
+                126.9980036,
+                37.5665958
+              ],
+              "stopIndex": 3,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "5935738069",
+              "version": 8,
+              "name": "동대문역사문화공원",
+              "coordinate": [
+                127.0081378,
+                37.5658484
+              ],
+              "stopIndex": 4,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "5935738300",
+              "version": 4,
+              "name": "신당",
+              "coordinate": [
+                127.0198113,
+                37.5656114
+              ],
+              "stopIndex": 5,
+              "role": "stop"
+            }
+          ]
+        },
+        {
+          "osmRelationId": "2404374",
+          "version": 116,
+          "name": "서울 지하철 2호선: 외선순환",
+          "directionStationIds": [
+            "신당",
+            "동대문역사문화공원",
+            "을지로4가",
+            "을지로3가",
+            "을지로입구",
+            "시청"
+          ],
+          "orderedStops": [
+            {
+              "osmNodeId": "1797587546",
+              "version": 4,
+              "name": "신당",
+              "coordinate": [
+                127.0198141,
+                37.5656525
+              ],
+              "stopIndex": 38,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "5935738070",
+              "version": 8,
+              "name": "동대문역사문화공원",
+              "coordinate": [
+                127.0081762,
+                37.5659047
+              ],
+              "stopIndex": 39,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "5349724970",
+              "version": 13,
+              "name": "을지로4가",
+              "coordinate": [
+                126.9979998,
+                37.5666655
+              ],
+              "stopIndex": 40,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "5930698987",
+              "version": 3,
+              "name": "을지로3가",
+              "coordinate": [
+                126.9911973,
+                37.5663066
+              ],
+              "stopIndex": 41,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "355172962",
+              "version": 25,
+              "name": "을지로입구",
+              "coordinate": [
+                126.982607,
+                37.5659777
+              ],
+              "stopIndex": 42,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "1797562528",
+              "version": 5,
+              "name": "시청",
+              "coordinate": [
+                126.9739637,
+                37.5630913
+              ],
+              "stopIndex": 43,
+              "role": "stop"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "5",
+      "name": "5호선",
+      "color": "#996CAC",
+      "kind": "transfer-connector",
+      "routeMasterId": "7879871",
+      "stationIds": [
+        "종로3가",
+        "을지로4가",
+        "동대문역사문화공원",
+        "청구"
+      ],
+      "directions": [
+        {
+          "osmRelationId": "4744340",
+          "version": 72,
+          "name": "서울 지하철 5호선: 방화 → 상일동",
+          "directionStationIds": [
+            "종로3가",
+            "을지로4가",
+            "동대문역사문화공원",
+            "청구"
+          ],
+          "orderedStops": [
+            {
+              "osmNodeId": "6039313643",
+              "version": 2,
+              "name": "종로3가",
+              "coordinate": [
+                126.9908072,
+                37.5725275
+              ],
+              "stopIndex": 24,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "6039313641",
+              "version": 3,
+              "name": "을지로4가",
+              "coordinate": [
+                126.9980713,
+                37.5669307
+              ],
+              "stopIndex": 25,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "6039314328",
+              "version": 5,
+              "name": "동대문역사문화공원",
+              "coordinate": [
+                127.0072575,
+                37.564204
+              ],
+              "stopIndex": 26,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "6039314320",
+              "version": 1,
+              "name": "청구",
+              "coordinate": [
+                127.0136945,
+                37.5602418
+              ],
+              "stopIndex": 27,
+              "role": "stop"
+            }
+          ]
+        },
+        {
+          "osmRelationId": "4744339",
+          "version": 69,
+          "name": "서울 지하철 5호선: 상일동 → 방화",
+          "directionStationIds": [
+            "청구",
+            "동대문역사문화공원",
+            "을지로4가",
+            "종로3가"
+          ],
+          "orderedStops": [
+            {
+              "osmNodeId": "355173445",
+              "version": 13,
+              "name": "청구",
+              "coordinate": [
+                127.0137109,
+                37.5602991
+              ],
+              "stopIndex": 16,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "3438345419",
+              "version": 8,
+              "name": "동대문역사문화공원",
+              "coordinate": [
+                127.00729,
+                37.5642629
+              ],
+              "stopIndex": 17,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "5935738065",
+              "version": 4,
+              "name": "을지로4가",
+              "coordinate": [
+                126.9981326,
+                37.566936
+              ],
+              "stopIndex": 18,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "3833429768",
+              "version": 9,
+              "name": "종로3가",
+              "coordinate": [
+                126.9908002,
+                37.5725772
+              ],
+              "stopIndex": 19,
+              "role": "stop"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "6",
+      "name": "6호선",
+      "color": "#CD7C2F",
+      "kind": "transfer-connector",
+      "routeMasterId": "7919154",
+      "stationIds": [
+        "약수",
+        "청구",
+        "신당"
+      ],
+      "directions": [
+        {
+          "osmRelationId": "4727111",
+          "version": 48,
+          "name": "서울 지하철 6호선: 응암순환 → 봉화산",
+          "directionStationIds": [
+            "약수",
+            "청구",
+            "신당"
+          ],
+          "orderedStops": [
+            {
+              "osmNodeId": "3846532985",
+              "version": 4,
+              "name": "약수",
+              "coordinate": [
+                127.0103961,
+                37.5541596
+              ],
+              "stopIndex": 24,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "6039313640",
+              "version": 2,
+              "name": "청구",
+              "coordinate": [
+                127.0138544,
+                37.5602864
+              ],
+              "stopIndex": 25,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "3279010892",
+              "version": 4,
+              "name": "신당",
+              "coordinate": [
+                127.0162221,
+                37.566404
+              ],
+              "stopIndex": 26,
+              "role": "stop"
+            }
+          ]
+        },
+        {
+          "osmRelationId": "7919153",
+          "version": 34,
+          "name": "서울 지하철 6호선: 봉화산 → 응암순환",
+          "directionStationIds": [
+            "신당",
+            "청구",
+            "약수"
+          ],
+          "orderedStops": [
+            {
+              "osmNodeId": "6041675002",
+              "version": 2,
+              "name": "신당",
+              "coordinate": [
+                127.0161688,
+                37.5664054
+              ],
+              "stopIndex": 12,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "6041675006",
+              "version": 1,
+              "name": "청구",
+              "coordinate": [
+                127.0138085,
+                37.5603045
+              ],
+              "stopIndex": 13,
+              "role": "stop"
+            },
+            {
+              "osmNodeId": "6041673057",
+              "version": 1,
+              "name": "약수",
+              "coordinate": [
+                127.0102763,
+                37.5542201
+              ],
+              "stopIndex": 14,
+              "role": "stop"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

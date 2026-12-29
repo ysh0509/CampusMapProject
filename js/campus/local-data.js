@@ -1,4 +1,5 @@
 import {staticRelease,campusAsset,releaseJson} from './runtime-mode.js';
+import {extendOsmAdvisory} from './osm-radius-graph.js';
 // Same-origin read-only map snapshot; no hosted SDK or credentials.
 let snapshot=null, pending=null, etag=null, fetchedAt=0,advisorySnapshot=null;
 // Source-based advisory routing is a distinct, explicitly selected public
@@ -9,7 +10,7 @@ async function loadAdvisorySnapshot(){
  if(advisorySnapshot)return advisorySnapshot;
  let data;
  if(staticRelease)data=await releaseJson('map-data/snapshot.json');
- else {const r=await fetch(campusAsset('assets/reference/osm-routing.json'),{cache:'default'});if(!r.ok)throw Error('OSM 길찾기 데이터 조회 실패');data=await r.json();}
+ else {const [r,x]=await Promise.all(['osm-routing.json','osm-radius-graph.json'].map(f=>fetch(campusAsset('assets/reference/'+f),{cache:'default'})));if(!r.ok||!x.ok)throw Error('OSM 길찾기 데이터 조회 실패');data=extendOsmAdvisory(await r.json(),await x.json());}
  if(data.source!=='OSM_ADVISORY'||data.advisory!==true||!data.tables||data.tables.indoor_edges.length||data.tables.transfer_edges.length)throw Error('OSM 예상 경로 계약 불일치');
  data.snapshotETag=staticRelease?.revision??'osm-advisory-'+data.asOf;
  advisorySnapshot=data;return data;

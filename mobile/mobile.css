@@ -233,3 +233,5 @@ body, html {
 #current-mode-text{text-decoration:none}#node-search-input:disabled,#btn-map-select:disabled,#btn-run-route:disabled{opacity:.6;cursor:not-allowed}.campus-map-data-status{max-width:240px;white-space:normal}.leaflet-bottom{bottom:180px}
 
 .sheet-handle span{display:block;width:40px;height:5px;border-radius:8px;background:#9aafab}.sheet-handle:focus-visible{outline:3px solid #176b63;outline-offset:-4px}.leaflet-bottom{bottom:60px}body:has(.bottom-sheet.expanded) .leaflet-bottom{bottom:180px}
+
+.mobile-transit-link{font:600 12px system-ui,sans-serif;color:#176b63;text-decoration:none;padding:4px 7px;white-space:nowrap}
